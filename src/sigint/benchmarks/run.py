@@ -221,19 +221,23 @@ def run_cli(a) -> int:
     ds = [d.strip() for d in a.datasets.split(",") if d.strip()]
     dets = [d.strip() for d in a.detectors.split(",")] if a.detectors else None
     df = run(ds, dets, a.cache, a.limit, a.out, verbose=not getattr(a, "check", None))
-    print((Path(a.out) / "summary.md").read_text())
+    from ..console import console, markdown
+
+    console.print(markdown((Path(a.out) / "summary.md").read_text()))
     if not len(df):
         return 1
     cur = gated_metrics(df)
     if getattr(a, "write_baseline", None):
         Path(a.write_baseline).write_text(json.dumps({"datasets": ds, "detectors": dets, "limit": a.limit,
                                                       "metrics": cur}, indent=1, sort_keys=True) + "\n")
-        print(f"wrote {a.write_baseline}")
+        console.print(f"[sig.dim]wrote[/] {a.write_baseline}")
     if getattr(a, "check", None):
         base = json.loads(Path(a.check).read_text())["metrics"]
         problems = check_against(cur, base, a.tolerance)
         if problems:
-            print("Benchmark regressions:\n  " + "\n  ".join(problems))
+            console.print("[sig.alert]Benchmark regressions:[/]")
+            for msg in problems:
+                console.print("  ✗ " + msg, style="sig.bad", markup=False)
             return 1
-        print(f"Benchmark gate passed: {len(base)} dataset/detector pairs within tolerance.")
+        console.print(f"[sig.ok]✓ Benchmark gate passed:[/] {len(base)} dataset/detector pairs within tolerance.")
     return 0

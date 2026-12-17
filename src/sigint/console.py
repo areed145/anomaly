@@ -1,0 +1,245 @@
+"""Terminal presentation for the ``sigint`` command: banner, colours and tables.
+
+Built on `rich <https://github.com/Textualize/rich>`_ (tables, colour, markdown)
+and `pyfiglet <https://github.com/pwaller/pyfiglet>`_ (the title lettering).
+Colours follow the logo: a green phosphor radar scope with a red contact.
+
+Output stays script-friendly: rich drops colour when stdout is not a terminal
+or ``NO_COLOR`` is set, and the listing commands take ``--json``. Nothing here
+writes to stdout for ``sigint mcp`` (stdio is the MCP protocol channel).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from rich.console import Console, Group
+from rich.markdown import Markdown
+from rich.padding import Padding
+from rich.table import Table
+from rich.text import Text
+from rich.theme import Theme
+
+PHOSPHOR = ["#d9f99d", "#bef264", "#86efac", "#4ade80", "#22c55e", "#16a34a", "#15803d"]
+CONTACT = "#f87171"
+DIM = "#6b7280"
+THEME = Theme({
+    "sig.title": "bold #4ade80", "sig.accent": "#4ade80", "sig.dim": DIM, "sig.alert": f"bold {CONTACT}",
+    "sig.ok": "#4ade80", "sig.warn": "#fbbf24", "sig.bad": CONTACT, "sig.key": "bold #e5e7eb",
+    "repr.number": "#93c5fd",
+})
+
+console = Console(theme=THEME, highlight=False)
+
+# A radar scope: rings, a sweep and one contact (the "!" is drawn in red).
+_SCOPE = [
+    "   .-'''''-.   ",
+    " .'    |    '. ",
+    "/   .  |  .   \\",
+    "|------+--\\---|",
+    "\\   '  |   \\! /",
+    " '.    |    .' ",
+    "   '-.....-'   ",
+]
+
+# A trace with one anomaly, drawn under the title.
+_TRACE = "▁▂▁▃▂▁▂▃▂▁▂▁▃▂▁▂▃▂▁▂▁▂▃▂▁▂▃▂▁▂▁▃▂"
+_SPIKE_AT = 22
+
+
+def _title_lines() -> list[str]:
+    try:
+        import pyfiglet
+
+        art = pyfiglet.figlet_format("SIGINT", font="ansi_shadow", width=200)
+    except Exception:  # pyfiglet missing or font not found: plain fallback
+        return ["S I G I N T"]
+    return [ln.rstrip() for ln in art.splitlines() if ln.strip()]
+
+
+def _scope() -> Text:
+    out = Text()
+    for i, ln in enumerate(_SCOPE):
+        for ch in ln:
+            if ch == "!":
+                out.append("●", style=f"bold {CONTACT}")
+            elif ch in "\\" and i in (3, 4):
+                out.append(ch, style="bold #bef264")  # the sweep
+            else:
+                out.append(ch, style="#16a34a")
+        if i < len(_SCOPE) - 1:
+            out.append("\n")
+    return out
+
+
+def _title() -> Text:
+    lines = _title_lines()
+    out = Text()
+    for i, ln in enumerate(lines):
+        out.append(ln, style=f"bold {PHOSPHOR[min(i, len(PHOSPHOR) - 1)]}")
+        if i < len(lines) - 1:
+            out.append("\n")
+    return out
+
+
+def _trace() -> Text:
+    t = Text()
+    for i, ch in enumerate(_TRACE):
+        if i == _SPIKE_AT:
+            t.append("█", style=f"bold {CONTACT}")
+        else:
+            t.append(ch, style="#22c55e")
+    t.append("  ◄ anomaly", style=f"{CONTACT}")
+    return t
+
+
+def banner(subtitle: bool = True) -> Group:
+    """The title block: radar scope, SIGINT lettering, a trace with an anomaly and a one-line description."""
+    from . import __version__
+
+    head = Table.grid(padding=(0, 2))
+    head.add_column(vertical="middle")
+    head.add_column(vertical="middle")
+    head.add_row(_scope(), _title())
+    parts: list[Any] = [Padding(head, (1, 0, 0, 1))]
+    if subtitle:
+        sub = Text.assemble(("  ", ""), _trace(), "\n  ",
+                            ("Anomaly detection for industrial historian data", "sig.key"),
+                            (f"  ·  v{__version__}", "sig.dim"), "\n  ",
+                            ("PI · ADX/Eventhouse · wells · compressors · pipelines · batch and streaming", "sig.dim"))
+        parts.append(Padding(sub, (0, 0, 1, 1)))
+    return Group(*parts)
+
+
+def print_banner(con: Console | None = None) -> None:
+    (con or console).print(banner())
+
+
+# ---------------------------------------------------------------------------- tables
+_TIER_STYLE = {"stable": "sig.ok", "beta": "sig.warn", "experimental": "sig.bad"}
+
+
+def detectors_table(dets: list[dict]) -> Table:
+    t = Table(title="Detectors", title_style="sig.title", header_style="sig.key", border_style=DIM,
+              show_lines=False, expand=False)
+    t.add_column("name", style="sig.accent", no_wrap=True)
+    t.add_column("kind", no_wrap=True)
+    t.add_column("tags", no_wrap=True)
+    t.add_column("fit", justify="center", no_wrap=True)
+    t.add_column("what it does", overflow="fold")
+    for d in dets:
+        t.add_row(d["name"], d["kind"], "multi" if d["multivariate"] else "uni",
+                  "●" if d.get("requires_fit") else "", d["summary"])
+    t.caption = "● needs fit() on known-good history first"
+    t.caption_style = "sig.dim"
+    return t
+
+
+def stability_table(rows) -> Table:
+    t = Table(title="Module stability", title_style="sig.title", header_style="sig.key", border_style=DIM)
+    t.add_column("tier", no_wrap=True)
+    t.add_column("module", style="sig.accent", no_wrap=True)
+    t.add_column("why", overflow="fold")
+    for r in rows:
+        t.add_row(Text(r.tier, style=_TIER_STYLE.get(r.tier, "")), r.module, r.why)
+    return t
+
+
+def _duration(td) -> str:
+    secs = int(td.total_seconds())
+    d, rem = divmod(secs, 86400)
+    h, rem = divmod(rem, 3600)
+    m, sec = divmod(rem, 60)
+    out = "".join(f"{n}{u}" for n, u in ((d, "d"), (h, "h"), (m, "m")) if n)
+    return out or f"{sec}s"
+
+
+def _fmt(v: Any) -> str:
+    import pandas as pd
+
+    if v is None:
+        return ""
+    if isinstance(v, pd.Timestamp):
+        return v.strftime("%Y-%m-%d %H:%M" if v.second == 0 else "%Y-%m-%d %H:%M:%S")
+    if isinstance(v, pd.Timedelta):
+        return _duration(v)
+    if isinstance(v, float):
+        return f"{v:.4g}"
+    return str(v)
+
+
+def _num(x: Any) -> str:
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        return _fmt(x)
+    if isinstance(x, int) or float(x).is_integer() and abs(x) >= 1000:
+        return f"{int(x):,}"
+    return f"{x:.4g}"
+
+
+def _when(x: Any) -> str:
+    return str(x).replace("T", " ")[:16]
+
+
+def profile_view(prof: dict) -> Group:
+    """Summary of :func:`sigint.service.core.profile` output: tags, top correlations and suggestions."""
+    parts: list[Any] = []
+    tags = prof.get("tags") or {}
+    if tags:
+        first = next(iter(tags.values()))
+        t = Table(title=f"{len(tags)} tags  ·  {_when(first.get('start'))} → {_when(first.get('end'))}",
+                  title_style="sig.title", header_style="sig.key", border_style=DIM)
+        t.add_column("tag", style="sig.accent", overflow="fold")
+        for label in ("rows", "missing", "step", "min", "mean", "max", "flat"):
+            t.add_column(label, justify="right", no_wrap=True)
+        for name, v in tags.items():
+            miss, flat = v.get("missing_fraction") or 0.0, v.get("fraction_unchanged") or 0.0
+            step = Text(str(v.get("suggested_freq", "")), "" if v.get("regular", True) else "sig.warn")
+            if v.get("n_long_gaps"):
+                step.append(f" {v['n_long_gaps']} gaps", "sig.warn")
+            t.add_row(name, _num(v.get("n")), Text(f"{miss:.1%}", "sig.warn" if miss > 0.2 else ""), step,
+                      _num(v.get("min")), _num(v.get("mean")), _num(v.get("max")),
+                      Text(f"{flat:.1%}", "sig.warn" if flat > 0.2 else ""))
+        t.caption = "step: median sample interval (amber when irregular)  ·  flat: share of unchanged values"
+        t.caption_style = "sig.dim"
+        parts.append(t)
+    corr = prof.get("top_correlations") or []
+    if corr:
+        c = Table(title="Strongest correlations", title_style="sig.title", header_style="sig.key", border_style=DIM)
+        c.add_column("tag a", style="sig.accent")
+        c.add_column("tag b", style="sig.accent")
+        c.add_column("r", justify="right")
+        for r in corr[:10]:
+            c.add_row(str(r.get("a")), str(r.get("b")), f"{r.get('corr', float('nan')):.3f}")
+        parts.append(c)
+    for tip in prof.get("suggestions") or []:
+        parts.append(Text.assemble(("  ➜ ", "sig.accent"), (str(tip), "")))
+    return Group(*parts)
+
+
+def detect_view(res, events, threshold: Any) -> Group:
+    n = int(res.any_flag.sum())
+    n_ev = len(events)
+    style = "sig.alert" if n_ev else "sig.ok"
+    head = Text.assemble((f"{n_ev} event{'s' if n_ev != 1 else ''}", style), "  ",
+                         (f"{n} anomalous point{'s' if n != 1 else ''}", "sig.key"),
+                         ("  ·  threshold ", "sig.dim"), (_fmt(threshold), "sig.key"))
+    parts: list[Any] = [head]
+    if n_ev:
+        import pandas as pd
+
+        times = [c for c in events.columns if pd.api.types.is_datetime64_any_dtype(events[c])]
+        years = {ts.year for c in times for ts in events[c].dropna()}
+        short = len(years) == 1  # one year: drop it from the cells and say it once in the header
+        t = Table(header_style="sig.key", border_style=DIM)
+        for c in events.columns:
+            label = str(c).replace("_", " ") + (f" ({next(iter(years))})" if short and c == "start" else "")
+            t.add_column(label, style="sig.accent" if c == "start" else "", no_wrap=c in times,
+                         justify="right" if c in ("n_points", "peak_score", "duration") else "left")
+        for row in events.itertuples(index=False):
+            t.add_row(*[(v.strftime("%m-%d %H:%M") if short and isinstance(v, pd.Timestamp) else _fmt(v)) for v in row])
+        parts.append(t)
+    return Group(*parts)
+
+
+def markdown(text: str) -> Markdown:
+    return Markdown(text)
