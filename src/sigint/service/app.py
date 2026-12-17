@@ -1,11 +1,11 @@
 """REST + WebSocket service.
 
-Run:  ``anomaly serve --port 8000``  or  ``uvicorn anomaly.service.app:app``
+Run:  ``sigint serve --port 8000``  or  ``uvicorn sigint.service.app:app``
 
 Environment:
-  ANOMALY_STATE_URL  where monitor state lives (``sqlite:///anomaly_state.db`` default,
+  SIGINT_STATE_URL  where monitor state lives (``sqlite:///sigint_state.db`` default,
                      ``file:///dir``, ``redis://host:6379/0``, ``memory://``)
-  ANOMALY_API_KEY    if set, every request must send ``X-API-Key``
+  SIGINT_API_KEY    if set, every request must send ``X-API-Key``
 
 OpenAPI docs are served at ``/docs``.
 """
@@ -23,7 +23,7 @@ from . import core
 
 
 def _auth(x_api_key: str | None = Header(default=None)) -> None:
-    key = os.environ.get("ANOMALY_API_KEY")
+    key = os.environ.get("SIGINT_API_KEY")
     if key and x_api_key != key:
         raise HTTPException(status_code=401, detail="invalid or missing X-API-Key")
 
@@ -172,7 +172,7 @@ class ProcessRequest(BaseModel):
 
 
 def create_app(service: core.MonitorService | None = None) -> FastAPI:
-    app = FastAPI(title="anomaly", version=__version__,
+    app = FastAPI(title="sigint", version=__version__,
                   description="Time series anomaly detection for industrial historian data.")
     svc = service or core.MonitorService()
     app.state.monitors = svc
@@ -311,7 +311,7 @@ def create_app(service: core.MonitorService | None = None) -> FastAPI:
     @app.websocket("/monitors/{series_id:path}/ws")
     async def monitor_ws(ws: WebSocket, series_id: str):
         """Send ``{"data": {...}}`` messages; receive the processed result for each."""
-        key = os.environ.get("ANOMALY_API_KEY")
+        key = os.environ.get("SIGINT_API_KEY")
         if key and ws.headers.get("x-api-key") != key and ws.query_params.get("api_key") != key:
             await ws.close(code=4401)
             return
@@ -330,4 +330,4 @@ def create_app(service: core.MonitorService | None = None) -> FastAPI:
     return app
 
 
-app = create_app() if os.environ.get("ANOMALY_NO_APP") is None else None
+app = create_app() if os.environ.get("SIGINT_NO_APP") is None else None

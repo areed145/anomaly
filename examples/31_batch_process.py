@@ -9,8 +9,8 @@ multivariate check, and the link to end-of-batch quality.
 import pandas as pd
 from _util import header, score
 
-from anomaly.batch import align, batch_features, batch_mspc, batches_from_tag, feature_drift, golden_envelope, score_batches
-from anomaly.scenarios import batch_reactor
+from sigint.batch import align, batch_features, batch_mspc, batches_from_tag, feature_drift, golden_envelope, score_batches
+from sigint.scenarios import batch_reactor
 
 scn = batch_reactor()
 print(scn.summary())

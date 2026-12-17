@@ -3,7 +3,7 @@
 ## PI Web API
 
 ```python
-from anomaly.connectors import PIWebAPIClient
+from sigint.connectors import PIWebAPIClient
 pi = PIWebAPIClient("https://pi.example.com/piwebapi", auth="kerberos")   # or basic / ntlm
 df = pi.recorded_frame([r"\\PISRV\COMP101.SUCT_P", r"\\PISRV\COMP101.DISCH_P"], start="*-7d", end="*")
 for batch in pi.poll(paths, every=60):          # simple live loop
@@ -20,7 +20,7 @@ holds until the next one. PI system states such as "I/O Timeout" and "Shutdown" 
 tables in your deployment.
 
 ```python
-from anomaly.connectors.kusto import KustoSchema, KustoSource
+from sigint.connectors.kusto import KustoSchema, KustoSource
 schema = KustoSchema(ts_table="TimeSeries", ts_time="Timestamp", ts_tag="TagName", ts_value="Value",
                      ts_quality="Quality", af_table="AssetHierarchy", af_element="ElementPath",
                      af_attribute="AttributeName", af_tag="TagName", af_template="TemplateName")

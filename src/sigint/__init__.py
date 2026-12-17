@@ -1,9 +1,9 @@
-"""anomaly - time series anomaly detection for industrial historian (PI) data.
+"""Sigint - time series anomaly detection for industrial historian (PI) data.
 
 Quick start::
 
-    import anomaly as ad
-    det = ad.RollingRobustZ(window="2h")
+    import sigint as sg
+    det = sg.RollingRobustZ(window="2h")
     result = det.detect(series)          # scores, flags, events
     result.events()
 

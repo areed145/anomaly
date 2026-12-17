@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Sigint favicon: a green radar scope with a locked contact">
+  <defs>
+    <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55602f"/><stop offset="1" stop-color="#2c3318"/></linearGradient>
+    <radialGradient id="glass"><stop offset="0" stop-color="#4a5422"/><stop offset=".7" stop-color="#2b3212"/><stop offset="1" stop-color="#12150a"/></radialGradient>
+    <clipPath id="scope"><circle cx="32" cy="32" r="26"/></clipPath>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#hull)"/>
+  <circle cx="32" cy="32" r="29" fill="#15170f"/>
+  <circle cx="32" cy="32" r="26" fill="url(#glass)"/>
+  <g clip-path="url(#scope)">
+    <path d="M32 32 L32 4 A28 28 0 0 1 59 24.8 Z" fill="#a8ff3e" opacity=".28"/>
+    <circle cx="32" cy="32" r="14" fill="none" stroke="#94e03a" stroke-width="2.2"/>
+    <path d="M32 6 V58 M6 32 H58" stroke="#94e03a" stroke-width="2.2"/>
+  </g>
+  <path d="M32 32 L57 25" stroke="#f2ffc4" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M34 16 V11 H39 M45 11 H50 V16 M50 23 V28 H45 M39 28 H34 V23" fill="none" stroke="#c8ff4d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="42" cy="19.5" r="3" fill="#f2ffc4"/>
+  <circle cx="56.5" cy="56.5" r="5" fill="#ffa31a" stroke="#d8d4c4" stroke-width="1.5"/>
+</svg>

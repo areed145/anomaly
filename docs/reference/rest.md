@@ -1,6 +1,6 @@
 # REST endpoints
 
-The service is `anomaly serve` (or the Docker image). Interactive documentation is at `/docs` on a running service; see [the API screen](../screens/api.md). If `ANOMALY_API_KEY` is set, send it as `X-API-Key`. Generated from the OpenAPI spec by `tools/docs_reference.py`.
+The service is `sigint serve` (or the Docker image). Interactive documentation is at `/docs` on a running service; see [the API screen](../screens/api.md). If `SIGINT_API_KEY` is set, send it as `X-API-Key`. Generated from the OpenAPI spec by `tools/docs_reference.py`.
 
 | Method | Path | What it does |
 |---|---|---|

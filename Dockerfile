@@ -1,16 +1,16 @@
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
-    ANOMALY_STATE_URL=sqlite:////data/anomaly_state.db
+    SIGINT_STATE_URL=sqlite:////data/sigint_state.db
 
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 RUN pip install --no-cache-dir ".[service,mcp,pi,kusto,redis,llm]" \
- && useradd --create-home --uid 1000 anomaly && mkdir -p /data && chown anomaly /data
+ && useradd --create-home --uid 1000 sigint && mkdir -p /data && chown sigint /data
 
-USER anomaly
+USER sigint
 VOLUME ["/data"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
-CMD ["anomaly", "serve", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sigint", "serve", "--host", "0.0.0.0", "--port", "8000"]

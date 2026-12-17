@@ -7,9 +7,9 @@ speed moves, vibration-band monitors, a maintenance window, and time-to-alarm fo
 
 from _util import header, merge_events, score
 
-from anomaly import Pipeline, SetpointForecaster, resample
-from anomaly.scenarios import pump_train
-from anomaly.utils import to_events
+from sigint import Pipeline, SetpointForecaster, resample
+from sigint.scenarios import pump_train
+from sigint.utils import to_events
 
 scn = pump_train()
 print(scn.summary())

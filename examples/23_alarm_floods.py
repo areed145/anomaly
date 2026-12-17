@@ -9,9 +9,9 @@ data is available for the separator and compressor.
 import pandas as pd
 from _util import header
 
-from anomaly.alarm_floods import consequential_alarms, find_floods, flood_roots, similar_floods
-from anomaly.alarms import alarm_kpis
-from anomaly.scenarios import alarm_journal
+from sigint.alarm_floods import consequential_alarms, find_floods, flood_roots, similar_floods
+from sigint.alarms import alarm_kpis
+from sigint.scenarios import alarm_journal
 
 scn = alarm_journal()
 log = scn.meta["log"]

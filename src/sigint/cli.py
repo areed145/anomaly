@@ -1,4 +1,4 @@
-"""Command line interface: ``anomaly <command>``."""
+"""Command line interface: ``sigint <command>``."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def _load_config(path: str | None, detector: str | None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="anomaly", description="Time series anomaly detection")
+    ap = argparse.ArgumentParser(prog="sigint", description="Time series anomaly detection")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     d = sub.add_parser("detect", help="run a pipeline over a CSV/Parquet file")
@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("serve", help="run the REST service")
     s.add_argument("--host", default="0.0.0.0")
     s.add_argument("--port", type=int, default=8000)
-    s.add_argument("--state", default=None, help="state store URL (env ANOMALY_STATE_URL)")
+    s.add_argument("--state", default=None, help="state store URL (env SIGINT_STATE_URL)")
 
     m = sub.add_parser("mcp", help="run the MCP server for agents")
     m.add_argument("--transport", default="stdio", choices=["stdio", "sse", "streamable-http"])
@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("benchmark", help="run public benchmarks (downloads data on first use)")
     b.add_argument("--datasets", default="nab,skab", help="comma list: nab, skab, synthetic")
     b.add_argument("--detectors", default=None, help="comma list of suite names (default: all)")
-    b.add_argument("--cache", default=None, help="data cache dir (default ~/.cache/anomaly)")
+    b.add_argument("--cache", default=None, help="data cache dir (default ~/.cache/sigint)")
     b.add_argument("--out", default="benchmark_results")
     b.add_argument("--limit", type=int, default=None, help="max series per dataset (quick runs)")
 
@@ -98,8 +98,8 @@ def main(argv: list[str] | None = None) -> int:
         import uvicorn
 
         if a.state:
-            os.environ["ANOMALY_STATE_URL"] = a.state
-        uvicorn.run("anomaly.service.app:app", host=a.host, port=a.port)
+            os.environ["SIGINT_STATE_URL"] = a.state
+        uvicorn.run("sigint.service.app:app", host=a.host, port=a.port)
         return 0
 
     if a.cmd == "mcp":

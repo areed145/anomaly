@@ -11,7 +11,7 @@ a daily spreadsheet that undercounts short events and has a large "other" bucket
   priority. Planned causes (maintenance windows) are marked so planned and unplanned deferment are split.
 * :func:`deferment_summary` - Pareto of lost volume by cause, planned vs unplanned, and the unexplained share
   (the number to drive down: losses nobody has a reason for).
-* :func:`cause_signals` - common cause flags built from tags: equipment not running (from :func:`~anomaly.
+* :func:`cause_signals` - common cause flags built from tags: equipment not running (from :func:`~sigint.
   discovery.infer_running` rules or status tags), pressure above a constraint, shut-in from tubing pressure.
 """
 
@@ -103,7 +103,7 @@ def cause_signals(df: pd.DataFrame, running: dict[str, str] | None = None, above
                   status: dict[str, str] | None = None) -> dict[str, pd.Series]:
     """Build cause flags from tags.
 
-    ``running={"compressor down": "GLC.speed > 300"}`` (rule from :func:`~anomaly.discovery.infer_running`;
+    ``running={"compressor down": "GLC.speed > 300"}`` (rule from :func:`~sigint.discovery.infer_running`;
     the cause is *not* running), ``above={"header constraint": ("SALES.header_p", 1150)}``,
     ``below={"low lift gas": ("GLC.discharge_p", 900)}``, ``status={"ESP-03 tripped": "ESP-03.run"}``
     (status 0 = cause active).

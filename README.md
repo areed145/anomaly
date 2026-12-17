@@ -1,8 +1,8 @@
-<p align="center"><img src="docs/assets/logo/logo.svg" width="96" alt="anomaly logo"></p>
+<p align="center"><img src="docs/assets/logo/logo.svg" width="96" alt="Sigint logo"></p>
 
-# anomaly
+# Sigint
 
-**Docs: [areed145.github.io/anomaly](https://areed145.github.io/anomaly/)**, with a walkthrough of every example.
+**Docs: [areed145.github.io/sigint](https://areed145.github.io/sigint/)**, with a walkthrough of every example.
 
 Time series anomaly detection, process discovery and monitoring for industrial historian data (OSIsoft/AVEVA PI,
 ADX / Fabric Eventhouse): wells, compressors, pumps, ESPs, gas lift, facilities, pipelines and process units.
@@ -53,25 +53,25 @@ Python 3.11 or later.
 ## Quick start
 
 ```python
-import anomaly as ad
+import sigint as sg
 
 # 1. What is in this data? No configuration needed.
-pm = ad.discover(df)                 # df: wide frame, DatetimeIndex, one column per tag
+pm = sg.discover(df)                 # df: wide frame, DatetimeIndex, one column per tag
 print(pm.summary())                  # tag kinds, loops, units, key variables, running rule
 configs = pm.suggest_monitors()      # ready-to-use pipeline configs
 
 # 2. One detector on one tag
-res = ad.RollingRobustZ(window="2h").detect(df["discharge_t"])
+res = sg.RollingRobustZ(window="2h").detect(df["discharge_t"])
 res.events(merge_gap="10min", min_duration="5min")
 
 # 3. A pipeline: resampling, an operating filter, a detector and a threshold
-p = ad.Pipeline({"name": "pca", "params": {}}, resample={"freq": "1min", "method": "time_weighted"},
+p = sg.Pipeline({"name": "pca", "params": {}}, resample={"freq": "1min", "method": "time_weighted"},
                 operating="engine_speed > 300", threshold=8.0, detrend="7D")
 p.fit(df.loc[:"2026-03-05"]).detect(df.loc["2026-03-05":]).events()
 
 # 4. A stateful monitor, fed every run with only the new data
-store = ad.SQLiteStore("state.db")
-mon = ad.Monitor("COMP-101:stage2", p, store=store, alerts={"clear_after": "30min"})
+store = sg.SQLiteStore("state.db")
+mon = sg.Monitor("COMP-101:stage2", p, store=store, alerts={"clear_after": "30min"})
 mon.process(new_batch)               # state (models, lookback, open alerts) is saved after every call
 ```
 
@@ -91,7 +91,7 @@ Metadata is rarely clean, so check the mapping first with `qc_mapping` (see [Met
 
 | Module | What it does |
 |---|---|
-| `detectors` | Univariate, multivariate, Kalman, proxy / soft sensor, sensor fusion and streaming detectors. Run `anomaly list` for the catalogue. |
+| `detectors` | Univariate, multivariate, Kalman, proxy / soft sensor, sensor fusion and streaming detectors. Run `sigint list` for the catalogue. |
 | `pipeline.Pipeline` | Resampling (time-weighted for PI), cleaning, operating filter, detrend, detector, threshold and event grouping. Can be built from a config dict. |
 | `state.Monitor` | Resumable, persisted monitoring per series id. Also handles maintenance windows, labels, threshold tuning and drift reports. |
 | `templates.AssetMonitor` | Template plus tag map gives a set of monitors for one asset, with forecasts and diagnosis. |
@@ -120,9 +120,9 @@ Metadata is rarely clean, so check the mapping first with `qc_mapping` (see [Met
 ## Service and agents
 
 ```bash
-anomaly serve --port 8000                    # REST API, OpenAPI docs at /docs
-anomaly mcp                                  # MCP server (stdio) for agents
-claude mcp add anomaly -- anomaly mcp        # register it with Claude Code
+sigint serve --port 8000                    # REST API, OpenAPI docs at /docs
+sigint mcp                                  # MCP server (stdio) for agents
+claude mcp add sigint -- sigint mcp        # register it with Claude Code
 ```
 
 REST endpoints include:
@@ -133,10 +133,10 @@ REST endpoints include:
 - **Persistent monitors:** `/monitors/{id}/fit|process|drift|labels|tune|maintenance`.
 - **Streaming:** a websocket at `/monitors/{id}/ws`.
 
-Set `ANOMALY_API_KEY` to require an `x-api-key` header, and `ANOMALY_STATE_URL` (for example `sqlite:///state.db` or
+Set `SIGINT_API_KEY` to require an `x-api-key` header, and `SIGINT_STATE_URL` (for example `sqlite:///state.db` or
 `redis://...`) for persistence. The MCP server exposes the same functions as tools, each with a description an
 agent can act on. Data can be sent as per-tag series, PI-style long records or a wide table. See
-`anomaly.service.core` for the formats.
+`sigint.service.core` for the formats.
 
 ## Production: virtual well tests
 
@@ -208,7 +208,7 @@ they will perform on your data. Expect to tune thresholds and event grouping per
 
 ## Benchmarks
 
-`anomaly benchmark --datasets nab,skab,synthetic` downloads and scores the public sets. Results (mean over cases,
+`sigint benchmark --datasets nab,skab,synthetic` downloads and scores the public sets. Results (mean over cases,
 full table in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)):
 
 | Dataset | Best detector | AUC-PR | Notes |
@@ -227,7 +227,7 @@ Incremental runs only process new rows plus each detector's lookback. Streaming 
 ## Layout
 
 ```
-src/anomaly/          library (service/ holds the REST app, MCP server and shared core)
+src/sigint/          library (service/ holds the REST app, MCP server and shared core)
 examples/             runnable scenarios with scorecards
 benchmarks/           benchmark results
 docs/                 MkDocs site: use-case walkthroughs, how it works, screens, reference

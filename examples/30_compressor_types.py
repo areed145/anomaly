@@ -9,9 +9,9 @@ limit with ``remaining_life``.
 import pandas as pd
 from _util import header, score
 
-from anomaly.equipment import remaining_life
-from anomaly.scenarios import compressor_fleet
-from anomaly.templates import AssetMonitor
+from sigint.equipment import remaining_life
+from sigint.scenarios import compressor_fleet
+from sigint.templates import AssetMonitor
 
 scn = compressor_fleet()
 print(scn.summary())

@@ -9,10 +9,10 @@ tags, and frozen-meter detection.
 import pandas as pd
 from _util import header, merge_events, score
 
-from anomaly import Pipeline
-from anomaly.detectors.univariate import Flatline
-from anomaly.scenarios import multi_facility
-from anomaly.utils import to_events
+from sigint import Pipeline
+from sigint.detectors.univariate import Flatline
+from sigint.scenarios import multi_facility
+from sigint.utils import to_events
 
 scn = multi_facility()
 print(scn.summary())

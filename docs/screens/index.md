@@ -1,6 +1,6 @@
 # Screens
 
-`anomaly` is a library and a service first. It has two screens today, and three more are proposed here so the
+`sigint` is a library and a service first. It has two screens today, and three more are proposed here so the
 outputs can be designed against before anyone builds a front end.
 
 | Screen | Status | Who it's for |
@@ -13,7 +13,7 @@ outputs can be designed against before anyone builds a front end.
 
 ```mermaid
 flowchart LR
-  CLI[Command line] --> LIB[(anomaly library)]
+  CLI[Command line] --> LIB[(sigint library)]
   API[REST API] --> LIB
   MCP[MCP server] --> LIB
   UI[Proposed screens] -->|calls| API

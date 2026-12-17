@@ -50,7 +50,7 @@ class Case:
 
 
 def cache_dir(path: str | None = None) -> Path:
-    p = Path(path or os.environ.get("ANOMALY_CACHE", Path.home() / ".cache" / "anomaly"))
+    p = Path(path or os.environ.get("SIGINT_CACHE", Path.home() / ".cache" / "sigint"))
     p.mkdir(parents=True, exist_ok=True)
     return p
 

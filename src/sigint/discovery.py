@@ -581,7 +581,7 @@ class ProcessMap:
         return sub[["driver", "lag", "corr", "strength"]].head(n).reset_index(drop=True)
 
     def suggest_monitors(self, max_proxies: int = 10, min_r2: float = 0.5) -> dict[str, dict]:
-        """Pipeline configs for :class:`~anomaly.Pipeline` / :class:`~anomaly.Monitor` / the service."""
+        """Pipeline configs for :class:`~sigint.Pipeline` / :class:`~sigint.Monitor` / the service."""
         res = {"freq": self.freq, "operating": (self.running or {}).get("rule")}
         cfg: dict[str, dict] = {}
         rs = {"freq": self.freq, "method": "time_weighted", "max_gap": "1h"} if self.freq else None

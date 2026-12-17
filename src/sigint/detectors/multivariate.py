@@ -1,6 +1,6 @@
 """Multivariate batch detectors (one score per timestamp across several tags).
 
-Inputs should be aligned on a common index (see :func:`anomaly.preprocessing.resample`).
+Inputs should be aligned on a common index (see :func:`sigint.preprocessing.resample`).
 Missing values are tolerated: a missing tag contributes nothing for that row.
 """
 

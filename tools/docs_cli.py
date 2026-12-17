@@ -53,9 +53,9 @@ def shot(name: str, title: str, commands: list[str], cwd: Path, max_lines: int =
 
 
 def main():
-    work = Path(tempfile.mkdtemp(prefix="anomaly-cli-"))
+    work = Path(tempfile.mkdtemp(prefix="sigint-cli-"))
     sys.path.insert(0, str(ROOT / "src"))
-    from anomaly.scenarios import three_stage_compressor
+    from sigint.scenarios import three_stage_compressor
 
     d = three_stage_compressor().data.iloc[:, :12].resample("5min").mean()
     d.index.name = "timestamp"
@@ -63,18 +63,18 @@ def main():
     d.iloc[:1440].to_csv(work / "monday.csv")
     d.iloc[1440:].to_csv(work / "friday.csv")
 
-    shot("help", "anomaly --help", ["anomaly --help"], work)
-    shot("list", "anomaly list", ["anomaly list"], work)
-    shot("profile", "anomaly profile", ["anomaly profile compressor.csv | head -24"], work)
-    shot("detect", "anomaly detect", ["anomaly detect compressor.csv --detector pca --train-fraction 0.5 --out scores.csv",
+    shot("help", "sigint --help", ["sigint --help"], work)
+    shot("list", "sigint list", ["sigint list"], work)
+    shot("profile", "sigint profile", ["sigint profile compressor.csv | head -24"], work)
+    shot("detect", "sigint detect", ["sigint detect compressor.csv --detector pca --train-fraction 0.5 --out scores.csv",
                                       "head -4 scores.csv"], work)
-    shot("incremental", "anomaly detect, resumable",
-         ["anomaly detect monday.csv --detector pca --state sqlite:///state.db --series-id COMP-101",
-          "anomaly detect friday.csv --state sqlite:///state.db --series-id COMP-101"], work, max_lines=14)
-    shot("serve", "anomaly serve", ["timeout 6 anomaly serve --port 8765 2>&1 | head -6"], work)
+    shot("incremental", "sigint detect, resumable",
+         ["sigint detect monday.csv --detector pca --state sqlite:///state.db --series-id COMP-101",
+          "sigint detect friday.csv --state sqlite:///state.db --series-id COMP-101"], work, max_lines=14)
+    shot("serve", "sigint serve", ["timeout 6 sigint serve --port 8765 2>&1 | head -6"], work)
     shot("example", "python examples/10_three_stage_compressor.py",
          ["cd examples && python 10_three_stage_compressor.py | tail -24"], ROOT, max_lines=30)
-    shot("mcp", "claude mcp add", ["echo 'claude mcp add anomaly -- anomaly mcp'", "anomaly mcp --help"], work)
+    shot("mcp", "claude mcp add", ["echo 'claude mcp add sigint -- sigint mcp'", "sigint mcp --help"], work)
 
 
 if __name__ == "__main__":

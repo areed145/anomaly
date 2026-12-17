@@ -139,7 +139,7 @@ def leak_cost(leak_scfm: float, specific_power_kw_per_100cfm: float = 20.0, pric
 
 def header_sag(header_p: pd.Series, freq: str = "1h") -> pd.DataFrame:
     """Daily-shape statistics of header pressure per window: ``min``, ``p05``, ``median``. The minimum is what
-    trips the plant; trend it with :func:`anomaly.equipment.remaining_life` against the low-air limit."""
+    trips the plant; trend it with :func:`sigint.equipment.remaining_life` against the low-air limit."""
     r = header_p.resample(freq)
     return pd.DataFrame({"min": r.min(), "p05": r.quantile(0.05), "median": r.median()})
 

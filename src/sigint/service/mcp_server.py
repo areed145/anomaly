@@ -2,17 +2,17 @@
 
 Run over stdio (for Claude Desktop / Claude Code / any MCP client)::
 
-    anomaly mcp                      # or: python -m anomaly.service.mcp_server
-    anomaly mcp --transport streamable-http --port 8001
+    sigint mcp                      # or: python -m sigint.service.mcp_server
+    sigint mcp --transport streamable-http --port 8001
 
-Claude Code: ``claude mcp add anomaly -- anomaly mcp``
+Claude Code: ``claude mcp add sigint -- sigint mcp``
 
 Tools mirror the REST API: list_detectors, profile_data, detect_anomalies,
 forecast_setpoint, assess_control_loop, alarm_system_kpis, list_asset_templates,
 create_monitor, process_monitor, monitor_info, monitor_drift, label_event,
 add_maintenance_window, list_monitors, delete_monitor.
 Data uses the same JSON payloads as the REST service (see ``service/core.py``).
-State lives in ``ANOMALY_STATE_URL`` (default sqlite file), shared with the
+State lives in ``SIGINT_STATE_URL`` (default sqlite file), shared with the
 REST service if both point at the same store.
 """
 
@@ -38,7 +38,7 @@ def build_server(service: core.MonitorService | None = None):
         from mcp.server.fastmcp import FastMCP as Server  # type: ignore
 
     svc = service or core.MonitorService()
-    mcp = Server(name="anomaly", instructions=INSTRUCTIONS)
+    mcp = Server(name="sigint", instructions=INSTRUCTIONS)
 
     @mcp.tool()
     def list_detectors() -> list[dict[str, Any]]:

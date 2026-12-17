@@ -9,11 +9,11 @@ time-to-trip forecast for a developing bearing problem.
 import pandas as pd
 from _util import header, merge_events, score
 
-from anomaly import Monitor, SetpointForecaster
-from anomaly.discovery import discover
-from anomaly.scenarios import three_stage_compressor
-from anomaly.state import MemoryStore
-from anomaly.templates import AssetMonitor
+from sigint import Monitor, SetpointForecaster
+from sigint.discovery import discover
+from sigint.scenarios import three_stage_compressor
+from sigint.state import MemoryStore
+from sigint.templates import AssetMonitor
 
 scn = three_stage_compressor()
 print(scn.summary())

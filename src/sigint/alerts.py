@@ -14,7 +14,7 @@ out to sinks:
 * :class:`CallbackSink` - any Python callable (e.g. trigger an agent)
 
 AlertManager state is a plain dict and is persisted by
-:class:`~anomaly.state.Monitor` alongside the detector state.
+:class:`~sigint.state.Monitor` alongside the detector state.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-log = logging.getLogger("anomaly.alerts")
+log = logging.getLogger("sigint.alerts")
 
 
 @dataclass
@@ -89,7 +89,7 @@ class AlertManager:
 
     def update(self, source: str, result, kind: str = "anomaly", message: str | None = None,
                details: dict | None = None) -> list[Alert]:
-        """Feed a :class:`~anomaly.base.DetectionResult` (new points only); returns transitions."""
+        """Feed a :class:`~sigint.base.DetectionResult` (new points only); returns transitions."""
         out: list[Alert] = []
         flags = result.any_flag
         if len(flags) == 0:
@@ -217,7 +217,7 @@ class KafkaSink:  # pragma: no cover - needs a broker
 
 
 class MQTTSink:  # pragma: no cover - needs a broker
-    def __init__(self, host: str, topic: str = "anomaly/alerts", port: int = 1883, **kw):
+    def __init__(self, host: str, topic: str = "sigint/alerts", port: int = 1883, **kw):
         import paho.mqtt.publish as publish
 
         self._publish = publish

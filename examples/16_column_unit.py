@@ -9,10 +9,10 @@ inputs, so a planned rate change is "expected" and only unexplained behaviour sc
 import pandas as pd
 from _util import header, merge_events, score
 
-from anomaly import Pipeline
-from anomaly.discovery import discover
-from anomaly.loops import assess_loop
-from anomaly.scenarios import column_unit
+from sigint import Pipeline
+from sigint.discovery import discover
+from sigint.loops import assess_loop
+from sigint.scenarios import column_unit
 
 scn = column_unit()
 print(scn.summary())

@@ -8,10 +8,10 @@ flow-normalised dP (K = dP / q^2), aftercooler effectiveness - and projecting ea
 import pandas as pd
 from _util import header, score
 
-from anomaly import Pipeline
-from anomaly.equipment import compressor_performance, curve_deviation, heat_exchanger, remaining_life, resistance
-from anomaly.scenarios import compressor_station
-from anomaly.utils import to_events
+from sigint import Pipeline
+from sigint.equipment import compressor_performance, curve_deviation, heat_exchanger, remaining_life, resistance
+from sigint.scenarios import compressor_station
+from sigint.utils import to_events
 
 scn = compressor_station()
 print(scn.summary())

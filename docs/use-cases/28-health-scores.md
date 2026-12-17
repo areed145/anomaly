@@ -48,7 +48,7 @@ Five of the six faults pull their entity below good while active. The U1 trip co
 ## The code
 
 ```python
-from anomaly.health import health_score, rollup_health
+from sigint.health import health_score, rollup_health
 
 u2 = health_score("U2", as_of=now,
     indices={"efficiency loss": {"value": 0.066, "good": 0.01, "bad": 0.06}},

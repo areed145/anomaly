@@ -4,8 +4,8 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from anomaly.service.app import create_app  # noqa: E402
-from anomaly.service.core import MonitorService, frame_to_json  # noqa: E402
+from sigint.service.app import create_app  # noqa: E402
+from sigint.service.core import MonitorService, frame_to_json  # noqa: E402
 
 
 @pytest.fixture
@@ -54,7 +54,7 @@ def test_monitor_lifecycle(client, compressor):
 
 def test_mcp_server_builds():
     pytest.importorskip("mcp")
-    from anomaly.service.mcp_server import build_server
+    from sigint.service.mcp_server import build_server
 
     assert build_server(MonitorService("memory://")) is not None
 
@@ -81,7 +81,7 @@ def test_forecast_loops_templates_feedback(client, compressor):
 
 
 def test_discovery_and_qc_endpoints(client):
-    from anomaly.scenarios import corrupt_metadata, esp_wells, three_stage_compressor
+    from sigint.scenarios import corrupt_metadata, esp_wells, three_stage_compressor
 
     d = three_stage_compressor(days_=4, freq="5min").data
     r = client.post("/running", json={"data": frame_to_json(d)})
@@ -108,7 +108,7 @@ def test_operations_endpoints(client):
     r = client.post("/production/deferment", json={"data": frame_to_json(h), "rate": "rate",
                                                     "causes": {"compressor down": "comp < 0.5"}}).json()
     assert r["events"][0]["cause"] == "compressor down"
-    from anomaly.scenarios import alarm_journal
+    from sigint.scenarios import alarm_journal
 
     log = alarm_journal().meta["log"].head(3000)
     recs = log.assign(timestamp=log["timestamp"].astype(str), end=log["end"].astype(str)).to_dict("records")
@@ -117,7 +117,7 @@ def test_operations_endpoints(client):
 
 
 def test_entity_health_endpoint():
-    from anomaly.service import core
+    from sigint.service import core
 
     out = core.entity_health(
         [{"entity": "GL-01", "indices": {"casing drop": {"value": 80, "good": 10, "bad": 90}}},
@@ -129,8 +129,8 @@ def test_entity_health_endpoint():
 
 
 def test_air_and_batch_endpoints():
-    from anomaly.scenarios import batch_reactor, instrument_air
-    from anomaly.service import core
+    from sigint.scenarios import batch_reactor, instrument_air
+    from sigint.service import core
 
     s = instrument_air(days_=3)
     d = s.data.resample("1min").last()

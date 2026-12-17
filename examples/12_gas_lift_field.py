@@ -9,12 +9,12 @@ step-test plan for lift-gas optimisation.
 import pandas as pd
 from _util import header, merge_events, score
 
-from anomaly import Pipeline, resample
-from anomaly.detectors.univariate import Flatline
-from anomaly.diagnose import tag_deviations
-from anomaly.production import facility_step_noise, infer_on_status, plan_step_tests, virtual_well_tests
-from anomaly.scenarios import gas_lift_field
-from anomaly.spectral import SpectralChange
+from sigint import Pipeline, resample
+from sigint.detectors.univariate import Flatline
+from sigint.diagnose import tag_deviations
+from sigint.production import facility_step_noise, infer_on_status, plan_step_tests, virtual_well_tests
+from sigint.scenarios import gas_lift_field
+from sigint.spectral import SpectralChange
 
 scn = gas_lift_field()
 print(scn.summary())
@@ -75,7 +75,7 @@ S = pd.DataFrame(sc_scores).resample("2h").max()
 specific = S.sub(S.median(axis=1), axis=0)
 for w in wells:
     flag = (specific[w] > 5.0) & (S[w] > 5.0)
-    from anomaly.utils import to_events
+    from sigint.utils import to_events
     ev = to_events(flag, specific[w], merge_gap="4h", min_duration="4h")
     if len(ev):
         events[f"{w}:spectral"] = ev

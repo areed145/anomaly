@@ -8,9 +8,9 @@ two from the flow-assurance indices), planned vs unplanned, a Pareto, and the un
 import pandas as pd
 from _util import header
 
-from anomaly.deferment import deferment_summary, potential_rate, well_deferment
-from anomaly.flow_assurance import hydrate_margin, liquid_loading
-from anomaly.scenarios import gathering_network
+from sigint.deferment import deferment_summary, potential_rate, well_deferment
+from sigint.flow_assurance import hydrate_margin, liquid_loading
+from sigint.scenarios import gathering_network
 
 scn = gathering_network()
 d, wells = scn.data, scn.meta["wells"]

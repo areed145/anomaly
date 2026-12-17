@@ -67,7 +67,7 @@ cooler or thermal valve. Projected on Apr 22, the separator change-out was 6.9 d
 ## The code
 
 ```python
-from anomaly.templates import AssetMonitor
+from sigint.templates import AssetMonitor
 
 c301 = AssetMonitor("C-301", "centrifugal_compressor", {
     "speed": "C.speed", "flow": "C.flow", "suction_p": "C.suction_p", "discharge_p": "C.discharge_p",

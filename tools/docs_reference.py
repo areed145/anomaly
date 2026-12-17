@@ -16,7 +16,7 @@ def _cell(x) -> str:
 
 
 def detectors():
-    from anomaly.registry import describe_detectors
+    from sigint.registry import describe_detectors
 
     rows = describe_detectors()
     out = ["# Detectors", "", "Every detector can be named in a pipeline config (`{\"name\": ..., \"params\": {...}}`), "
@@ -63,12 +63,12 @@ WHAT = {
 def rest():
     import os
 
-    os.environ.pop("ANOMALY_NO_APP", None)
-    from anomaly.service.app import create_app
+    os.environ.pop("SIGINT_NO_APP", None)
+    from sigint.service.app import create_app
 
     spec = create_app().openapi()
-    out = ["# REST endpoints", "", "The service is `anomaly serve` (or the Docker image). Interactive documentation is at "
-           "`/docs` on a running service; see [the API screen](../screens/api.md). If `ANOMALY_API_KEY` is set, send it "
+    out = ["# REST endpoints", "", "The service is `sigint serve` (or the Docker image). Interactive documentation is at "
+           "`/docs` on a running service; see [the API screen](../screens/api.md). If `SIGINT_API_KEY` is set, send it "
            "as `X-API-Key`. Generated from the OpenAPI spec by `tools/docs_reference.py`.", "",
            "| Method | Path | What it does |", "|---|---|---|"]
     for path, ops in spec["paths"].items():
@@ -82,7 +82,7 @@ def rest():
 
 
 def templates():
-    from anomaly.templates import TEMPLATES
+    from sigint.templates import TEMPLATES
 
     out = ["# Asset templates", "", "A template knows an asset type: the roles its tags play, signals derived from them, "
            "the monitors and forecasts to run, and the fault signatures used for root-cause hints. Map your tags to "

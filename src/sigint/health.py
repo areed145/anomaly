@@ -218,7 +218,7 @@ def health_score(entity: str, *, alerts: Any = None, indices: Mapping[str, Any] 
                  recent: Any = "7D", weights: Mapping[str, float] | None = None) -> HealthScore:
     """Score one entity from whatever is known about it. Every argument is optional.
 
-    ``alerts`` is a list of :class:`~anomaly.alerts.Alert` (or dicts, or a DataFrame) with ``severity``,
+    ``alerts`` is a list of :class:`~sigint.alerts.Alert` (or dicts, or a DataFrame) with ``severity``,
     ``transition``/``end``; ``indices`` maps a name to ``{"value", "good", "bad"}``; ``forecasts`` maps a name to a
     ``remaining_life`` result; ``data_quality`` is the bad-tag fraction or ``{"bad", "total", "issues"}``;
     ``availability`` is ``{"trips", "uptime", "window"}``.

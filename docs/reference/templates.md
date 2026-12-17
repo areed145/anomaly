@@ -102,7 +102,7 @@ Instrument or utility air package: load/unload compressor, receiver, dryer and h
 
 | Signature | Looks like | Check |
 |---|---|---|
-| Air demand above supply (leaks, new user, lost capacity) | down header_p, receiver_p; monitor header | Duty and starts per hour (anomaly.air.load_cycles); Leak survey; Loaded amps vs. baseline |
+| Air demand above supply (leaks, new user, lost capacity) | down header_p, receiver_p; monitor header | Duty and starts per hour (sigint.air.load_cycles); Leak survey; Loaded amps vs. baseline |
 | Dryer not regenerating (dew point rising) | up dew_point; monitor dew_point | Tower switching; Purge valve; Pre-filter drain |
 | Dryer or filter restriction (header low, receiver normal) | up dryer_dp; down header_p; steady receiver_p | Filter element dP; Desiccant dusting |
 
