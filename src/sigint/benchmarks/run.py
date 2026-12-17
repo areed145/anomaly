@@ -271,7 +271,8 @@ def summarize(df: pd.DataFrame) -> str:
     order += ["synthetic"] if "synthetic" in set(ok["dataset"]) else []
     for ds in order:
         g = ok[ok["dataset"] == ds]
-        agg = g.groupby("detector")[[c for c in HEADLINE if c in g and g[c].notna().any()]].mean().sort_values("vus_pr", ascending=False)
+        cols = [c for c in HEADLINE if c in g and g[c].notna().any()]
+        agg = g.groupby("detector")[cols].mean().sort_values("vus_pr", ascending=False)
         if ds == "tep":
             agg = agg.join(g.groupby("detector")[["tep_detection_rate", "tep_false_alarm_rate"]].mean())
         n = g["case"].nunique()
