@@ -1,44 +1,44 @@
 import numpy as np
 import pandas as pd
 
-import anomaly as ad
-from anomaly import alarms, loops, metrics
-from anomaly.templates import AssetMonitor, list_templates
+import sigint as sg
+from sigint import alarms, loops, metrics
+from sigint.templates import AssetMonitor, list_templates
 
 
 def test_preprocessing_time_weighted():
     idx = pd.to_datetime(["2026-01-01 00:00", "2026-01-01 00:30", "2026-01-01 01:00"])
     s = pd.Series([0.0, 10.0, 10.0], index=idx)
-    r = ad.resample(s, "1h")
+    r = sg.resample(s, "1h")
     assert abs(r.iloc[0] - 7.5) < 1e-9  # trapezoid: 0->10 over 30 min, then flat 10
-    st = ad.resample(s, "1h", step=True)
+    st = sg.resample(s, "1h", step=True)
     assert abs(st.iloc[0] - 5.0) < 1e-9
     gap = pd.Series([1.0, 1.0], index=pd.to_datetime(["2026-01-01", "2026-01-02"]))
-    assert ad.resample(gap, "1h", max_gap="2h").isna().sum() > 20
+    assert sg.resample(gap, "1h", max_gap="2h").isna().sum() > 20
 
 
 def test_clean_pi_states():
     s = pd.Series(["1.5", "I/O Timeout", 3, "Shutdown", None], dtype=object)
-    out = ad.clean_pi_values(s)
+    out = sg.clean_pi_values(s)
     assert out.isna().tolist() == [False, True, False, True, True]
 
 
 def test_changepoints():
     rng = np.random.default_rng(0)
     x = np.r_[rng.normal(0, 1, 300), rng.normal(4, 1, 300)]
-    cps = ad.pelt(x)
+    cps = sg.pelt(x)
     assert len(cps) == 1 and abs(cps[0] - 300) <= 3
-    s = ad.BOCPD(hazard=300).score(pd.Series(x))
+    s = sg.BOCPD(hazard=300).score(pd.Series(x))
     assert 300 <= s.idxmax() <= 310
 
 
 def test_regimes_and_regime_aware(compressor):
     d, lab, _ = compressor
-    rm = ad.RegimeModel(columns=["speed"], offline="speed < 100", min_dwell=20).fit(d)
+    rm = sg.RegimeModel(columns=["speed"], offline="speed < 100", min_dwell=20).fit(d)
     r = rm.predict(d)
     assert (r[d["speed"] < 100] == -1).all() and rm.n_regimes_ >= 2
     cols = ["speed", "suction_p", "discharge_p_a", "discharge_t", "flow"]
-    ra = ad.RegimeAware("pca", regime_columns=["speed"], offline="speed < 100", columns=cols)
+    ra = sg.RegimeAware("pca", regime_columns=["speed"], offline="speed < 100", columns=cols)
     s = ra.fit(d.iloc[: len(d) // 2]).score(d)
     assert len(s) == len(d)
 
@@ -47,7 +47,7 @@ def test_setpoint_forecaster():
     rng = np.random.default_rng(0)
     idx = pd.date_range("2026-01-01", periods=400, freq="h")
     x = pd.Series(100 + np.r_[np.zeros(250), np.linspace(0, 20, 150)] + rng.normal(0, 0.5, 400), index=idx)
-    f = ad.SetpointForecaster(high=125, horizon="48h")
+    f = sg.SetpointForecaster(high=125, horizon="48h")
     p = f.score(x)
     assert p.iloc[:240].max() < 0.1
     fc = f.forecast()
@@ -60,7 +60,7 @@ def test_spectral_change():
     per = np.where(t < 3 * 86400, 2400, 6000)
     y = 900 + 15 * np.sin(2 * np.pi * t / per) + rng.normal(0, 2, len(t))
     s = pd.Series(y, index=pd.to_datetime(t, unit="s"))
-    sp = ad.SpectralChange(window="12h", step="2h", min_period="10min", max_period="4h").fit(s.iloc[:800])
+    sp = sg.SpectralChange(window="12h", step="2h", min_period="10min", max_period="4h").fit(s.iloc[:800])
     ws = sp.window_scores(s)
     assert ws["score"].iloc[:10].max() < 1 < ws["score"].iloc[-10:].min()
 
@@ -110,15 +110,15 @@ def test_metrics():
 
 
 def test_registry_and_config_roundtrip():
-    cat = ad.describe_detectors()
+    cat = sg.describe_detectors()
     names = {c["name"] for c in cat}
     assert {"pca", "kalman", "sensor_fusion", "spectral", "setpoint_forecast", "bocpd", "regime_aware"} <= names
-    det = ad.create_detector({"name": "ensemble", "detectors": ["robust_z", {"name": "kalman"}]})
+    det = sg.create_detector({"name": "ensemble", "detectors": ["robust_z", {"name": "kalman"}]})
     assert len(det.detectors) == 2
 
 
 def test_diagnose_first_mover(compressor):
-    from anomaly.diagnose import tag_deviations
+    from sigint.diagnose import tag_deviations
 
     d, lab, ev = compressor
     e = [x for x in ev if x["type"] == "stuck"][0]

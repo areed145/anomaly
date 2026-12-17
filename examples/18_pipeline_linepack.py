@@ -8,9 +8,9 @@ unit counts, and forecasting when delivery pressure will reach its contractual m
 import pandas as pd
 from _util import header, merge_events, score
 
-from anomaly import Pipeline, SetpointForecaster, resample
-from anomaly.scenarios import pipeline_linepack
-from anomaly.utils import to_events
+from sigint import Pipeline, SetpointForecaster, resample
+from sigint.scenarios import pipeline_linepack
+from sigint.utils import to_events
 
 scn = pipeline_linepack()
 print(scn.summary())

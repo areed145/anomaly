@@ -1,6 +1,6 @@
 # How it works
 
-Anomaly is one library with three front doors. The REST service, the MCP server and the command line are thin
+Sigint is one library with three front doors. The REST service, the MCP server and the command line are thin
 wrappers over the same core, so an app, an agent and a scheduled job get the same answers.
 
 ```mermaid

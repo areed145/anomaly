@@ -9,7 +9,7 @@ warnings.simplefilter("ignore", RuntimeWarning)
 
 @pytest.fixture(scope="session")
 def compressor():
-    from anomaly.synthetic import make_compressor
+    from sigint.synthetic import make_compressor
 
     return make_compressor(hours=48, seed=0)
 

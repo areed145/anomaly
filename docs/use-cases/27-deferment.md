@@ -68,7 +68,7 @@ Once the rate falls below the critical rate the well starts heading, and every e
 24.4 MMscf was deferred: 2.7 planned and 21.7 unplanned, with 2% unexplained. Every injected cause is attributed correctly.
 
 !!! tip "Also as a notebook"
-    The same walkthrough runs as [`examples/27_deferment.ipynb`](https://github.com/areed145/anomaly/blob/main/examples/27_deferment.ipynb).
+    The same walkthrough runs as [`examples/27_deferment.ipynb`](https://github.com/areed145/sigint/blob/main/examples/27_deferment.ipynb).
 
 ## On your data
 

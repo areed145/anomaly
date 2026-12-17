@@ -1,6 +1,6 @@
-# Anomaly
+# Sigint
 
-Anomaly watches process data from PI and ADX (Fusion Data Hub, Fabric Eventhouse) and tells operations what is
+Sigint watches process data from PI and ADX (Fusion Data Hub, Fabric Eventhouse) and tells operations what is
 going wrong, where, and how long until it matters. It goes beyond alarm set points: it learns what normal looks like
 for each asset, finds the cause behind a pile of alarms, and forecasts when a developing problem will hit a limit.
 

@@ -12,14 +12,14 @@ Features
   Eventhouse, so only the needed resolution crosses the wire)
 * parameterised queries (``declare query_parameters``) - tag lists and times
   never get string-spliced into KQL
-* AF hierarchy -> :class:`~anomaly.templates.AssetMonitor` objects: map an AF
+* AF hierarchy -> :class:`~sigint.templates.AssetMonitor` objects: map an AF
   element template (e.g. ``"Compressor"``) to one of our templates and its
   attributes to roles, and every matching element is monitored automatically
 * write-back of scores / alerts / forecasts to an Eventhouse table (queued
   ingestion) so results sit beside the source data for KQL dashboards, Power
   BI and Fabric Activator rules
 
-Install: ``pip install "anomaly[kusto]"`` (``azure-kusto-data``, ``azure-kusto-ingest``,
+Install: ``pip install "sigint-ops[kusto]"`` (``azure-kusto-data``, ``azure-kusto-ingest``,
 ``azure-identity``). Auth: Azure CLI login, managed identity, or service principal.
 """
 
@@ -143,7 +143,7 @@ class KustoSource:
         """Server-side aggregation per ``interval`` (``avg``, ``min``, ``max``, ``percentile50`` ...).
 
         Note: ``avg`` is a sample average; for exception/compressed PI data prefer
-        :meth:`raw` + :func:`anomaly.resample` (time-weighted) when accuracy matters.
+        :meth:`raw` + :func:`sigint.resample` (time-weighted) when accuracy matters.
         """
         s = self.schema
         fn = "percentile(v, 50)" if agg in ("median", "percentile50") else f"{agg}(v)"
@@ -175,7 +175,7 @@ class KustoSource:
 
     def asset_monitors(self, mapping: dict[str, dict[str, Any]], root: str | None = None, store=None,
                        **monitor_kw) -> dict[str, Any]:
-        """Build an :class:`~anomaly.templates.AssetMonitor` for every AF element whose template is mapped.
+        """Build an :class:`~sigint.templates.AssetMonitor` for every AF element whose template is mapped.
 
         ``mapping = {"Compressor": {"template": "compressor", "roles": {"Suction Pressure": "suction_p", ...},
         "setpoints": {...}, "params": {...}}}``. Elements missing a required role are skipped (and reported).

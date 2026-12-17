@@ -68,7 +68,7 @@ Seven wells shut in during the window, so the facility meter pins their rates. F
 All five injected problems are found. The 10 extra detections are short casing or injection swings on single wells: real behaviour the simulator didn't label, and on a real field the review queue.
 
 !!! tip "Also as a notebook"
-    The same walkthrough runs as [`examples/12_gas_lift_field.ipynb`](https://github.com/areed145/anomaly/blob/main/examples/12_gas_lift_field.ipynb).
+    The same walkthrough runs as [`examples/12_gas_lift_field.ipynb`](https://github.com/areed145/sigint/blob/main/examples/12_gas_lift_field.ipynb).
 
 ## On your data
 

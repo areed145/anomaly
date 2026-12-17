@@ -4,11 +4,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from anomaly import Pipeline
-from anomaly.discovery import discover, fit_fopdt, infer_running
-from anomaly.metadata_qc import apply_fixes, qc_mapping
-from anomaly.production import infer_on_status, virtual_well_tests
-from anomaly.scenarios import SCENARIOS, corrupt_metadata, esp_wells, three_stage_compressor
+from sigint import Pipeline
+from sigint.discovery import discover, fit_fopdt, infer_running
+from sigint.metadata_qc import apply_fixes, qc_mapping
+from sigint.production import infer_on_status, virtual_well_tests
+from sigint.scenarios import SCENARIOS, corrupt_metadata, esp_wells, three_stage_compressor
 
 
 @pytest.mark.parametrize("name", sorted(SCENARIOS))

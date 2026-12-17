@@ -11,8 +11,8 @@ import time
 import pandas as pd
 from _util import header
 
-from anomaly.metadata_qc import apply_fixes, qc_mapping
-from anomaly.scenarios import corrupt_metadata, esp_wells, gas_lift_field
+from sigint.metadata_qc import apply_fixes, qc_mapping
+from sigint.scenarios import corrupt_metadata, esp_wells, gas_lift_field
 
 for make in (esp_wells, gas_lift_field):
     scn = make()

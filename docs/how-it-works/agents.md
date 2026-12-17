@@ -1,4 +1,4 @@
-# Using anomaly from agents
+# Using Sigint from agents
 
 The MCP server gives an agent these tools:
 

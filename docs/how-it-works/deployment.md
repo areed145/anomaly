@@ -14,8 +14,8 @@ docker compose up --build        # service on :8000 with Redis state
 
 | Variable | Meaning |
 |---|---|
-| `ANOMALY_STATE_URL` | `sqlite:///path.db`, `redis://host:6379/0`, `file:///dir` or `memory://` |
-| `ANOMALY_API_KEY` | if set, every request needs an `X-API-Key` header |
+| `SIGINT_STATE_URL` | `sqlite:///path.db`, `redis://host:6379/0`, `file:///dir` or `memory://` |
+| `SIGINT_API_KEY` | if set, every request needs an `X-API-Key` header |
 | `ANTHROPIC_API_KEY` | optional, enables `narrate()` root-cause summaries |
 
 Monitors are locked per series id, so concurrent requests for different assets run in parallel. Scale out
@@ -24,9 +24,9 @@ horizontally with Redis as the shared store.
 ## MCP server for agents
 
 ```bash
-anomaly mcp                                          # stdio
-anomaly mcp --transport streamable-http --port 8001  # remote agents
-claude mcp add anomaly -- anomaly mcp
+sigint mcp                                          # stdio
+sigint mcp --transport streamable-http --port 8001  # remote agents
+claude mcp add sigint -- sigint mcp
 ```
 
 ## Sizing

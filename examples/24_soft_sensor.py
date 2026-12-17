@@ -8,8 +8,8 @@ unmeasured feed-composition change (the soft sensor can't see it; the lab can).
 import pandas as pd
 from _util import header
 
-from anomaly.scenarios import column_unit
-from anomaly.soft_sensors import SoftSensor
+from sigint.scenarios import column_unit
+from sigint.soft_sensors import SoftSensor
 
 scn = column_unit()
 d = scn.data

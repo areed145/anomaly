@@ -1,7 +1,7 @@
 """Equipment health: performance calculations, fouling / plugging indices and remaining useful life.
 
 All functions take pandas Series (aligned on a DatetimeIndex) or scalars and return Series / frames, so they
-compose with :class:`~anomaly.Pipeline` (monitor the *derived* signal, not the raw tags) and with
+compose with :class:`~sigint.Pipeline` (monitor the *derived* signal, not the raw tags) and with
 :func:`remaining_life` (time until a derived health index crosses a limit).
 
 Units are stated per function. Pressures are absolute unless noted - pass ``p_atm`` to convert gauge readings.

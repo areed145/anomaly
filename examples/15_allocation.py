@@ -8,10 +8,10 @@ current rate from the facility meter + hours-on + tubing pressure, then comparin
 import pandas as pd
 from _util import header, merge_events, score
 
-from anomaly import Pipeline
-from anomaly.production import virtual_well_tests
-from anomaly.scenarios import allocation
-from anomaly.utils import to_events
+from sigint import Pipeline
+from sigint.production import virtual_well_tests
+from sigint.scenarios import allocation
+from sigint.utils import to_events
 
 scn = allocation()
 print(scn.summary())

@@ -80,7 +80,7 @@ reached the 80 psig shutdown in 10 minutes.
 ## The code
 
 ```python
-from anomaly.air import baseline_demand, delivered_air, dryer_check, load_cycles, loaded_amps, spare_capacity
+from sigint.air import baseline_demand, delivered_air, dryer_check, load_cycles, loaded_amps, spare_capacity
 
 cyc = load_cycles(d["C1.load"], freq="1D")                      # duty, starts/h, load and unload times
 made = delivered_air({"C1": d["C1.load"], "C2": d["C2.load"]}, {"C1": 400, "C2": 400})

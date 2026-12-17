@@ -2,153 +2,153 @@
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
-    .terminal-3010107010-matrix {
+    .terminal-4058092988-matrix {
         font-family: JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-3010107010-title {
+    .terminal-4058092988-title {
         font-size: 18px;
         font-weight: bold;
         font-family: DM Sans, system-ui, sans-serif;
     }
 
-    .terminal-3010107010-r1 { fill: #36e8ff;font-weight: bold }
-.terminal-3010107010-r2 { fill: #f3f1ee;font-weight: bold }
-.terminal-3010107010-r3 { fill: #f3f1ee }
+    .terminal-4058092988-r1 { fill: #36e8ff;font-weight: bold }
+.terminal-4058092988-r2 { fill: #f3f1ee;font-weight: bold }
+.terminal-4058092988-r3 { fill: #f3f1ee }
     </style>
 
     <defs>
-    <clipPath id="terminal-3010107010-clip-terminal">
+    <clipPath id="terminal-4058092988-clip-terminal">
       <rect x="0" y="0" width="1438.6" height="706.5999999999999" />
     </clipPath>
-    <clipPath id="terminal-3010107010-line-0">
+    <clipPath id="terminal-4058092988-line-0">
     <rect x="0" y="1.5" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-1">
+<clipPath id="terminal-4058092988-line-1">
     <rect x="0" y="25.9" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-2">
+<clipPath id="terminal-4058092988-line-2">
     <rect x="0" y="50.3" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-3">
+<clipPath id="terminal-4058092988-line-3">
     <rect x="0" y="74.7" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-4">
+<clipPath id="terminal-4058092988-line-4">
     <rect x="0" y="99.1" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-5">
+<clipPath id="terminal-4058092988-line-5">
     <rect x="0" y="123.5" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-6">
+<clipPath id="terminal-4058092988-line-6">
     <rect x="0" y="147.9" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-7">
+<clipPath id="terminal-4058092988-line-7">
     <rect x="0" y="172.3" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-8">
+<clipPath id="terminal-4058092988-line-8">
     <rect x="0" y="196.7" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-9">
+<clipPath id="terminal-4058092988-line-9">
     <rect x="0" y="221.1" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-10">
+<clipPath id="terminal-4058092988-line-10">
     <rect x="0" y="245.5" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-11">
+<clipPath id="terminal-4058092988-line-11">
     <rect x="0" y="269.9" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-12">
+<clipPath id="terminal-4058092988-line-12">
     <rect x="0" y="294.3" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-13">
+<clipPath id="terminal-4058092988-line-13">
     <rect x="0" y="318.7" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-14">
+<clipPath id="terminal-4058092988-line-14">
     <rect x="0" y="343.1" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-15">
+<clipPath id="terminal-4058092988-line-15">
     <rect x="0" y="367.5" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-16">
+<clipPath id="terminal-4058092988-line-16">
     <rect x="0" y="391.9" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-17">
+<clipPath id="terminal-4058092988-line-17">
     <rect x="0" y="416.3" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-18">
+<clipPath id="terminal-4058092988-line-18">
     <rect x="0" y="440.7" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-19">
+<clipPath id="terminal-4058092988-line-19">
     <rect x="0" y="465.1" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-20">
+<clipPath id="terminal-4058092988-line-20">
     <rect x="0" y="489.5" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-21">
+<clipPath id="terminal-4058092988-line-21">
     <rect x="0" y="513.9" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-22">
+<clipPath id="terminal-4058092988-line-22">
     <rect x="0" y="538.3" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-23">
+<clipPath id="terminal-4058092988-line-23">
     <rect x="0" y="562.7" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-24">
+<clipPath id="terminal-4058092988-line-24">
     <rect x="0" y="587.1" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-25">
+<clipPath id="terminal-4058092988-line-25">
     <rect x="0" y="611.5" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-26">
+<clipPath id="terminal-4058092988-line-26">
     <rect x="0" y="635.9" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3010107010-line-27">
+<clipPath id="terminal-4058092988-line-27">
     <rect x="0" y="660.3" width="1439.6" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#181b1f" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1456" height="755.6" rx="8"/><text class="terminal-3010107010-title" fill="#f3f1ee" text-anchor="middle" x="728" y="27">anomaly&#160;list</text>
+    <rect fill="#181b1f" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1456" height="755.6" rx="8"/><text class="terminal-4058092988-title" fill="#f3f1ee" text-anchor="middle" x="728" y="27">sigint&#160;list</text>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-3010107010-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-4058092988-clip-terminal)">
     
-    <g class="terminal-3010107010-matrix">
-    <text class="terminal-3010107010-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-3010107010-line-0)">$&#160;</text><text class="terminal-3010107010-r2" x="24.4" y="20" textLength="146.4" clip-path="url(#terminal-3010107010-line-0)">anomaly&#160;list</text><text class="terminal-3010107010-r3" x="1439.6" y="20" textLength="12.2" clip-path="url(#terminal-3010107010-line-0)">
-</text><text class="terminal-3010107010-r3" x="0" y="44.4" textLength="1439.6" clip-path="url(#terminal-3010107010-line-1)">bocpd&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Online&#160;Bayesian&#160;change&#160;point&#160;detection&#160;(Gaussian&#160;with&#160;unknown&#160;mean&#160;and&#160;varia</text><text class="terminal-3010107010-r3" x="1439.6" y="44.4" textLength="12.2" clip-path="url(#terminal-3010107010-line-1)">
-</text><text class="terminal-3010107010-r3" x="0" y="68.8" textLength="1439.6" clip-path="url(#terminal-3010107010-line-2)">changepoint&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Offline&#160;change&#160;points&#160;(PELT).&#160;Score&#160;is&#160;the&#160;size&#160;of&#160;each&#160;change&#160;at&#160;its&#160;first&#160;</text><text class="terminal-3010107010-r3" x="1439.6" y="68.8" textLength="12.2" clip-path="url(#terminal-3010107010-line-2)">
-</text><text class="terminal-3010107010-r3" x="0" y="93.2" textLength="1232.2" clip-path="url(#terminal-3010107010-line-3)">correlation_break&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;Detect&#160;when&#160;tags&#160;that&#160;normally&#160;move&#160;together&#160;stop&#160;doing&#160;so.</text><text class="terminal-3010107010-r3" x="1439.6" y="93.2" textLength="12.2" clip-path="url(#terminal-3010107010-line-3)">
-</text><text class="terminal-3010107010-r3" x="0" y="117.6" textLength="1281" clip-path="url(#terminal-3010107010-line-4)">cusum&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Two-sided&#160;tabular&#160;CUSUM&#160;for&#160;small&#160;persistent&#160;shifts&#160;and&#160;drifts.</text><text class="terminal-3010107010-r3" x="1439.6" y="117.6" textLength="12.2" clip-path="url(#terminal-3010107010-line-4)">
-</text><text class="terminal-3010107010-r3" x="0" y="142" textLength="1085.8" clip-path="url(#terminal-3010107010-line-5)">ensemble&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;Run&#160;several&#160;detectors&#160;and&#160;combine&#160;their&#160;scores.</text><text class="terminal-3010107010-r3" x="1439.6" y="142" textLength="12.2" clip-path="url(#terminal-3010107010-line-5)">
-</text><text class="terminal-3010107010-r3" x="0" y="166.4" textLength="878.4" clip-path="url(#terminal-3010107010-line-6)">ewma&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Time-aware&#160;EWMA&#160;control&#160;chart.</text><text class="terminal-3010107010-r3" x="1439.6" y="166.4" textLength="12.2" clip-path="url(#terminal-3010107010-line-6)">
-</text><text class="terminal-3010107010-r3" x="0" y="190.8" textLength="1427.4" clip-path="url(#terminal-3010107010-line-7)">flatline&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Stuck&#160;/&#160;frozen&#160;sensor:&#160;value&#160;unchanged&#160;(within&#160;``tolerance``)&#160;for&#160;too&#160;long.</text><text class="terminal-3010107010-r3" x="1439.6" y="190.8" textLength="12.2" clip-path="url(#terminal-3010107010-line-7)">
-</text><text class="terminal-3010107010-r3" x="0" y="215.2" textLength="1439.6" clip-path="url(#terminal-3010107010-line-8)">isolation_forest&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;Isolation&#160;Forest&#160;on&#160;the&#160;tags&#160;(optionally&#160;plus&#160;lagged&#160;copies&#160;for&#160;temporal&#160;con</text><text class="terminal-3010107010-r3" x="1439.6" y="215.2" textLength="12.2" clip-path="url(#terminal-3010107010-line-8)">
-</text><text class="terminal-3010107010-r3" x="0" y="239.6" textLength="1439.6" clip-path="url(#terminal-3010107010-line-9)">kalman&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Univariate&#160;Kalman&#160;filter&#160;(local&#160;level,&#160;or&#160;level&#160;+&#160;trend)&#160;with&#160;innovation&#160;sco</text><text class="terminal-3010107010-r3" x="1439.6" y="239.6" textLength="12.2" clip-path="url(#terminal-3010107010-line-9)">
-</text><text class="terminal-3010107010-r3" x="0" y="264" textLength="1256.6" clip-path="url(#terminal-3010107010-line-10)">mahalanobis&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;Robust&#160;Mahalanobis&#160;distance&#160;(Minimum&#160;Covariance&#160;Determinant).</text><text class="terminal-3010107010-r3" x="1439.6" y="264" textLength="12.2" clip-path="url(#terminal-3010107010-line-10)">
-</text><text class="terminal-3010107010-r3" x="0" y="288.4" textLength="1439.6" clip-path="url(#terminal-3010107010-line-11)">matrix_profile&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Shape&#160;anomalies&#160;(discords):&#160;subsequences&#160;unlike&#160;anything&#160;else&#160;in&#160;the&#160;series.</text><text class="terminal-3010107010-r3" x="1439.6" y="288.4" textLength="12.2" clip-path="url(#terminal-3010107010-line-11)">
-</text><text class="terminal-3010107010-r3" x="0" y="312.8" textLength="1305.4" clip-path="url(#terminal-3010107010-line-12)">pca&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;PCA&#160;process&#160;monitoring&#160;with&#160;Hotelling&#160;T^2&#160;and&#160;SPE&#160;(Q)&#160;statistics.</text><text class="terminal-3010107010-r3" x="1439.6" y="312.8" textLength="12.2" clip-path="url(#terminal-3010107010-line-12)">
-</text><text class="terminal-3010107010-r3" x="0" y="337.2" textLength="1403" clip-path="url(#terminal-3010107010-line-13)">proxy&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;Residual&#160;of&#160;a&#160;learned&#160;(or&#160;physics)&#160;model&#160;of&#160;``target``&#160;from&#160;``features``.</text><text class="terminal-3010107010-r3" x="1439.6" y="337.2" textLength="12.2" clip-path="url(#terminal-3010107010-line-13)">
-</text><text class="terminal-3010107010-r3" x="0" y="361.6" textLength="1439.6" clip-path="url(#terminal-3010107010-line-14)">range&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Engineering&#160;limits:&#160;hard&#160;low/high&#160;bounds&#160;and&#160;a&#160;maximum&#160;rate&#160;of&#160;change&#160;(units</text><text class="terminal-3010107010-r3" x="1439.6" y="361.6" textLength="12.2" clip-path="url(#terminal-3010107010-line-14)">
-</text><text class="terminal-3010107010-r3" x="0" y="386" textLength="1439.6" clip-path="url(#terminal-3010107010-line-15)">rate_of_change&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Spikes&#160;/&#160;steps:&#160;robust&#160;z-score&#160;of&#160;the&#160;rate&#160;of&#160;change&#160;(per&#160;second&#160;on&#160;a&#160;Dateti</text><text class="terminal-3010107010-r3" x="1439.6" y="386" textLength="12.2" clip-path="url(#terminal-3010107010-line-15)">
-</text><text class="terminal-3010107010-r3" x="0" y="410.4" textLength="1268.8" clip-path="url(#terminal-3010107010-line-16)">regime_aware&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;Fit&#160;a&#160;separate&#160;copy&#160;of&#160;``detector``&#160;for&#160;each&#160;operating&#160;regime.</text><text class="terminal-3010107010-r3" x="1439.6" y="410.4" textLength="12.2" clip-path="url(#terminal-3010107010-line-16)">
-</text><text class="terminal-3010107010-r3" x="0" y="434.8" textLength="1427.4" clip-path="url(#terminal-3010107010-line-17)">rls_proxy&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;multi&#160;&#160;Online&#160;proxy&#160;model&#160;via&#160;recursive&#160;least&#160;squares&#160;with&#160;exponential&#160;forgetting.</text><text class="terminal-3010107010-r3" x="1439.6" y="434.8" textLength="12.2" clip-path="url(#terminal-3010107010-line-17)">
-</text><text class="terminal-3010107010-r3" x="0" y="459.2" textLength="1378.6" clip-path="url(#terminal-3010107010-line-18)">robust_z&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Deviation&#160;from&#160;a&#160;rolling&#160;median&#160;in&#160;units&#160;of&#160;rolling&#160;robust&#160;sigma&#160;(IQR).</text><text class="terminal-3010107010-r3" x="1439.6" y="459.2" textLength="12.2" clip-path="url(#terminal-3010107010-line-18)">
-</text><text class="terminal-3010107010-r3" x="0" y="483.6" textLength="1329.8" clip-path="url(#terminal-3010107010-line-19)">seasonal&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Compare&#160;each&#160;point&#160;with&#160;the&#160;typical&#160;value&#160;for&#160;its&#160;phase&#160;in&#160;a&#160;cycle.</text><text class="terminal-3010107010-r3" x="1439.6" y="483.6" textLength="12.2" clip-path="url(#terminal-3010107010-line-19)">
-</text><text class="terminal-3010107010-r3" x="0" y="508" textLength="1415.2" clip-path="url(#terminal-3010107010-line-20)">sensor_fusion&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;multi&#160;&#160;Fuse&#160;redundant&#160;sensors&#160;into&#160;one&#160;estimate&#160;and&#160;score&#160;each&#160;sensor&#160;against&#160;it.</text><text class="terminal-3010107010-r3" x="1439.6" y="508" textLength="12.2" clip-path="url(#terminal-3010107010-line-20)">
-</text><text class="terminal-3010107010-r3" x="0" y="532.4" textLength="1366.4" clip-path="url(#terminal-3010107010-line-21)">setpoint_forecast&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Probability&#160;that&#160;a&#160;tag&#160;crosses&#160;its&#160;alarm&#160;setpoints&#160;within&#160;``horizon``.</text><text class="terminal-3010107010-r3" x="1439.6" y="532.4" textLength="12.2" clip-path="url(#terminal-3010107010-line-21)">
-</text><text class="terminal-3010107010-r3" x="0" y="556.8" textLength="1366.4" clip-path="url(#terminal-3010107010-line-22)">spectral&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Detect&#160;changes&#160;in&#160;a&#160;signal&#x27;s&#160;cycle&#160;structure,&#160;on&#160;irregular&#160;timestamps.</text><text class="terminal-3010107010-r3" x="1439.6" y="556.8" textLength="12.2" clip-path="url(#terminal-3010107010-line-22)">
-</text><text class="terminal-3010107010-r3" x="0" y="581.2" textLength="1439.6" clip-path="url(#terminal-3010107010-line-23)">streaming_cusum&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Online&#160;two-sided&#160;CUSUM&#160;against&#160;a&#160;reference&#160;learned&#160;during&#160;``warmup``&#160;(or&#160;``f</text><text class="terminal-3010107010-r3" x="1439.6" y="581.2" textLength="12.2" clip-path="url(#terminal-3010107010-line-23)">
-</text><text class="terminal-3010107010-r3" x="0" y="605.6" textLength="1317.6" clip-path="url(#terminal-3010107010-line-24)">streaming_ewma&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Online&#160;EWMA&#160;mean/variance&#160;control&#160;chart&#160;with&#160;time-based&#160;half-life.</text><text class="terminal-3010107010-r3" x="1439.6" y="605.6" textLength="12.2" clip-path="url(#terminal-3010107010-line-24)">
-</text><text class="terminal-3010107010-r3" x="0" y="630" textLength="1439.6" clip-path="url(#terminal-3010107010-line-25)">streaming_flatline&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Online&#160;stuck-sensor&#160;detector.&#160;Score&#160;=&#160;time&#160;(or&#160;samples)&#160;since&#160;the&#160;value&#160;last</text><text class="terminal-3010107010-r3" x="1439.6" y="630" textLength="12.2" clip-path="url(#terminal-3010107010-line-25)">
-</text><text class="terminal-3010107010-r3" x="0" y="654.4" textLength="1403" clip-path="url(#terminal-3010107010-line-26)">streaming_mahalanobis&#160;&#160;&#160;&#160;streaming&#160;multi&#160;&#160;Online&#160;multivariate&#160;detector:&#160;exponentially&#160;weighted&#160;mean&#160;and&#160;covariance.</text><text class="terminal-3010107010-r3" x="1439.6" y="654.4" textLength="12.2" clip-path="url(#terminal-3010107010-line-26)">
-</text><text class="terminal-3010107010-r3" x="0" y="678.8" textLength="1439.6" clip-path="url(#terminal-3010107010-line-27)">streaming_robust_z&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Online&#160;rolling&#160;median&#160;/&#160;IQR&#160;z-score&#160;over&#160;the&#160;last&#160;``window``&#160;samples&#160;(O(wind</text><text class="terminal-3010107010-r3" x="1439.6" y="678.8" textLength="12.2" clip-path="url(#terminal-3010107010-line-27)">
-</text><text class="terminal-3010107010-r3" x="1439.6" y="703.2" textLength="12.2" clip-path="url(#terminal-3010107010-line-28)">
+    <g class="terminal-4058092988-matrix">
+    <text class="terminal-4058092988-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-4058092988-line-0)">$&#160;</text><text class="terminal-4058092988-r2" x="24.4" y="20" textLength="134.2" clip-path="url(#terminal-4058092988-line-0)">sigint&#160;list</text><text class="terminal-4058092988-r3" x="1439.6" y="20" textLength="12.2" clip-path="url(#terminal-4058092988-line-0)">
+</text><text class="terminal-4058092988-r3" x="0" y="44.4" textLength="1439.6" clip-path="url(#terminal-4058092988-line-1)">bocpd&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Online&#160;Bayesian&#160;change&#160;point&#160;detection&#160;(Gaussian&#160;with&#160;unknown&#160;mean&#160;and&#160;varia</text><text class="terminal-4058092988-r3" x="1439.6" y="44.4" textLength="12.2" clip-path="url(#terminal-4058092988-line-1)">
+</text><text class="terminal-4058092988-r3" x="0" y="68.8" textLength="1439.6" clip-path="url(#terminal-4058092988-line-2)">changepoint&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Offline&#160;change&#160;points&#160;(PELT).&#160;Score&#160;is&#160;the&#160;size&#160;of&#160;each&#160;change&#160;at&#160;its&#160;first&#160;</text><text class="terminal-4058092988-r3" x="1439.6" y="68.8" textLength="12.2" clip-path="url(#terminal-4058092988-line-2)">
+</text><text class="terminal-4058092988-r3" x="0" y="93.2" textLength="1232.2" clip-path="url(#terminal-4058092988-line-3)">correlation_break&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;Detect&#160;when&#160;tags&#160;that&#160;normally&#160;move&#160;together&#160;stop&#160;doing&#160;so.</text><text class="terminal-4058092988-r3" x="1439.6" y="93.2" textLength="12.2" clip-path="url(#terminal-4058092988-line-3)">
+</text><text class="terminal-4058092988-r3" x="0" y="117.6" textLength="1281" clip-path="url(#terminal-4058092988-line-4)">cusum&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Two-sided&#160;tabular&#160;CUSUM&#160;for&#160;small&#160;persistent&#160;shifts&#160;and&#160;drifts.</text><text class="terminal-4058092988-r3" x="1439.6" y="117.6" textLength="12.2" clip-path="url(#terminal-4058092988-line-4)">
+</text><text class="terminal-4058092988-r3" x="0" y="142" textLength="1085.8" clip-path="url(#terminal-4058092988-line-5)">ensemble&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;Run&#160;several&#160;detectors&#160;and&#160;combine&#160;their&#160;scores.</text><text class="terminal-4058092988-r3" x="1439.6" y="142" textLength="12.2" clip-path="url(#terminal-4058092988-line-5)">
+</text><text class="terminal-4058092988-r3" x="0" y="166.4" textLength="878.4" clip-path="url(#terminal-4058092988-line-6)">ewma&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Time-aware&#160;EWMA&#160;control&#160;chart.</text><text class="terminal-4058092988-r3" x="1439.6" y="166.4" textLength="12.2" clip-path="url(#terminal-4058092988-line-6)">
+</text><text class="terminal-4058092988-r3" x="0" y="190.8" textLength="1427.4" clip-path="url(#terminal-4058092988-line-7)">flatline&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Stuck&#160;/&#160;frozen&#160;sensor:&#160;value&#160;unchanged&#160;(within&#160;``tolerance``)&#160;for&#160;too&#160;long.</text><text class="terminal-4058092988-r3" x="1439.6" y="190.8" textLength="12.2" clip-path="url(#terminal-4058092988-line-7)">
+</text><text class="terminal-4058092988-r3" x="0" y="215.2" textLength="1439.6" clip-path="url(#terminal-4058092988-line-8)">isolation_forest&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;Isolation&#160;Forest&#160;on&#160;the&#160;tags&#160;(optionally&#160;plus&#160;lagged&#160;copies&#160;for&#160;temporal&#160;con</text><text class="terminal-4058092988-r3" x="1439.6" y="215.2" textLength="12.2" clip-path="url(#terminal-4058092988-line-8)">
+</text><text class="terminal-4058092988-r3" x="0" y="239.6" textLength="1439.6" clip-path="url(#terminal-4058092988-line-9)">kalman&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Univariate&#160;Kalman&#160;filter&#160;(local&#160;level,&#160;or&#160;level&#160;+&#160;trend)&#160;with&#160;innovation&#160;sco</text><text class="terminal-4058092988-r3" x="1439.6" y="239.6" textLength="12.2" clip-path="url(#terminal-4058092988-line-9)">
+</text><text class="terminal-4058092988-r3" x="0" y="264" textLength="1256.6" clip-path="url(#terminal-4058092988-line-10)">mahalanobis&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;Robust&#160;Mahalanobis&#160;distance&#160;(Minimum&#160;Covariance&#160;Determinant).</text><text class="terminal-4058092988-r3" x="1439.6" y="264" textLength="12.2" clip-path="url(#terminal-4058092988-line-10)">
+</text><text class="terminal-4058092988-r3" x="0" y="288.4" textLength="1439.6" clip-path="url(#terminal-4058092988-line-11)">matrix_profile&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Shape&#160;anomalies&#160;(discords):&#160;subsequences&#160;unlike&#160;anything&#160;else&#160;in&#160;the&#160;series.</text><text class="terminal-4058092988-r3" x="1439.6" y="288.4" textLength="12.2" clip-path="url(#terminal-4058092988-line-11)">
+</text><text class="terminal-4058092988-r3" x="0" y="312.8" textLength="1305.4" clip-path="url(#terminal-4058092988-line-12)">pca&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;PCA&#160;process&#160;monitoring&#160;with&#160;Hotelling&#160;T^2&#160;and&#160;SPE&#160;(Q)&#160;statistics.</text><text class="terminal-4058092988-r3" x="1439.6" y="312.8" textLength="12.2" clip-path="url(#terminal-4058092988-line-12)">
+</text><text class="terminal-4058092988-r3" x="0" y="337.2" textLength="1403" clip-path="url(#terminal-4058092988-line-13)">proxy&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;Residual&#160;of&#160;a&#160;learned&#160;(or&#160;physics)&#160;model&#160;of&#160;``target``&#160;from&#160;``features``.</text><text class="terminal-4058092988-r3" x="1439.6" y="337.2" textLength="12.2" clip-path="url(#terminal-4058092988-line-13)">
+</text><text class="terminal-4058092988-r3" x="0" y="361.6" textLength="1439.6" clip-path="url(#terminal-4058092988-line-14)">range&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Engineering&#160;limits:&#160;hard&#160;low/high&#160;bounds&#160;and&#160;a&#160;maximum&#160;rate&#160;of&#160;change&#160;(units</text><text class="terminal-4058092988-r3" x="1439.6" y="361.6" textLength="12.2" clip-path="url(#terminal-4058092988-line-14)">
+</text><text class="terminal-4058092988-r3" x="0" y="386" textLength="1439.6" clip-path="url(#terminal-4058092988-line-15)">rate_of_change&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Spikes&#160;/&#160;steps:&#160;robust&#160;z-score&#160;of&#160;the&#160;rate&#160;of&#160;change&#160;(per&#160;second&#160;on&#160;a&#160;Dateti</text><text class="terminal-4058092988-r3" x="1439.6" y="386" textLength="12.2" clip-path="url(#terminal-4058092988-line-15)">
+</text><text class="terminal-4058092988-r3" x="0" y="410.4" textLength="1268.8" clip-path="url(#terminal-4058092988-line-16)">regime_aware&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;multi&#160;&#160;Fit&#160;a&#160;separate&#160;copy&#160;of&#160;``detector``&#160;for&#160;each&#160;operating&#160;regime.</text><text class="terminal-4058092988-r3" x="1439.6" y="410.4" textLength="12.2" clip-path="url(#terminal-4058092988-line-16)">
+</text><text class="terminal-4058092988-r3" x="0" y="434.8" textLength="1427.4" clip-path="url(#terminal-4058092988-line-17)">rls_proxy&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;multi&#160;&#160;Online&#160;proxy&#160;model&#160;via&#160;recursive&#160;least&#160;squares&#160;with&#160;exponential&#160;forgetting.</text><text class="terminal-4058092988-r3" x="1439.6" y="434.8" textLength="12.2" clip-path="url(#terminal-4058092988-line-17)">
+</text><text class="terminal-4058092988-r3" x="0" y="459.2" textLength="1378.6" clip-path="url(#terminal-4058092988-line-18)">robust_z&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Deviation&#160;from&#160;a&#160;rolling&#160;median&#160;in&#160;units&#160;of&#160;rolling&#160;robust&#160;sigma&#160;(IQR).</text><text class="terminal-4058092988-r3" x="1439.6" y="459.2" textLength="12.2" clip-path="url(#terminal-4058092988-line-18)">
+</text><text class="terminal-4058092988-r3" x="0" y="483.6" textLength="1329.8" clip-path="url(#terminal-4058092988-line-19)">seasonal&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Compare&#160;each&#160;point&#160;with&#160;the&#160;typical&#160;value&#160;for&#160;its&#160;phase&#160;in&#160;a&#160;cycle.</text><text class="terminal-4058092988-r3" x="1439.6" y="483.6" textLength="12.2" clip-path="url(#terminal-4058092988-line-19)">
+</text><text class="terminal-4058092988-r3" x="0" y="508" textLength="1415.2" clip-path="url(#terminal-4058092988-line-20)">sensor_fusion&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;multi&#160;&#160;Fuse&#160;redundant&#160;sensors&#160;into&#160;one&#160;estimate&#160;and&#160;score&#160;each&#160;sensor&#160;against&#160;it.</text><text class="terminal-4058092988-r3" x="1439.6" y="508" textLength="12.2" clip-path="url(#terminal-4058092988-line-20)">
+</text><text class="terminal-4058092988-r3" x="0" y="532.4" textLength="1366.4" clip-path="url(#terminal-4058092988-line-21)">setpoint_forecast&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Probability&#160;that&#160;a&#160;tag&#160;crosses&#160;its&#160;alarm&#160;setpoints&#160;within&#160;``horizon``.</text><text class="terminal-4058092988-r3" x="1439.6" y="532.4" textLength="12.2" clip-path="url(#terminal-4058092988-line-21)">
+</text><text class="terminal-4058092988-r3" x="0" y="556.8" textLength="1366.4" clip-path="url(#terminal-4058092988-line-22)">spectral&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;batch&#160;&#160;&#160;&#160;&#160;uni&#160;&#160;&#160;&#160;Detect&#160;changes&#160;in&#160;a&#160;signal&#x27;s&#160;cycle&#160;structure,&#160;on&#160;irregular&#160;timestamps.</text><text class="terminal-4058092988-r3" x="1439.6" y="556.8" textLength="12.2" clip-path="url(#terminal-4058092988-line-22)">
+</text><text class="terminal-4058092988-r3" x="0" y="581.2" textLength="1439.6" clip-path="url(#terminal-4058092988-line-23)">streaming_cusum&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Online&#160;two-sided&#160;CUSUM&#160;against&#160;a&#160;reference&#160;learned&#160;during&#160;``warmup``&#160;(or&#160;``f</text><text class="terminal-4058092988-r3" x="1439.6" y="581.2" textLength="12.2" clip-path="url(#terminal-4058092988-line-23)">
+</text><text class="terminal-4058092988-r3" x="0" y="605.6" textLength="1317.6" clip-path="url(#terminal-4058092988-line-24)">streaming_ewma&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Online&#160;EWMA&#160;mean/variance&#160;control&#160;chart&#160;with&#160;time-based&#160;half-life.</text><text class="terminal-4058092988-r3" x="1439.6" y="605.6" textLength="12.2" clip-path="url(#terminal-4058092988-line-24)">
+</text><text class="terminal-4058092988-r3" x="0" y="630" textLength="1439.6" clip-path="url(#terminal-4058092988-line-25)">streaming_flatline&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Online&#160;stuck-sensor&#160;detector.&#160;Score&#160;=&#160;time&#160;(or&#160;samples)&#160;since&#160;the&#160;value&#160;last</text><text class="terminal-4058092988-r3" x="1439.6" y="630" textLength="12.2" clip-path="url(#terminal-4058092988-line-25)">
+</text><text class="terminal-4058092988-r3" x="0" y="654.4" textLength="1403" clip-path="url(#terminal-4058092988-line-26)">streaming_mahalanobis&#160;&#160;&#160;&#160;streaming&#160;multi&#160;&#160;Online&#160;multivariate&#160;detector:&#160;exponentially&#160;weighted&#160;mean&#160;and&#160;covariance.</text><text class="terminal-4058092988-r3" x="1439.6" y="654.4" textLength="12.2" clip-path="url(#terminal-4058092988-line-26)">
+</text><text class="terminal-4058092988-r3" x="0" y="678.8" textLength="1439.6" clip-path="url(#terminal-4058092988-line-27)">streaming_robust_z&#160;&#160;&#160;&#160;&#160;&#160;&#160;streaming&#160;uni&#160;&#160;&#160;&#160;Online&#160;rolling&#160;median&#160;/&#160;IQR&#160;z-score&#160;over&#160;the&#160;last&#160;``window``&#160;samples&#160;(O(wind</text><text class="terminal-4058092988-r3" x="1439.6" y="678.8" textLength="12.2" clip-path="url(#terminal-4058092988-line-27)">
+</text><text class="terminal-4058092988-r3" x="1439.6" y="703.2" textLength="12.2" clip-path="url(#terminal-4058092988-line-28)">
 </text>
     </g>
     </g>

@@ -8,10 +8,10 @@ critical rate, and flow-normalised flowline dP - each with far fewer false alarm
 import pandas as pd
 from _util import header, score
 
-from anomaly import Pipeline
-from anomaly.flow_assurance import choke_coefficient, hydrate_margin, hydrate_signature, liquid_loading, resistance, slugging
-from anomaly.scenarios import gathering_network
-from anomaly.utils import to_events
+from sigint import Pipeline
+from sigint.flow_assurance import choke_coefficient, hydrate_margin, hydrate_signature, liquid_loading, resistance, slugging
+from sigint.scenarios import gathering_network
+from sigint.utils import to_events
 
 scn = gathering_network()
 print(scn.summary())

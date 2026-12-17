@@ -10,9 +10,9 @@ import tempfile
 import pandas as pd
 from _util import header, merge_events, score
 
-from anomaly.scenarios import esp_wells
-from anomaly.state import SQLiteStore
-from anomaly.templates import AssetMonitor
+from sigint.scenarios import esp_wells
+from sigint.state import SQLiteStore
+from sigint.templates import AssetMonitor
 
 scn = esp_wells()
 print(scn.summary())

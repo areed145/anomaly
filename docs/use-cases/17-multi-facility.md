@@ -61,7 +61,7 @@ Every fault and the frozen meter are found; the one unmatched detection is a sho
 All six problems are found with one false event, and the shared constraint produces one alert instead of a dozen.
 
 !!! tip "Also as a notebook"
-    The same walkthrough runs as [`examples/17_multi_facility.ipynb`](https://github.com/areed145/anomaly/blob/main/examples/17_multi_facility.ipynb).
+    The same walkthrough runs as [`examples/17_multi_facility.ipynb`](https://github.com/areed145/sigint/blob/main/examples/17_multi_facility.ipynb).
 
 ## On your data
 

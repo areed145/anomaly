@@ -39,14 +39,14 @@ sequenceDiagram
     Run on a schedule. State lives in SQLite, Redis or files.
 
     ```python
-    import anomaly as ad
+    import sigint as sg
 
-    store = ad.SQLiteStore("state.db")
-    mon = ad.Monitor("COMP-101/stage2", pipeline, store=store, alerts={"clear_after": "30min"})
+    store = sg.SQLiteStore("state.db")
+    mon = sg.Monitor("COMP-101/stage2", pipeline, store=store, alerts={"clear_after": "30min"})
     mon.fit(history)                                        # once
 
     # every run (a new process each time is fine: state is reloaded from the store)
-    res = ad.Monitor("COMP-101/stage2", store=store).process(new_rows)
+    res = sg.Monitor("COMP-101/stage2", store=store).process(new_rows)
     res.events(merge_gap="15min", min_duration="10min")     # alert transitions go to the sinks
     ```
 

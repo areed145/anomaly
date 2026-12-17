@@ -1,9 +1,9 @@
 # REST API
 
-`anomaly serve` starts a FastAPI service. It documents itself: open `/docs` on a running service for the page
+`sigint serve` starts a FastAPI service. It documents itself: open `/docs` on a running service for the page
 below, where every endpoint can be tried from the browser.
 
-![Swagger UI for the anomaly service](../assets/screens/api-overview.png)
+![Swagger UI for the Sigint service](../assets/screens/api-overview.png)
 
 ## Run it
 
@@ -11,7 +11,7 @@ below, where every endpoint can be tried from the browser.
 
     ```bash
     pip install -e ".[service]"
-    anomaly serve --port 8000
+    sigint serve --port 8000
     # open http://localhost:8000/docs
     ```
 
@@ -24,13 +24,13 @@ below, where every endpoint can be tried from the browser.
 === "Behind another app"
 
     ```bash
-    uvicorn anomaly.service.app:app --host 0.0.0.0 --port 8000 --workers 4
+    uvicorn sigint.service.app:app --host 0.0.0.0 --port 8000 --workers 4
     ```
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ANOMALY_STATE_URL` | `sqlite:///anomaly_state.db` | Where monitor state lives: `sqlite:///`, `file:///`, `redis://`, `memory://` |
-| `ANOMALY_API_KEY` | not set | When set, every request must send it in the `X-API-Key` header |
+| `SIGINT_STATE_URL` | `sqlite:///sigint_state.db` | Where monitor state lives: `sqlite:///`, `file:///`, `redis://`, `memory://` |
+| `SIGINT_API_KEY` | not set | When set, every request must send it in the `X-API-Key` header |
 
 ## Try an endpoint
 

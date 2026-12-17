@@ -10,13 +10,13 @@ Pulls PI points or AF attributes into pandas, handling:
   values -> NaN (kept in a parallel quality column when requested)
 * Basic, Kerberos or NTLM authentication
 
-This module only needs ``requests`` (``pip install anomaly[pi]``). Nothing here
+This module only needs ``requests`` (``pip install sigint-ops[pi]``). Nothing here
 writes to PI
 unless you call ``write_value`` / ``write_series`` (opt-in score write-back).
 
 Example::
 
-    from anomaly.connectors import PIWebAPIClient
+    from sigint.connectors import PIWebAPIClient
     pi = PIWebAPIClient("https://pi.example.com/piwebapi", auth="kerberos")
     df = pi.recorded_frame([r"\\\\PISRV\\COMP101.SUCT_P", r"\\\\PISRV\\COMP101.DISCH_P"],
                            start="*-7d", end="*")
@@ -43,7 +43,7 @@ class PIWebAPIClient:
         self.base = base_url.rstrip("/")
         self.s = session or requests.Session()
         self.s.verify = verify
-        self.s.headers.update({"Accept": "application/json", "X-Requested-With": "anomaly"})
+        self.s.headers.update({"Accept": "application/json", "X-Requested-With": "sigint"})
         self.timeout = timeout
         self.max_count = max_count
         if auth == "kerberos":
@@ -210,7 +210,7 @@ class PIWebAPIClient:
     def poll(self, paths: list[str], every: float = 60.0, start: Any = None) -> Iterator[pd.DataFrame]:
         """Yield new raw values for ``paths`` every ``every`` seconds (simple streaming source).
 
-        Pair with :class:`anomaly.Monitor` which de-duplicates overlap, so it is
+        Pair with :class:`sigint.Monitor` which de-duplicates overlap, so it is
         safe that each poll re-reads a little history.
         """
         import time

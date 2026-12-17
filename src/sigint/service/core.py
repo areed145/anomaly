@@ -190,11 +190,11 @@ def detect(data: dict, pipeline: dict, fit_data: dict | None = None, train_fract
 
 
 class MonitorService:
-    """Thread-safe registry of persistent :class:`~anomaly.state.Monitor` objects."""
+    """Thread-safe registry of persistent :class:`~sigint.state.Monitor` objects."""
 
     def __init__(self, store: StateStore | str | None = None):
         if store is None or isinstance(store, str):
-            store = make_store(store or os.environ.get("ANOMALY_STATE_URL", "sqlite:///anomaly_state.db"))
+            store = make_store(store or os.environ.get("SIGINT_STATE_URL", "sqlite:///sigint_state.db"))
         self.store = store
         self._locks: dict[str, threading.Lock] = {}
         self._glock = threading.Lock()
@@ -494,7 +494,7 @@ def entity_health(entities: list[dict[str, Any]], rollups: dict[str, list[str]] 
     """Health scores (0-100, with reasons) for entities, and optional roll-ups.
 
     Each entity is ``{"entity", "alerts", "indices", "forecasts", "data_quality", "availability", "as_of"}`` (all
-    but ``entity`` optional; see :func:`anomaly.health.health_score`). ``rollups`` maps a parent to its children,
+    but ``entity`` optional; see :func:`sigint.health.health_score`). ``rollups`` maps a parent to its children,
     in order, so parents can roll up other parents (``{"PAD-1": ["GL-01", ...], "FIELD": ["PAD-1", "PAD-2"]}``)."""
     from ..health import health_score, health_table, rollup_health
 

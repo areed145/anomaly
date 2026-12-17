@@ -1,7 +1,7 @@
 """Flow assurance: chokes, hydrates, slugging, liquid loading and restrictions.
 
 These turn raw wellhead / flowline tags into physically meaningful indices that are easy to monitor with any
-detector (or :func:`~anomaly.equipment.remaining_life`):
+detector (or :func:`~sigint.equipment.remaining_life`):
 
 * :func:`choke_coefficient` - rate normalised by choke flow equation; drifts up with erosion / a washed bean,
   down with plugging, scale, sand or hydrate in the choke.
@@ -9,7 +9,7 @@ detector (or :func:`~anomaly.equipment.remaining_life`):
 * :func:`hydrate_signature` - margin small *and* dP rising / rate falling: hydrate likely forming.
 * :func:`slugging` - rolling spectral detection of slug flow (dominant period, amplitude, severity).
 * :func:`turner_critical_rate` / :func:`liquid_loading` - gas well below its critical unloading rate.
-* :func:`~anomaly.equipment.resistance` (re-exported) - dP / q^2 for wax, scale, sand restriction.
+* :func:`~sigint.equipment.resistance` (re-exported) - dP / q^2 for wax, scale, sand restriction.
 
 Correlations are standard screening forms (Gilbert, Turner / Coleman, a log-fit hydrate curve for ~0.6 SG gas).
 Pass your own curve or coefficients when you have them; the monitoring logic does not change.

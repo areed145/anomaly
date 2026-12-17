@@ -11,7 +11,7 @@ moves (new operating envelope, equipment change, re-ranged instrument). The
 * **score drift** - alarm rate vs. training alarm rate, and the median score;
 
 and returns ``ok`` / ``warn`` / ``drift`` with a plain recommendation
-(``refit``, ``investigate``). :class:`~anomaly.state.Monitor` keeps one per
+(``refit``, ``investigate``). :class:`~sigint.state.Monitor` keeps one per
 series automatically (``Monitor.drift_report()``).
 
 Rules of thumb: PSI < 0.1 stable, 0.1-0.25 moderate shift, > 0.25 major shift.

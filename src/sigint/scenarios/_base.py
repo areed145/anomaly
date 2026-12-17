@@ -18,7 +18,7 @@ class Scenario:
     ----------
     name:   short id.
     data:   wide frame (time x tag). Irregularly polled tags carry NaN between polls,
-            exactly like a PI/ADX pivot; resample with :func:`anomaly.resample`.
+            exactly like a PI/ADX pivot; resample with :func:`sigint.resample`.
     truth:  one row per injected event: ``id, kind, type, tags, start, end, description``.
             ``kind`` is ``"fault"`` (something should be raised), ``"operational"``
             (a deliberate change that should be recognised as a regime / setpoint

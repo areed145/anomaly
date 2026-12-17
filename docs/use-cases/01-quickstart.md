@@ -42,20 +42,20 @@ The point of the quick start is the shape of the code, not the score: four calls
 ## The code
 
 ```python
-import anomaly as ad
+import sigint as sg
 
-pm = ad.discover(train)                       # running rule, units, key variables, loops
+pm = sg.discover(train)                       # running rule, units, key variables, loops
 print(pm.summary(5))
 
-store = ad.SQLiteStore("state.db")
-mon = ad.Monitor("COMP-1:stage2",
+store = sg.SQLiteStore("state.db")
+mon = sg.Monitor("COMP-1:stage2",
                  {"detector": {"name": "pca", "params": {}}, "threshold": 8.0,
                   "operating": pm.running.get("rule")},   # don't alarm while the unit is down
                  store=store, alerts={"clear_after": "30min"})
 mon.fit(train[cols])
 
 # every 6 hours, in a scheduled job: state is reloaded, only new rows are scored
-res = ad.Monitor("COMP-1:stage2", store=store).process(batch)
+res = sg.Monitor("COMP-1:stage2", store=store).process(batch)
 res.events(merge_gap="15min", min_duration="10min")
 ```
 

@@ -66,7 +66,7 @@ marginal false flag on SPE.
 ## The code
 
 ```python
-from anomaly.batch import (align, batch_features, batches_from_tag, feature_drift, golden_envelope,
+from sigint.batch import (align, batch_features, batches_from_tag, feature_drift, golden_envelope,
                            score_batches)
 
 b = batches_from_tag(d["B.batch_id"], phase=d["B.phase"])     # one row per batch and phase

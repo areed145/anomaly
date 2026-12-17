@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Sigint favicon: a spiking signal locked in a targeting reticle">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#1d1a33"/><stop offset="1" stop-color="#0a0a0f"/></radialGradient>
+    <linearGradient id="hz" gradientUnits="userSpaceOnUse" x1="6" y1="0" x2="58" y2="0"><stop offset="0" stop-color="#01c7fc"/><stop offset=".5" stop-color="#b392f0"/><stop offset="1" stop-color="#e63b7a"/></linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <path d="M6 50 H58" stroke="url(#hz)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M7 40 L20 38 L27 41 L32 18 L37 41 L44 38 L57 40" fill="none" stroke="#ff4f8f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M19 15 V7 H27 M37 7 H45 V15 M45 25 V33 H37 M27 33 H19 V25" fill="none" stroke="#ffbc1c" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

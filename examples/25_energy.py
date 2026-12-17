@@ -8,8 +8,8 @@ saving from sharing load by each unit's own power curve instead of equally.
 import pandas as pd
 from _util import header, score
 
-from anomaly.energy import UnitCurves, energy_baseline, load_sharing_savings, optimal_load_split, recycle_energy
-from anomaly.scenarios import compressor_station
+from sigint.energy import UnitCurves, energy_baseline, load_sharing_savings, optimal_load_split, recycle_energy
+from sigint.scenarios import compressor_station
 
 scn = compressor_station()
 d, t_end, price = scn.data, scn.meta["train_end"], scn.meta["power_price"]

@@ -1,4 +1,4 @@
-"""Benchmark runner: ``anomaly benchmark --datasets nab,skab,tep,synthetic``.
+"""Benchmark runner: ``sigint benchmark --datasets nab,skab,tep,synthetic``.
 
 Every detector is fitted on the case's ``train`` part and scores the whole
 ``test`` series; metrics are computed on the part after the training rows

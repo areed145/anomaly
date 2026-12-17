@@ -3,15 +3,15 @@
 import numpy as np
 import pandas as pd
 
-from anomaly.alarm_floods import consequential_alarms, find_floods, flood_roots
-from anomaly.deferment import deferment_events, deferment_summary
-from anomaly.emissions import CH4_KG_PER_MSCF, flare_events, methane_estimate, unlit_flare
-from anomaly.energy import UnitCurves, energy_baseline, optimal_load_split
-from anomaly.equipment import compressor_performance, heat_exchanger, remaining_life, resistance
-from anomaly.flow_assurance import choke_coefficient, hydrate_margin, slugging, turner_critical_rate
-from anomaly.leaks import locate_leak, network_balance
-from anomaly.scenarios import alarm_journal
-from anomaly.soft_sensors import SoftSensor
+from sigint.alarm_floods import consequential_alarms, find_floods, flood_roots
+from sigint.deferment import deferment_events, deferment_summary
+from sigint.emissions import CH4_KG_PER_MSCF, flare_events, methane_estimate, unlit_flare
+from sigint.energy import UnitCurves, energy_baseline, optimal_load_split
+from sigint.equipment import compressor_performance, heat_exchanger, remaining_life, resistance
+from sigint.flow_assurance import choke_coefficient, hydrate_margin, slugging, turner_critical_rate
+from sigint.leaks import locate_leak, network_balance
+from sigint.scenarios import alarm_journal
+from sigint.soft_sensors import SoftSensor
 
 IDX = pd.date_range("2026-01-01", periods=30 * 24, freq="1h")
 RNG = np.random.default_rng(0)
@@ -138,7 +138,7 @@ def test_deferment_attribution():
 
 
 def test_health_score_and_rollup():
-    from anomaly.health import combine, health_score, rollup_health
+    from sigint.health import combine, health_score, rollup_health
 
     assert combine([]) == 0 and abs(combine([50, 50]) - 75) < 1e-9
     clean = health_score("U1", indices={"eff": {"value": 0.0, "good": 0.01, "bad": 0.06}})

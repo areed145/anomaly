@@ -10,10 +10,10 @@ import numpy as np
 import pandas as pd
 from _util import header, merge_events, score
 
-from anomaly import Pipeline
-from anomaly.changepoint import pelt
-from anomaly.scenarios import well_decline
-from anomaly.utils import to_events
+from sigint import Pipeline
+from sigint.changepoint import pelt
+from sigint.scenarios import well_decline
+from sigint.utils import to_events
 
 scn = well_decline()
 print(scn.summary())

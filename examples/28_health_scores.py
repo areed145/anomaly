@@ -10,10 +10,10 @@ health trend.
 import pandas as pd
 from _util import header
 
-from anomaly.equipment import compressor_performance, curve_deviation, heat_exchanger, remaining_life, resistance
-from anomaly.health import health_score, health_table, rollup_health
-from anomaly.scenarios import compressor_station
-from anomaly.utils import to_events
+from sigint.equipment import compressor_performance, curve_deviation, heat_exchanger, remaining_life, resistance
+from sigint.health import health_score, health_table, rollup_health
+from sigint.scenarios import compressor_station
+from sigint.utils import to_events
 
 scn = compressor_station()
 print(scn.summary())

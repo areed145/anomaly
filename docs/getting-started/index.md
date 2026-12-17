@@ -1,6 +1,6 @@
 # Getting started
 
-`anomaly` runs in three ways from the same code: as a Python library, as a command-line tool, and as a REST
+`sigint` runs in three ways from the same code: as a Python library, as a command-line tool, and as a REST
 service or MCP server that other apps and agents call. Start with the library or the CLI on a CSV export, then move
 to the service when the monitors need to run on a schedule.
 
@@ -23,14 +23,14 @@ flowchart LR
 Python 3.11 or newer. The core install has no heavy dependencies; the extras add what each deployment needs.
 
 ```bash
-pip install "anomaly @ git+https://github.com/areed145/anomaly"
+pip install "sigint-ops @ git+https://github.com/areed145/sigint"
 # or, from a clone
 pip install -e ".[service,mcp]"
 ```
 
 | Extra | Adds | When you need it |
 |---|---|---|
-| `service` | FastAPI, uvicorn | Running `anomaly serve` |
+| `service` | FastAPI, uvicorn | Running `sigint serve` |
 | `mcp` | MCP SDK | Letting an agent call the library |
 | `pi` | PI Web API client with Kerberos/NTLM | Reading from PI directly |
 | `kusto` | Azure Data Explorer client | ADX, Fabric Eventhouse, Fusion Data Hub |
@@ -47,8 +47,8 @@ pip install -e ".[service,mcp]"
 2. Run one of the examples: `cd examples && python 10_three_stage_compressor.py`. It simulates a compressor with
    injected faults, builds monitors from the asset template, and prints a scorecard.
 3. Read the walkthrough for that example: [Three-stage compressor](../use-cases/10-three-stage-compressor.md).
-4. Try it on your own export with the [command line](cli.md): `anomaly profile mydata.csv`, then
-   `anomaly detect mydata.csv --detector pca --train-fraction 0.5 --out scores.csv`.
+4. Try it on your own export with the [command line](cli.md): `sigint profile mydata.csv`, then
+   `sigint detect mydata.csv --detector pca --train-fraction 0.5 --out scores.csv`.
 5. When it looks useful, follow [Your first monitor](../use-cases/01-quickstart.md) to keep state between runs, and
    [Deployment](../how-it-works/deployment.md) to schedule it.
 

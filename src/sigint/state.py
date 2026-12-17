@@ -1,7 +1,7 @@
 """Persist detector state per series so batch and streaming runs can resume.
 
 A :class:`Monitor` binds one *series id* (a tag, or an asset's group of tags)
-to a :class:`~anomaly.pipeline.Pipeline` and a :class:`StateStore`. Each call
+to a :class:`~sigint.pipeline.Pipeline` and a :class:`StateStore`. Each call
 to :meth:`Monitor.process` with new data:
 
 1. loads the saved state (fitted detector, online filter state, a short tail
@@ -99,7 +99,7 @@ class FileStore(StateStore):
 
 
 class SQLiteStore(StateStore):
-    def __init__(self, path: str | Path = "anomaly_state.db"):
+    def __init__(self, path: str | Path = "sigint_state.db"):
         self.path = str(path)
         with self._conn() as c:
             c.execute("CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value BLOB, updated REAL)")
@@ -128,7 +128,7 @@ class SQLiteStore(StateStore):
 
 
 class RedisStore(StateStore):  # pragma: no cover - needs a server
-    def __init__(self, url: str = "redis://localhost:6379/0", prefix: str = "anomaly:"):
+    def __init__(self, url: str = "redis://localhost:6379/0", prefix: str = "sigint:"):
         import redis
 
         self.r = redis.Redis.from_url(url)

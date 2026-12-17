@@ -42,7 +42,7 @@ class AlarmStateMachine:
 
     ``update(value, t)`` returns ``"raise"``, ``"clear"`` or ``None`` and keeps
     ``active``. Serialisable with ``get_state``/``set_state`` so it can live in a
-    :class:`~anomaly.state.Monitor` across runs.
+    :class:`~sigint.state.Monitor` across runs.
 
     Parameters
     ----------

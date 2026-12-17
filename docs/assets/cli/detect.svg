@@ -2,113 +2,113 @@
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
-    .terminal-787047282-matrix {
+    .terminal-3480642220-matrix {
         font-family: JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-787047282-title {
+    .terminal-3480642220-title {
         font-size: 18px;
         font-weight: bold;
         font-family: DM Sans, system-ui, sans-serif;
     }
 
-    .terminal-787047282-r1 { fill: #36e8ff;font-weight: bold }
-.terminal-787047282-r2 { fill: #f3f1ee;font-weight: bold }
-.terminal-787047282-r3 { fill: #f3f1ee }
+    .terminal-3480642220-r1 { fill: #36e8ff;font-weight: bold }
+.terminal-3480642220-r2 { fill: #f3f1ee;font-weight: bold }
+.terminal-3480642220-r3 { fill: #f3f1ee }
     </style>
 
     <defs>
-    <clipPath id="terminal-787047282-clip-terminal">
+    <clipPath id="terminal-3480642220-clip-terminal">
       <rect x="0" y="0" width="1438.6" height="462.59999999999997" />
     </clipPath>
-    <clipPath id="terminal-787047282-line-0">
+    <clipPath id="terminal-3480642220-line-0">
     <rect x="0" y="1.5" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-1">
+<clipPath id="terminal-3480642220-line-1">
     <rect x="0" y="25.9" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-2">
+<clipPath id="terminal-3480642220-line-2">
     <rect x="0" y="50.3" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-3">
+<clipPath id="terminal-3480642220-line-3">
     <rect x="0" y="74.7" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-4">
+<clipPath id="terminal-3480642220-line-4">
     <rect x="0" y="99.1" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-5">
+<clipPath id="terminal-3480642220-line-5">
     <rect x="0" y="123.5" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-6">
+<clipPath id="terminal-3480642220-line-6">
     <rect x="0" y="147.9" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-7">
+<clipPath id="terminal-3480642220-line-7">
     <rect x="0" y="172.3" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-8">
+<clipPath id="terminal-3480642220-line-8">
     <rect x="0" y="196.7" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-9">
+<clipPath id="terminal-3480642220-line-9">
     <rect x="0" y="221.1" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-10">
+<clipPath id="terminal-3480642220-line-10">
     <rect x="0" y="245.5" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-11">
+<clipPath id="terminal-3480642220-line-11">
     <rect x="0" y="269.9" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-12">
+<clipPath id="terminal-3480642220-line-12">
     <rect x="0" y="294.3" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-13">
+<clipPath id="terminal-3480642220-line-13">
     <rect x="0" y="318.7" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-14">
+<clipPath id="terminal-3480642220-line-14">
     <rect x="0" y="343.1" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-15">
+<clipPath id="terminal-3480642220-line-15">
     <rect x="0" y="367.5" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-16">
+<clipPath id="terminal-3480642220-line-16">
     <rect x="0" y="391.9" width="1439.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-787047282-line-17">
+<clipPath id="terminal-3480642220-line-17">
     <rect x="0" y="416.3" width="1439.6" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#181b1f" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1456" height="511.6" rx="8"/><text class="terminal-787047282-title" fill="#f3f1ee" text-anchor="middle" x="728" y="27">anomaly&#160;detect</text>
+    <rect fill="#181b1f" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1456" height="511.6" rx="8"/><text class="terminal-3480642220-title" fill="#f3f1ee" text-anchor="middle" x="728" y="27">sigint&#160;detect</text>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-787047282-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-3480642220-clip-terminal)">
     
-    <g class="terminal-787047282-matrix">
-    <text class="terminal-787047282-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-787047282-line-0)">$&#160;</text><text class="terminal-787047282-r2" x="24.4" y="20" textLength="1000.4" clip-path="url(#terminal-787047282-line-0)">anomaly&#160;detect&#160;compressor.csv&#160;--detector&#160;pca&#160;--train-fraction&#160;0.5&#160;--out&#160;scores.csv</text><text class="terminal-787047282-r3" x="1439.6" y="20" textLength="12.2" clip-path="url(#terminal-787047282-line-0)">
-</text><text class="terminal-787047282-r3" x="0" y="44.4" textLength="561.2" clip-path="url(#terminal-787047282-line-1)">688&#160;anomalous&#160;points,&#160;9&#160;events&#160;(threshold&#160;1.0)</text><text class="terminal-787047282-r3" x="1439.6" y="44.4" textLength="12.2" clip-path="url(#terminal-787047282-line-1)">
-</text><text class="terminal-787047282-r3" x="0" y="68.8" textLength="1427.4" clip-path="url(#terminal-787047282-line-2)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;start&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;end&#160;&#160;n_points&#160;&#160;peak_score&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;peak_time&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;duration</text><text class="terminal-787047282-r3" x="1439.6" y="68.8" textLength="12.2" clip-path="url(#terminal-787047282-line-2)">
-</text><text class="terminal-787047282-r3" x="0" y="93.2" textLength="1427.4" clip-path="url(#terminal-787047282-line-3)">0&#160;2026-03-04&#160;21:30:00+00:00&#160;2026-03-04&#160;21:40:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;3&#160;&#160;&#160;&#160;1.273088&#160;2026-03-04&#160;21:40:00+00:00&#160;0&#160;days&#160;00:10:00</text><text class="terminal-787047282-r3" x="1439.6" y="93.2" textLength="12.2" clip-path="url(#terminal-787047282-line-3)">
-</text><text class="terminal-787047282-r3" x="0" y="117.6" textLength="1427.4" clip-path="url(#terminal-787047282-line-4)">1&#160;2026-03-08&#160;12:45:00+00:00&#160;2026-03-08&#160;12:45:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;1&#160;&#160;&#160;&#160;1.000063&#160;2026-03-08&#160;12:45:00+00:00&#160;0&#160;days&#160;00:00:00</text><text class="terminal-787047282-r3" x="1439.6" y="117.6" textLength="12.2" clip-path="url(#terminal-787047282-line-4)">
-</text><text class="terminal-787047282-r3" x="0" y="142" textLength="1427.4" clip-path="url(#terminal-787047282-line-5)">2&#160;2026-03-08&#160;14:25:00+00:00&#160;2026-03-08&#160;14:25:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;1&#160;&#160;&#160;&#160;1.079210&#160;2026-03-08&#160;14:25:00+00:00&#160;0&#160;days&#160;00:00:00</text><text class="terminal-787047282-r3" x="1439.6" y="142" textLength="12.2" clip-path="url(#terminal-787047282-line-5)">
-</text><text class="terminal-787047282-r3" x="0" y="166.4" textLength="1427.4" clip-path="url(#terminal-787047282-line-6)">3&#160;2026-03-08&#160;14:35:00+00:00&#160;2026-03-08&#160;14:45:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;3&#160;&#160;&#160;&#160;1.353063&#160;2026-03-08&#160;14:45:00+00:00&#160;0&#160;days&#160;00:10:00</text><text class="terminal-787047282-r3" x="1439.6" y="166.4" textLength="12.2" clip-path="url(#terminal-787047282-line-6)">
-</text><text class="terminal-787047282-r3" x="0" y="190.8" textLength="1427.4" clip-path="url(#terminal-787047282-line-7)">4&#160;2026-03-08&#160;14:55:00+00:00&#160;2026-03-08&#160;15:00:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;2&#160;&#160;&#160;&#160;1.185250&#160;2026-03-08&#160;15:00:00+00:00&#160;0&#160;days&#160;00:05:00</text><text class="terminal-787047282-r3" x="1439.6" y="190.8" textLength="12.2" clip-path="url(#terminal-787047282-line-7)">
-</text><text class="terminal-787047282-r3" x="0" y="215.2" textLength="1427.4" clip-path="url(#terminal-787047282-line-8)">5&#160;2026-03-08&#160;15:15:00+00:00&#160;2026-03-08&#160;15:45:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;7&#160;&#160;&#160;&#160;1.530510&#160;2026-03-08&#160;15:25:00+00:00&#160;0&#160;days&#160;00:30:00</text><text class="terminal-787047282-r3" x="1439.6" y="215.2" textLength="12.2" clip-path="url(#terminal-787047282-line-8)">
-</text><text class="terminal-787047282-r3" x="0" y="239.6" textLength="1427.4" clip-path="url(#terminal-787047282-line-9)">6&#160;2026-03-08&#160;15:55:00+00:00&#160;2026-03-08&#160;16:05:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;3&#160;&#160;&#160;&#160;1.287324&#160;2026-03-08&#160;15:55:00+00:00&#160;0&#160;days&#160;00:10:00</text><text class="terminal-787047282-r3" x="1439.6" y="239.6" textLength="12.2" clip-path="url(#terminal-787047282-line-9)">
-</text><text class="terminal-787047282-r3" x="0" y="264" textLength="1427.4" clip-path="url(#terminal-787047282-line-10)">7&#160;2026-03-08&#160;16:15:00+00:00&#160;2026-03-08&#160;17:05:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;11&#160;&#160;&#160;&#160;1.742589&#160;2026-03-08&#160;16:50:00+00:00&#160;0&#160;days&#160;00:50:00</text><text class="terminal-787047282-r3" x="1439.6" y="264" textLength="12.2" clip-path="url(#terminal-787047282-line-10)">
-</text><text class="terminal-787047282-r3" x="0" y="288.4" textLength="1427.4" clip-path="url(#terminal-787047282-line-11)">8&#160;2026-03-08&#160;17:15:00+00:00&#160;2026-03-10&#160;23:55:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;657&#160;&#160;120.078530&#160;2026-03-10&#160;23:40:00+00:00&#160;2&#160;days&#160;06:40:00</text><text class="terminal-787047282-r3" x="1439.6" y="288.4" textLength="12.2" clip-path="url(#terminal-787047282-line-11)">
-</text><text class="terminal-787047282-r3" x="1439.6" y="312.8" textLength="12.2" clip-path="url(#terminal-787047282-line-12)">
-</text><text class="terminal-787047282-r1" x="0" y="337.2" textLength="24.4" clip-path="url(#terminal-787047282-line-13)">$&#160;</text><text class="terminal-787047282-r2" x="24.4" y="337.2" textLength="219.6" clip-path="url(#terminal-787047282-line-13)">head&#160;-4&#160;scores.csv</text><text class="terminal-787047282-r3" x="1439.6" y="337.2" textLength="12.2" clip-path="url(#terminal-787047282-line-13)">
-</text><text class="terminal-787047282-r3" x="0" y="361.6" textLength="280.6" clip-path="url(#terminal-787047282-line-14)">timestamp,score,anomaly</text><text class="terminal-787047282-r3" x="1439.6" y="361.6" textLength="12.2" clip-path="url(#terminal-787047282-line-14)">
-</text><text class="terminal-787047282-r3" x="0" y="386" textLength="634.4" clip-path="url(#terminal-787047282-line-15)">2026-03-01&#160;00:00:00+00:00,0.032625309854870596,False</text><text class="terminal-787047282-r3" x="1439.6" y="386" textLength="12.2" clip-path="url(#terminal-787047282-line-15)">
-</text><text class="terminal-787047282-r3" x="0" y="410.4" textLength="622.2" clip-path="url(#terminal-787047282-line-16)">2026-03-01&#160;00:05:00+00:00,0.06965226603792805,False</text><text class="terminal-787047282-r3" x="1439.6" y="410.4" textLength="12.2" clip-path="url(#terminal-787047282-line-16)">
-</text><text class="terminal-787047282-r3" x="0" y="434.8" textLength="622.2" clip-path="url(#terminal-787047282-line-17)">2026-03-01&#160;00:10:00+00:00,0.06534423029684783,False</text><text class="terminal-787047282-r3" x="1439.6" y="434.8" textLength="12.2" clip-path="url(#terminal-787047282-line-17)">
-</text><text class="terminal-787047282-r3" x="1439.6" y="459.2" textLength="12.2" clip-path="url(#terminal-787047282-line-18)">
+    <g class="terminal-3480642220-matrix">
+    <text class="terminal-3480642220-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-3480642220-line-0)">$&#160;</text><text class="terminal-3480642220-r2" x="24.4" y="20" textLength="988.2" clip-path="url(#terminal-3480642220-line-0)">sigint&#160;detect&#160;compressor.csv&#160;--detector&#160;pca&#160;--train-fraction&#160;0.5&#160;--out&#160;scores.csv</text><text class="terminal-3480642220-r3" x="1439.6" y="20" textLength="12.2" clip-path="url(#terminal-3480642220-line-0)">
+</text><text class="terminal-3480642220-r3" x="0" y="44.4" textLength="561.2" clip-path="url(#terminal-3480642220-line-1)">688&#160;anomalous&#160;points,&#160;9&#160;events&#160;(threshold&#160;1.0)</text><text class="terminal-3480642220-r3" x="1439.6" y="44.4" textLength="12.2" clip-path="url(#terminal-3480642220-line-1)">
+</text><text class="terminal-3480642220-r3" x="0" y="68.8" textLength="1427.4" clip-path="url(#terminal-3480642220-line-2)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;start&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;end&#160;&#160;n_points&#160;&#160;peak_score&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;peak_time&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;duration</text><text class="terminal-3480642220-r3" x="1439.6" y="68.8" textLength="12.2" clip-path="url(#terminal-3480642220-line-2)">
+</text><text class="terminal-3480642220-r3" x="0" y="93.2" textLength="1427.4" clip-path="url(#terminal-3480642220-line-3)">0&#160;2026-03-04&#160;21:30:00+00:00&#160;2026-03-04&#160;21:40:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;3&#160;&#160;&#160;&#160;1.273088&#160;2026-03-04&#160;21:40:00+00:00&#160;0&#160;days&#160;00:10:00</text><text class="terminal-3480642220-r3" x="1439.6" y="93.2" textLength="12.2" clip-path="url(#terminal-3480642220-line-3)">
+</text><text class="terminal-3480642220-r3" x="0" y="117.6" textLength="1427.4" clip-path="url(#terminal-3480642220-line-4)">1&#160;2026-03-08&#160;12:45:00+00:00&#160;2026-03-08&#160;12:45:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;1&#160;&#160;&#160;&#160;1.000063&#160;2026-03-08&#160;12:45:00+00:00&#160;0&#160;days&#160;00:00:00</text><text class="terminal-3480642220-r3" x="1439.6" y="117.6" textLength="12.2" clip-path="url(#terminal-3480642220-line-4)">
+</text><text class="terminal-3480642220-r3" x="0" y="142" textLength="1427.4" clip-path="url(#terminal-3480642220-line-5)">2&#160;2026-03-08&#160;14:25:00+00:00&#160;2026-03-08&#160;14:25:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;1&#160;&#160;&#160;&#160;1.079210&#160;2026-03-08&#160;14:25:00+00:00&#160;0&#160;days&#160;00:00:00</text><text class="terminal-3480642220-r3" x="1439.6" y="142" textLength="12.2" clip-path="url(#terminal-3480642220-line-5)">
+</text><text class="terminal-3480642220-r3" x="0" y="166.4" textLength="1427.4" clip-path="url(#terminal-3480642220-line-6)">3&#160;2026-03-08&#160;14:35:00+00:00&#160;2026-03-08&#160;14:45:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;3&#160;&#160;&#160;&#160;1.353063&#160;2026-03-08&#160;14:45:00+00:00&#160;0&#160;days&#160;00:10:00</text><text class="terminal-3480642220-r3" x="1439.6" y="166.4" textLength="12.2" clip-path="url(#terminal-3480642220-line-6)">
+</text><text class="terminal-3480642220-r3" x="0" y="190.8" textLength="1427.4" clip-path="url(#terminal-3480642220-line-7)">4&#160;2026-03-08&#160;14:55:00+00:00&#160;2026-03-08&#160;15:00:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;2&#160;&#160;&#160;&#160;1.185250&#160;2026-03-08&#160;15:00:00+00:00&#160;0&#160;days&#160;00:05:00</text><text class="terminal-3480642220-r3" x="1439.6" y="190.8" textLength="12.2" clip-path="url(#terminal-3480642220-line-7)">
+</text><text class="terminal-3480642220-r3" x="0" y="215.2" textLength="1427.4" clip-path="url(#terminal-3480642220-line-8)">5&#160;2026-03-08&#160;15:15:00+00:00&#160;2026-03-08&#160;15:45:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;7&#160;&#160;&#160;&#160;1.530510&#160;2026-03-08&#160;15:25:00+00:00&#160;0&#160;days&#160;00:30:00</text><text class="terminal-3480642220-r3" x="1439.6" y="215.2" textLength="12.2" clip-path="url(#terminal-3480642220-line-8)">
+</text><text class="terminal-3480642220-r3" x="0" y="239.6" textLength="1427.4" clip-path="url(#terminal-3480642220-line-9)">6&#160;2026-03-08&#160;15:55:00+00:00&#160;2026-03-08&#160;16:05:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;3&#160;&#160;&#160;&#160;1.287324&#160;2026-03-08&#160;15:55:00+00:00&#160;0&#160;days&#160;00:10:00</text><text class="terminal-3480642220-r3" x="1439.6" y="239.6" textLength="12.2" clip-path="url(#terminal-3480642220-line-9)">
+</text><text class="terminal-3480642220-r3" x="0" y="264" textLength="1427.4" clip-path="url(#terminal-3480642220-line-10)">7&#160;2026-03-08&#160;16:15:00+00:00&#160;2026-03-08&#160;17:05:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;11&#160;&#160;&#160;&#160;1.742589&#160;2026-03-08&#160;16:50:00+00:00&#160;0&#160;days&#160;00:50:00</text><text class="terminal-3480642220-r3" x="1439.6" y="264" textLength="12.2" clip-path="url(#terminal-3480642220-line-10)">
+</text><text class="terminal-3480642220-r3" x="0" y="288.4" textLength="1427.4" clip-path="url(#terminal-3480642220-line-11)">8&#160;2026-03-08&#160;17:15:00+00:00&#160;2026-03-10&#160;23:55:00+00:00&#160;&#160;&#160;&#160;&#160;&#160;&#160;657&#160;&#160;120.078530&#160;2026-03-10&#160;23:40:00+00:00&#160;2&#160;days&#160;06:40:00</text><text class="terminal-3480642220-r3" x="1439.6" y="288.4" textLength="12.2" clip-path="url(#terminal-3480642220-line-11)">
+</text><text class="terminal-3480642220-r3" x="1439.6" y="312.8" textLength="12.2" clip-path="url(#terminal-3480642220-line-12)">
+</text><text class="terminal-3480642220-r1" x="0" y="337.2" textLength="24.4" clip-path="url(#terminal-3480642220-line-13)">$&#160;</text><text class="terminal-3480642220-r2" x="24.4" y="337.2" textLength="219.6" clip-path="url(#terminal-3480642220-line-13)">head&#160;-4&#160;scores.csv</text><text class="terminal-3480642220-r3" x="1439.6" y="337.2" textLength="12.2" clip-path="url(#terminal-3480642220-line-13)">
+</text><text class="terminal-3480642220-r3" x="0" y="361.6" textLength="280.6" clip-path="url(#terminal-3480642220-line-14)">timestamp,score,anomaly</text><text class="terminal-3480642220-r3" x="1439.6" y="361.6" textLength="12.2" clip-path="url(#terminal-3480642220-line-14)">
+</text><text class="terminal-3480642220-r3" x="0" y="386" textLength="634.4" clip-path="url(#terminal-3480642220-line-15)">2026-03-01&#160;00:00:00+00:00,0.032625309854870596,False</text><text class="terminal-3480642220-r3" x="1439.6" y="386" textLength="12.2" clip-path="url(#terminal-3480642220-line-15)">
+</text><text class="terminal-3480642220-r3" x="0" y="410.4" textLength="622.2" clip-path="url(#terminal-3480642220-line-16)">2026-03-01&#160;00:05:00+00:00,0.06965226603792805,False</text><text class="terminal-3480642220-r3" x="1439.6" y="410.4" textLength="12.2" clip-path="url(#terminal-3480642220-line-16)">
+</text><text class="terminal-3480642220-r3" x="0" y="434.8" textLength="622.2" clip-path="url(#terminal-3480642220-line-17)">2026-03-01&#160;00:10:00+00:00,0.06534423029684783,False</text><text class="terminal-3480642220-r3" x="1439.6" y="434.8" textLength="12.2" clip-path="url(#terminal-3480642220-line-17)">
+</text><text class="terminal-3480642220-r3" x="1439.6" y="459.2" textLength="12.2" clip-path="url(#terminal-3480642220-line-18)">
 </text>
     </g>
     </g>

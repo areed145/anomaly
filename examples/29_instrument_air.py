@@ -9,11 +9,11 @@ header transmitter. Ends with the trip that the N+1 check warned about.
 import pandas as pd
 from _util import header, score
 
-from anomaly import Pipeline
-from anomaly.air import baseline_demand, delivered_air, dryer_check, leak_cost, load_cycles, loaded_amps, spare_capacity
-from anomaly.equipment import remaining_life
-from anomaly.scenarios import instrument_air
-from anomaly.utils import to_events
+from sigint import Pipeline
+from sigint.air import baseline_demand, delivered_air, dryer_check, leak_cost, load_cycles, loaded_amps, spare_capacity
+from sigint.equipment import remaining_life
+from sigint.scenarios import instrument_air
+from sigint.utils import to_events
 
 scn = instrument_air()
 print(scn.summary())
