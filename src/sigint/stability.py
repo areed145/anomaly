@@ -62,6 +62,7 @@ STABILITY: dict[str, tuple[str, str]] = {
     "connectors.pi_webapi": (BETA, "tested against a fake PI Web API; needs field confirmation"),
     "connectors.kusto": (BETA, "tested against a fake Kusto client; needs field confirmation"),
     "connectors.files": (BETA, "thin wrappers"),
+    "service.api_docs": (BETA, "REST endpoint descriptions"),
     "service.app": (BETA, "REST API may change"),
     "service.core": (BETA, "REST/MCP shared layer"),
     "service.mcp_server": (BETA, "MCP tool set may change"),

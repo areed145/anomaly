@@ -1,9 +1,10 @@
 # REST API
 
 `sigint serve` starts a FastAPI service. It documents itself: open `/docs` on a running service for the page
-below, where every endpoint can be tried from the browser.
+below, in the Sigint colours, where every endpoint can be tried from the browser. Endpoints are grouped by
+area, and each one says which `sigint` function it wraps.
 
-![Swagger UI for the Sigint service](../assets/screens/api-overview.png?v=2)
+![Swagger UI for the Sigint service](../assets/screens/api-overview.png?v=3)
 
 ## Run it
 
@@ -47,9 +48,9 @@ curl -s localhost:8000/entities/health -H 'Content-Type: application/json' -d '{
 }'
 ```
 
-The response from the station example in `/docs`:
+The response to that request in `/docs`:
 
-![Response body of POST /entities/health](../assets/screens/api-entity-health.png?v=2)
+![Response body of POST /entities/health](../assets/screens/api-entity-health.png?v=3)
 
 Each entity comes back with `score`, `grade`, `confidence` and a `factors` list, worst first, so a caller can show
 the top reason without parsing anything. See [Health scores](../use-cases/28-health-scores.md).
