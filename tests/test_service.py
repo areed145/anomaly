@@ -92,3 +92,25 @@ def test_discovery_and_qc_endpoints(client):
                                           "mapping": mapping[["element", "attribute", "tag", "template"]]
                                           .to_dict("records")})
     assert r.status_code == 200 and len(r.json()["issues"]) >= 3
+
+
+def test_operations_endpoints(client):
+    import numpy as np
+    import pandas as pd
+
+    t = pd.date_range("2026-01-01", periods=30 * 24, freq="1h")
+    h = pd.DataFrame({"eta": 0.8 - 0.002 * np.arange(len(t)) / 24, "rate": 100.0, "comp": 1.0}, index=t)
+    h.iloc[200:220, 1] = 0.0
+    h.iloc[200:220, 2] = 0.0
+    r = client.post("/equipment/remaining-life", json={"data": frame_to_json(h[["eta"]]), "tag": "eta",
+                                                        "limit": 0.7, "window": "10D"}).json()
+    assert r["status"] == "degrading" and 15 < r["rul_days"] < 25
+    r = client.post("/production/deferment", json={"data": frame_to_json(h), "rate": "rate",
+                                                    "causes": {"compressor down": "comp < 0.5"}}).json()
+    assert r["events"][0]["cause"] == "compressor down"
+    from anomaly.scenarios import alarm_journal
+
+    log = alarm_journal().meta["log"].head(3000)
+    recs = log.assign(timestamp=log["timestamp"].astype(str), end=log["end"].astype(str)).to_dict("records")
+    r = client.post("/alarms/floods", json={"records": recs}).json()
+    assert len(r["floods"]) >= 3 and len(r["roots"]) > 0

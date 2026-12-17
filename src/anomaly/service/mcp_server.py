@@ -126,6 +126,29 @@ def build_server(service: core.MonitorService | None = None):
                                        tests=tests, freq=freq)
 
     @mcp.tool()
+    def remaining_life(data: dict[str, Any], tag: str, limit: float, window: str = "14D", model: str = "linear",
+                       direction: str | None = None) -> dict[str, Any]:
+        """Project a health index (efficiency, fouling, filter dP at design flow, vibration...) to its limit:
+        ETA with an 80% band. model 'exp' for accelerating wear. A projection of the recent trend, not a
+        failure model - refresh it each run."""
+        return core.remaining_life(data, tag, limit, window=window, model=model, direction=direction)
+
+    @mcp.tool()
+    def analyze_alarm_floods(records: list[dict[str, Any]], process: dict[str, Any] | None = None,
+                             chatter: str | None = "2min") -> dict[str, Any]:
+        """Alarm floods from a journal [{timestamp, tag, priority?, end?}]: flood episodes, root-cause candidates
+        (first specific alarms, and process tags that moved or stopped moving beforehand if process data is
+        given), recurring flood families and consequential alarm pairs."""
+        return core.alarm_floods(records, process=process, chatter=chatter)
+
+    @mcp.tool()
+    def deferment_accounting(data: dict[str, Any], rate: str, causes: dict[str, str] | None = None,
+                             potential: str | None = None, window: str = "7D") -> dict[str, Any]:
+        """Deferred production for a rate tag: events with lost volume, attributed to causes (name -> boolean
+        rule over the data, e.g. {"compressor down": "`GLC.speed` < 300"}), Pareto and unexplained share."""
+        return core.deferment(data, rate, causes=causes, potential=potential, window=window)
+
+    @mcp.tool()
     def alarm_system_kpis(records: list[dict[str, Any]], operators: int = 1) -> dict[str, Any]:
         """ISA-18.2 alarm KPIs from alarm journal records [{timestamp, tag, end?, priority?}]."""
         return core.alarm_kpis(records, operators=operators)

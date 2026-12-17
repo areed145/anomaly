@@ -393,3 +393,42 @@ def virtual_well_tests(data: dict, facility: str, wells: list[str], status: dict
         t = t.rename(columns={"rate": "oil"})
     res = vwt(df[facility], on[wells], drivers=drv or None, tests=t, value="oil", freq=freq, window=window)
     return _jsonable({k: v for k, v in res.items() if k in ("wells", "sensitivities", "fit")})
+
+
+def remaining_life(data: dict, tag: str, limit: float, window: str = "14D", model: str = "linear",
+                   direction: str | None = None) -> dict[str, Any]:
+    """Time until a (health-index) tag reaches ``limit``, with an uncertainty band."""
+    from ..equipment import remaining_life as rl
+
+    df = parse_data(data)
+    return _jsonable(rl(df[tag], limit, window=window, model=model, direction=direction))
+
+
+def alarm_floods(records: list[dict[str, Any]], process: dict | None = None, chatter: str | None = "2min",
+                 threshold: int = 10) -> dict[str, Any]:
+    """Floods, root-cause candidates per flood, recurring flood families and consequential alarm pairs."""
+    from ..alarm_floods import consequential_alarms, find_floods, flood_roots, similar_floods
+
+    log = pd.DataFrame(records)
+    log["timestamp"] = pd.to_datetime(log["timestamp"], utc=True).dt.tz_localize(None)
+    fl = find_floods(log, chatter=chatter, threshold=threshold)
+    proc = parse_data(process) if process else None
+    return _jsonable({"floods": similar_floods(log, fl) if len(fl) else fl,
+                      "roots": flood_roots(log, fl, process=proc) if len(fl) else [],
+                      "consequential": consequential_alarms(log).head(50)})
+
+
+def deferment(data: dict, rate: str, causes: dict[str, str] | None = None, potential: str | None = None,
+              window: str = "7D", min_loss: float = 0.05, min_duration: str = "2h", freq: str = "1h",
+              rate_per: str = "1D") -> dict[str, Any]:
+    """Deferment events and Pareto for one rate tag. ``causes`` maps a cause name to a pandas ``eval`` rule over
+    the data that is true while the cause is active (e.g. ``{"compressor down": "`GLC.speed` < 300"}``)."""
+    from ..deferment import deferment_events, deferment_summary, potential_rate
+
+    df = parse_data(data)
+    pot = df[potential] if potential else potential_rate(df[rate], window=window, freq=freq)
+    cs = {k: df.eval(v).astype(bool) for k, v in (causes or {}).items()}
+    ev = deferment_events(df[rate], pot, cs, freq=freq, min_loss=min_loss, min_duration=min_duration,
+                          rate_per=rate_per)
+    summ = deferment_summary(ev)
+    return _jsonable({"events": ev, **summ})

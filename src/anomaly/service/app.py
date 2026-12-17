@@ -91,6 +91,32 @@ class VirtualWellTestRequest(BaseModel):
     window: str | None = None
 
 
+class RULRequest(BaseModel):
+    data: dict[str, Any]
+    tag: str
+    limit: float
+    window: str = "14D"
+    model: str = "linear"
+    direction: str | None = None
+
+
+class FloodRequest(BaseModel):
+    records: list[dict[str, Any]]
+    process: dict[str, Any] | None = None
+    chatter: str | None = "2min"
+    threshold: int = 10
+
+
+class DefermentRequest(BaseModel):
+    data: dict[str, Any]
+    rate: str
+    causes: dict[str, str] | None = None
+    potential: str | None = None
+    window: str = "7D"
+    min_loss: float = 0.05
+    min_duration: str = "2h"
+
+
 class LabelRequest(BaseModel):
     start: str
     end: str
@@ -178,6 +204,19 @@ def create_app(service: core.MonitorService | None = None) -> FastAPI:
     def virtual_well_tests(req: VirtualWellTestRequest):
         return guard(core.virtual_well_tests, req.data, req.facility, req.wells, req.status, req.pressure,
                      req.drivers, req.tests, req.freq, req.window)
+
+    @app.post("/equipment/remaining-life", dependencies=deps)
+    def remaining_life(req: RULRequest):
+        return guard(core.remaining_life, req.data, req.tag, req.limit, req.window, req.model, req.direction)
+
+    @app.post("/alarms/floods", dependencies=deps)
+    def alarm_floods(req: FloodRequest):
+        return guard(core.alarm_floods, req.records, req.process, req.chatter, req.threshold)
+
+    @app.post("/production/deferment", dependencies=deps)
+    def deferment(req: DefermentRequest):
+        return guard(core.deferment, req.data, req.rate, req.causes, req.potential, req.window, req.min_loss,
+                     req.min_duration)
 
     @app.post("/alarms/kpis", dependencies=deps)
     def alarms_kpis(req: AlarmLogRequest):

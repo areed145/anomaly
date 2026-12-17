@@ -4,7 +4,7 @@ The MCP server gives an agent these tools:
 
 * **Detection:** profile data, detect anomalies, and forecast time to setpoint.
 * **Analysis:** discover the process, infer running condition, QC a tag mapping, run virtual well tests, assess a
-  control loop, and compute alarm KPIs.
+  control loop, compute alarm KPIs, analyse alarm floods, project remaining life, and account for deferment.
 * **Persistent monitors:** create, process, info, drift, label, maintenance, list and delete.
 
 A typical loop for an autonomous monitoring agent:

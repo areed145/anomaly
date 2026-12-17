@@ -21,8 +21,17 @@ It is a Python library first, with the same functions exposed as a REST service,
   variables, first-order-plus-dead-time (FOPDT) models and when the equipment is running, then suggests monitors.
   `qc_mapping()` checks an AF/tag mapping against the data before you trust it.
 * **Production.** Virtual well tests rank wells from facility totals and surface pressures when well tests are stale
-  or taken at non-standard conditions, and plan the step tests needed to find lift-gas marginals.
-* **Tested.** Ten simulated oil and gas scenarios with ground truth, public benchmarks (NAB, SKAB, Tennessee Eastman)
+  or taken at non-standard conditions, and plan the step tests needed to find lift-gas marginals. Automated
+  deferment accounting attributes lost volume to causes read from tags.
+* **Operations problems beyond anomalies:**
+  - **Equipment health:** efficiency, fouling, filter and flowline restriction, and remaining life.
+  - **Flow assurance:** chokes, hydrates, slugging and liquid loading.
+  - **Leak detection:** from whatever mix of flows and pressures exists.
+  - **Alarm floods:** root finding.
+  - **Soft sensors:** trained on lab samples.
+  - **Energy:** baselines and load sharing.
+  - **Emissions:** flaring, unlit flares, tank venting, methane and CO2e.
+* **Tested.** Thirteen simulated oil and gas scenarios with ground truth, public benchmarks (NAB, SKAB, Tennessee Eastman)
   and unit tests.
 
 ## Install
@@ -85,6 +94,14 @@ Metadata is rarely clean, so check the mapping first with `qc_mapping` (see [Met
 | `discovery` | `discover`, `classify_tags`, `find_loops`, `lead_lag`, `granger`, `cluster_tags`, `rank_key_variables`, `fit_fopdt`, `identify_loop` and `infer_running`. |
 | `production` | `infer_on_status`, `step_tests`, `virtual_well_tests`, `reallocate_lift_gas`, `facility_step_noise` and `plan_step_tests`. |
 | `metadata_qc` | `qc_mapping` and `apply_fixes`. |
+| `equipment` | `compressor_performance` (polytropic efficiency, head, power), `pump_performance`, `heat_exchanger` (UA, fouling, effectiveness), `resistance` (dP/q²), `curve_deviation`, and `remaining_life` (robust trend to a limit with a bootstrap band). |
+| `flow_assurance` | `choke_coefficient` (erosion vs plugging, bean changes explained), `hydrate_margin` and `hydrate_signature`, `slugging` (rolling spectrum), `turner_critical_rate` and `liquid_loading`. |
+| `leaks` | `network_balance` (balance with line pack, CUSUM and a meter-tolerance floor), `pressure_residuals`, `classify_imbalance` (leak or meter), `locate_leak` (friction profile) and `pressure_wave_location`. |
+| `alarm_floods` | `find_floods` (chatter-aware), `flood_roots` (specific first alarms plus process tags that moved or froze beforehand), `similar_floods` and `consequential_alarms`. |
+| `soft_sensors.SoftSensor` | Lab-sample alignment and lag search, time-ordered cross-validation, bias update with bad-sample rejection, and an extrapolation flag. |
+| `energy` | `energy_baseline` (excess kWh and cost vs drivers), `specific_energy`, `recycle_energy`, `UnitCurves`, `optimal_load_split` and `load_sharing_savings`. |
+| `emissions` | `flare_events` (routine vs non-routine with likely trigger), `unlit_flare`, `tank_venting`, `methane_estimate` and `emission_intensity`. |
+| `deferment` | `potential_rate`, `deferment_events` (cause attribution, planned vs unplanned), `deferment_summary` (Pareto, unexplained share), `cause_signals` and `well_deferment`. |
 | `regime`, `changepoint` | Operating-regime models and regime-aware detection; PELT and Bayesian online change points. |
 | `drift` | Population stability and distribution drift of inputs and scores. Answers "is the model still valid?". |
 | `spectral` | Spectral change on irregular, infrequent polls, e.g. gas lift casing-pressure heading. |
@@ -107,7 +124,8 @@ claude mcp add anomaly -- anomaly mcp        # register it with Claude Code
 REST endpoints include:
 
 - **Analysis:** `/detect`, `/profile`, `/forecast`, `/discover`, `/running`, `/metadata/qc`,
-  `/production/virtual-well-tests`, `/loops/assess`, `/alarms/kpis` and `/templates`.
+  `/production/virtual-well-tests`, `/production/deferment`, `/equipment/remaining-life`, `/loops/assess`,
+  `/alarms/kpis`, `/alarms/floods` and `/templates`.
 - **Persistent monitors:** `/monitors/{id}/fit|process|drift|labels|tune|maintenance`.
 - **Streaming:** a websocket at `/monitors/{id}/ws`.
 
@@ -164,6 +182,14 @@ nothing. Planned changes (setpoint moves, workovers, shutdowns) should not alarm
 | `17_multi_facility` | 3 CPFs, sales header, APC | 100% | 1 | header constraint recognised as one common cause |
 | `18_pipeline_linepack` | receipts, deliveries, line pack | 100% | 1 | the leak is separated from meter drift by the pressure profile; the meter drift is found 2 days late |
 | `19_metadata_qc` | ESP and gas-lift mappings with 6 injected problems each | 12/12 | 2 | both extra flags are the duplicate partner of a wrong-element tag |
+| `20_equipment_health` | 3-unit compressor station | 100% (5/5) | 2 | U2 efficiency loss flagged as it develops; 5 days ahead, filter remaining life predicted the 15 psi limit to within about a day |
+| `21_flow_assurance` | 10-well gas gathering network | 100% (6/6) | 8 | choke erosion vs a bean change, hydrate forming, slugging, Turner loading, flowline restriction |
+| `22_leak_detection` | same network, 1.2 MMscfd trunk leak | 100% | 0 | called a leak (not a meter) from the pressures; located at 4.6 mi vs the true 5.0 mi |
+| `23_alarm_floods` | month of alarm journal, 7 floods from 3 causes | 7/7 floods | n/a | root equipment ranked first in 6 of 7, in the top 3 in all; the stuck level valve (no alarm of its own) is found from process data |
+| `24_soft_sensor` | column RVP from lab every 4 h | n/a | n/a | cross-validated R² 0.33 (honest: small lab variance); the bad lab result and the unmeasured feed change both rejected/flagged |
+| `25_energy` | compressor station | 100% (2/2) | 0 | recycle valve passing (72 MWh) and efficiency loss as excess energy; load re-sharing worth only 0.3% here |
+| `26_emissions` | station + 3 CPFs | 100% (3/3) | 0 | blowdown, unlit flare, tank venting; PSV passing at one CPF; CH4 and CO2e estimates |
+| `27_deferment` | gathering network | 4/4 causes | n/a | 98% of lost volume attributed (plant down, choked back, loading, planned, hydrate) |
 
 Run any of them with `python examples/<name>.py`. Most run in under a minute.
 
