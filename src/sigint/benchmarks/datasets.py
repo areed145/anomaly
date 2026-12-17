@@ -53,6 +53,8 @@ TSBAD_ZIP = "https://www.thedatum.org/datasets/TSB-AD-{v}.zip"
 UCR_ZIP = "https://www.cs.ucr.edu/~eamonn/time_series_data_2018/UCR_TimeSeriesAnomalyDatasets2021.zip"
 #: nominal sampling for series without timestamps (only used to express false alerts per day)
 UNTIMED_FREQ = "1min"
+#: fewest clean samples to fit on when a TSB-AD file has an anomaly inside its train prefix
+MIN_CLEAN_TRAIN = 100
 SKAB_FILES = [f"valve1/{i}" for i in range(16)] + [f"valve2/{i}" for i in range(4)] + \
              [f"other/{i}" for i in range(1, 15)]
 
@@ -213,9 +215,19 @@ def tsbad_case(name: str, raw: bytes, dataset: str) -> Case:
         df.columns = ["value"]
     meta = parse_tsbad_name(name)
     n_train = max(int(meta["n_train"]), 10)
+    first = int(lab.to_numpy().argmax()) if lab.any() else len(lab)
+    # 63 of the 598 listed files put the first anomaly inside the ``_tr_`` prefix.
+    # Fit only on the clean part before it; with under MIN_CLEAN_TRAIN clean samples, fit on the
+    # prefix as TSB-AD does and score the whole series, so no labelled anomaly is dropped.
+    contaminated = first < n_train
+    if contaminated and first >= MIN_CLEAN_TRAIN:
+        n_train = eval_start = first
+    else:
+        eval_start = 0 if contaminated else n_train
     df.index = lab.index = _untimed_index(len(df))
-    return Case(dataset, Path(name).stem, df.iloc[:n_train], df, lab, {**meta, "n_train": n_train,
-                                                                      "untimed": True})
+    return Case(dataset, Path(name).stem, df.iloc[:n_train], df, lab,
+                {**meta, "n_train": eval_start, "n_fit": n_train, "contaminated_train": contaminated,
+                 "untimed": True})
 
 
 def load_tsbad(variant: str = "U", split: str = "Eva", cache: str | None = None, limit: int | None = None,
@@ -261,7 +273,13 @@ def load_ucr(cache: str | None = None, limit: int | None = None) -> Iterator[Cas
     if not z.exists():
         _download(UCR_ZIP, z)
     arc = zipfile.ZipFile(z)
-    names = sorted(m for m in arc.namelist() if "_UCR_Anomaly_" in m and m.endswith(".txt"))
+    # the archive also ships a copy of series 170 under introducingMERLIN/: keep one file per name
+    members: dict[str, str] = {}
+    for m in arc.namelist():
+        base = Path(m).name
+        if "_UCR_Anomaly_" in base and base.endswith(".txt") and ("UCR_Anomaly_FullData/" in m or base not in members):
+            members[base] = m
+    names = [members[k] for k in sorted(members)]
     for m in names[:limit]:
         yield ucr_case(Path(m).name, arc.read(m))
 

@@ -151,8 +151,11 @@ class MahalanobisDetector(BaseDetector, _LimitScaled):
         if self.robust:
             from sklearn.covariance import MinCovDet
 
-            mcd = MinCovDet(support_fraction=self.support_fraction, random_state=0).fit(A)
-            self._loc, cov = mcd.location_, mcd.covariance_
+            try:
+                mcd = MinCovDet(support_fraction=self.support_fraction, random_state=0).fit(A)
+                self._loc, cov = mcd.location_, mcd.covariance_
+            except ValueError:  # MCD support collapses on mostly constant / binary channels
+                self._loc, cov = A.mean(0), np.cov(A, rowvar=False)
         else:
             self._loc, cov = A.mean(0), np.cov(A, rowvar=False)
         cov = np.atleast_2d(cov) + np.eye(A.shape[1]) * 1e-9 * np.trace(np.atleast_2d(cov))
