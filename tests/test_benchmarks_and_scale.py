@@ -149,6 +149,53 @@ def test_dataset_name_parsing_and_cases():
     assert u.labels.to_numpy().nonzero()[0].tolist() == list(range(50, 60))
 
 
+def test_tsbad_case_with_anomaly_inside_train_prefix():
+    def case(first, n=1000, tr=500):
+        csv = "Data,Label\n" + "\n".join(f"{i % 7},{int(first <= i < first + 5)}" for i in range(n))
+        return tsbad_case(f"010_X_id_1_S_tr_{tr}_1st_{first}.csv", csv.encode(), "tsbad_u")
+
+    c = case(300)  # enough clean data before the anomaly: fit on it, score from the anomaly on
+    assert len(c.train) == 300 and c.meta["n_train"] == 300 and c.meta["contaminated_train"]
+    c = case(20)  # too little: fit on the prefix as TSB-AD does, score the whole series
+    assert len(c.train) == 500 and c.meta["n_train"] == 0
+    assert not case(700).meta["contaminated_train"] and case(700).meta["n_train"] == 500
+
+
+def test_load_ucr_keeps_one_copy_of_each_series(tmp_path, monkeypatch):
+    import zipfile
+
+    from sigint.benchmarks.datasets import load_ucr
+
+    z = tmp_path / "ucr.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        body = " ".join(map(str, range(100)))
+        f.writestr("A/introducingMERLIN/002_UCR_Anomaly_x_20_51_60.txt", body)
+        f.writestr("A/UCR_Anomaly_FullData/002_UCR_Anomaly_x_20_51_60.txt", body)
+        f.writestr("A/UCR_Anomaly_FullData/001_UCR_Anomaly_y_20_31_40.txt", body)
+    monkeypatch.setenv("SIGINT_UCR_ZIP", str(z))
+    assert [c.name for c in load_ucr()] == ["001_UCR_Anomaly_y_20_31_40", "002_UCR_Anomaly_x_20_51_60"]
+
+
+def test_ucr_hit_and_centered_subsequence_and_auto_matrix_profile_window():
+    from sigint.benchmarks.run import ucr_hit
+    from sigint.detectors.subsequence import SubsequencePCA
+    from sigint.detectors.univariate import MatrixProfileDiscord
+
+    y = np.zeros(1000, bool)
+    y[500:520] = True
+    sc = np.zeros(1000)
+    sc[610] = 1
+    assert ucr_hit(y, sc) == 1.0
+    sc[610], sc[700] = 0, 1
+    assert ucr_hit(y, sc) == 0.0
+    x = pd.Series(np.sin(np.arange(3000) * 2 * np.pi / 40))
+    x.iloc[2000:2010] += 2
+    s = SubsequencePCA(window=40, align="center").fit(x.iloc[:1500]).score(x)
+    assert s.notna().all() and 1990 <= int(s.to_numpy().argmax()) <= 2030
+    m = MatrixProfileDiscord(m=None).score(x)
+    assert 1960 <= int(m.to_numpy().argmax()) <= 2050
+
+
 def _bench_df():
     return pd.DataFrame([
         {"dataset": "synthetic", "case": "a", "detector": "pca", "vus_pr": 0.9, "auc_pr": 0.9,

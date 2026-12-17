@@ -1,0 +1,108 @@
+{
+ "tsbad_m_tuning/isolation_forest": {
+  "config": "isolation_forest@lags=2",
+  "spec": {
+   "name": "isolation_forest",
+   "params": {
+    "lags": 2
+   }
+  },
+  "tuning_vus_pr": 0.3175
+ },
+ "tsbad_m_tuning/mahalanobis": {
+  "config": "mahalanobis@robust=True",
+  "spec": {
+   "name": "mahalanobis",
+   "params": {
+    "robust": true
+   }
+  },
+  "tuning_vus_pr": 0.3357
+ },
+ "tsbad_m_tuning/pca": {
+  "config": "pca@statistic=both,n_components=0.99",
+  "spec": {
+   "name": "pca",
+   "params": {
+    "statistic": "both",
+    "n_components": 0.99
+   }
+  },
+  "tuning_vus_pr": 0.338
+ },
+ "tsbad_m_tuning/sub_pca_max": {
+  "config": "sub_pca_max@align=center",
+  "spec": {
+   "name": "sub_pca",
+   "params": {
+    "align": "center"
+   }
+  },
+  "tuning_vus_pr": 0.36
+ },
+ "tsbad_u_tuning/cusum": {
+  "config": "cusum@default",
+  "spec": {
+   "name": "cusum"
+  },
+  "tuning_vus_pr": 0.2452
+ },
+ "tsbad_u_tuning/ewma": {
+  "config": "ewma@halflife=20",
+  "spec": {
+   "name": "ewma",
+   "params": {
+    "halflife": 20
+   }
+  },
+  "tuning_vus_pr": 0.2251
+ },
+ "tsbad_u_tuning/kalman": {
+  "config": "kalman@default",
+  "spec": {
+   "name": "kalman"
+  },
+  "tuning_vus_pr": 0.3393
+ },
+ "tsbad_u_tuning/matrix_profile": {
+  "config": "matrix_profile@m=None",
+  "spec": {
+   "name": "matrix_profile",
+   "params": {
+    "m": null
+   }
+  },
+  "tuning_vus_pr": 0.3781
+ },
+ "tsbad_u_tuning/robust_z": {
+  "config": "robust_z@window=200",
+  "spec": {
+   "name": "robust_z",
+   "params": {
+    "window": 200
+   }
+  },
+  "tuning_vus_pr": 0.2349
+ },
+ "tsbad_u_tuning/sub_iforest": {
+  "config": "sub_iforest@align=cover",
+  "spec": {
+   "name": "sub_iforest",
+   "params": {
+    "align": "cover"
+   }
+  },
+  "tuning_vus_pr": 0.3331
+ },
+ "tsbad_u_tuning/sub_pca": {
+  "config": "sub_pca@align=cover,n_components=0.9",
+  "spec": {
+   "name": "sub_pca",
+   "params": {
+    "align": "cover",
+    "n_components": 0.9
+   }
+  },
+  "tuning_vus_pr": 0.4849
+ }
+}

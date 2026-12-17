@@ -16,6 +16,7 @@ from ..base import BaseDetector
 from ..utils import (
     IQR_TO_SIGMA,
     check_window,
+    estimate_period,
     is_time_window,
     njit,
     robust_location_scale,
@@ -385,17 +386,18 @@ class MatrixProfileDiscord(BaseDetector):
     name = "matrix_profile"
     default_threshold = 5.0
 
-    def __init__(self, m: int = 50):
+    def __init__(self, m: int | None = 50):
         self.m = m
 
     def _score_series(self, s: pd.Series) -> pd.Series:
         x = s.interpolate(limit_direction="both").to_numpy(dtype=float)
-        if len(x) < 3 * self.m or not np.isfinite(x).all():
+        m = int(self.m) if self.m else estimate_period(x)  # None: the series' dominant period
+        if len(x) < 3 * m or not np.isfinite(x).all():
             return pd.Series(np.nan, index=s.index, name=s.name)
-        P = matrix_profile(x, self.m)
+        P = matrix_profile(x, m)
         P[~np.isfinite(P)] = np.nan
         med, sc = robust_location_scale(P)
         z = (P - med) / sc
         # point score = max z of subsequences covering it
-        out = pd.Series(np.concatenate([z, np.full(self.m - 1, np.nan)])).rolling(self.m, min_periods=1).max()
+        out = pd.Series(np.concatenate([z, np.full(m - 1, np.nan)])).rolling(m, min_periods=1).max()
         return pd.Series(out.to_numpy(), index=s.index, name=s.name)

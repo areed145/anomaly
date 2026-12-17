@@ -11,6 +11,8 @@ The window defaults to the series' dominant period
 ``align="end"`` gives the score to the window's last sample, which is causal
 and suits monitoring, and ``align="cover"`` gives each sample the highest
 score of any window covering it, which localises anomalies better offline.
+``align="center"`` gives each window's score to its middle sample, as TSB-AD's
+own Sub-PCA does (offline only: it looks half a window ahead).
 Scores are scaled so 0 is the training median and 1 the training
 ``limit_quantile``. Needs regularly sampled data (resample first).
 """
@@ -83,6 +85,9 @@ class _Subsequence(BaseDetector):
         if self.align == "cover":
             padded = np.concatenate([np.full(m - 1, -np.inf), sc, np.full(m - 1, -np.inf)])
             out = np.lib.stride_tricks.sliding_window_view(padded, m).max(axis=1)
+        elif self.align == "center":
+            lead = (m - 1) // 2 + (m - 1) % 2
+            out = np.concatenate([np.full(lead, sc[0]), sc, np.full((m - 1) // 2, sc[-1])])
         else:
             out[m - 1:] = sc
         return pd.Series(out, index=s.index, name=s.name)

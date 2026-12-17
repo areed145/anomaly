@@ -69,6 +69,19 @@ MULTIVARIATE_SUITE: dict[str, Any] = {
         {"name": "robust_z", "params": {"window": 200}}]},
 }
 
+#: Settings chosen on the TSB-AD *tuning* split only (``benchmarks/tune_tsbad.py``,
+#: ``benchmarks/tsbad_tuning/chosen.json``); only families whose winner differs from the default suite.
+TUNED_UNIVARIATE: dict[str, Any] = {
+    "sub_pca_tuned": {"name": "sub_pca", "params": {"align": "cover", "n_components": 0.9}},
+    "sub_iforest_tuned": {"name": "sub_iforest", "params": {"align": "cover"}},
+    "matrix_profile_tuned": {"name": "matrix_profile", "params": {"m": None}},
+    "ewma_tuned": {"name": "ewma", "params": {"halflife": 20}},
+}
+TUNED_MULTIVARIATE: dict[str, Any] = {
+    "pca_t2_spe_tuned": {"name": "pca", "params": {"n_components": 0.99}},
+    "sub_pca_max_tuned": {"name": "sub_pca", "params": {"align": "center"}},
+}
+TUNED_SUITES = ({**UNIVARIATE_SUITE, **TUNED_UNIVARIATE}, {**MULTIVARIATE_SUITE, **TUNED_MULTIVARIATE})
 
 RANDOM = "random"  # baseline: uniform noise scores
 
@@ -109,6 +122,15 @@ def run_case(case, spec: Any, alerts_per_day: float = DEFAULT_ALERTS_PER_DAY, se
     sc = s.iloc[n_train:].to_numpy(dtype=float)
     window = estimate_period(case.train.iloc[:, 0].to_numpy(dtype=float))
     out = metrics.evaluate(y, sc, threshold=thr, window=window, index=case.labels.index[n_train:])
+    if case.dataset.startswith("tsbad") and n_train > 0:
+        # TSB-AD's own protocol scores the whole series, train prefix included, with the VUS buffer
+        # from the whole series: comparable with the published leaderboard file by file
+        full_window = estimate_period(case.test.iloc[:, 0].to_numpy(dtype=float))
+        out["vus_pr_full"] = metrics.vus(case.labels.to_numpy(), s.to_numpy(dtype=float), window=full_window)["vus_pr"]
+    elif case.dataset.startswith("tsbad"):
+        out["vus_pr_full"] = out["vus_pr"]
+    if case.dataset == "ucr":
+        out["ucr_hit"] = ucr_hit(y, sc)
     out["threshold"] = thr
     out["default_threshold"] = default_thr
     out["vus_window"] = window
@@ -121,34 +143,109 @@ def run_case(case, spec: Any, alerts_per_day: float = DEFAULT_ALERTS_PER_DAY, se
     return out
 
 
-def run(datasets: list[str], detectors: list[str] | None = None, cache: str | None = None, limit: int | None = None,
-        out_dir: str = "benchmark_results", verbose: bool = True) -> pd.DataFrame:
+UCR_TOLERANCE = 100  # samples either side of the labelled range (UCR / KDD Cup 2021 scoring)
+
+
+def ucr_hit(y: np.ndarray, scores: np.ndarray, tolerance: int = UCR_TOLERANCE) -> float:
+    """UCR archive accuracy for one series: 1 when the single highest score lies within
+    ``tolerance`` samples of the labelled anomaly, else 0 (Wu & Keogh 2021)."""
+    s = np.nan_to_num(np.asarray(scores, dtype=float), nan=-np.inf)
+    lab = np.flatnonzero(y)
+    if not len(lab) or not np.isfinite(s).any():
+        return float("nan") if not len(lab) else 0.0
+    top = int(np.argmax(s))
+    return float(lab[0] - tolerance <= top <= lab[-1] + tolerance)
+
+
+#: skip O(n^2) detectors above this many points (stumpy makes the matrix profile feasible to here)
+QUADRATIC_MAX_POINTS = 25000
+
+
+def _quadratic_limit() -> int:
+    try:
+        import stumpy  # noqa: F401
+
+        return 200000
+    except ImportError:
+        return QUADRATIC_MAX_POINTS
+
+
+def _is_quadratic(spec: Any) -> bool:
+    if not isinstance(spec, dict):
+        return False
+    return spec.get("name") == "matrix_profile" or any(_is_quadratic(d) for d in spec.get("detectors", []))
+
+
+def _run_case_suite(ds: str, case, suites: tuple[dict, dict], detectors: list[str] | None,
+                    verbose: bool) -> list[dict[str, Any]]:
+    uni, multi = suites
+    suite = multi if case.multivariate else uni
     rows = []
-    for ds in datasets:
-        loader = LOADERS[ds]
-        kwargs = {"limit": limit} if ds == "synthetic" else {"cache": cache, "limit": limit}
-        for case in loader(**kwargs):
-            suite = MULTIVARIATE_SUITE if case.multivariate else UNIVARIATE_SUITE
-            for name, spec in [*suite.items(), (RANDOM, RANDOM)]:
-                if detectors and name not in detectors:
-                    continue
-                if name == "sub_pca_max" and not case.multivariate:
-                    continue
-                if name == "matrix_profile" or name == "uni_ensemble":
-                    if len(case.test) > 25000:
-                        continue
-                try:
-                    r = run_case(case, spec)
-                    r.update({"dataset": ds, "case": case.name, "detector": name})
-                except Exception as e:
-                    r = {"dataset": ds, "case": case.name, "detector": name, "error": repr(e)[:200]}
-                    if verbose:
-                        traceback.print_exc()
-                rows.append(r)
-                if verbose and "error" not in r:
-                    print(f"{ds:9s} {case.name[:40]:40s} {name:22s} vus_pr={r['vus_pr']:.3f} "
-                          f"auc_pr={r['auc_pr']:.3f} fa/day={r['false_alerts_per_day']:.2f} {r['seconds']:.2f}s",
-                          flush=True)
+    for name, spec in [*suite.items(), (RANDOM, RANDOM)]:
+        if detectors and name not in detectors:
+            continue
+        if name.startswith("sub_pca_max") and not case.multivariate:
+            continue
+        if _is_quadratic(spec) and len(case.test) > _quadratic_limit():
+            continue
+        try:
+            r = run_case(case, spec)
+            r.update({"dataset": ds, "case": case.name, "detector": name})
+        except Exception as e:
+            r = {"dataset": ds, "case": case.name, "detector": name, "error": repr(e)[:200]}
+            if verbose:
+                traceback.print_exc()
+        rows.append(r)
+        if verbose and "error" not in r:
+            print(f"{ds:9s} {case.name[:40]:40s} {name:22s} vus_pr={r['vus_pr']:.3f} "
+                  f"auc_pr={r['auc_pr']:.3f} fa/day={r['false_alerts_per_day']:.2f} {r['seconds']:.2f}s",
+                  flush=True)
+    return rows
+
+
+def _single_thread() -> None:
+    import os
+
+    for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS"):
+        os.environ[v] = "1"
+
+
+def run(datasets: list[str], detectors: list[str] | None = None, cache: str | None = None, limit: int | None = None,
+        out_dir: str = "benchmark_results", verbose: bool = True, jobs: int = 1,
+        suites: tuple[dict, dict] | None = None) -> pd.DataFrame:
+    """Run every detector of the suite on every case. ``jobs`` > 1 scores cases in parallel processes;
+    ``suites`` replaces the (univariate, multivariate) detector suites."""
+    suites = suites or (UNIVARIATE_SUITE, MULTIVARIATE_SUITE)
+    rows: list[dict[str, Any]] = []
+
+    def cases():
+        for ds in datasets:
+            loader = LOADERS[ds]
+            kwargs = {"limit": limit} if ds == "synthetic" else {"cache": cache, "limit": limit}
+            for case in loader(**kwargs):
+                yield ds, case
+
+    if jobs <= 1:
+        for ds, case in cases():
+            rows += _run_case_suite(ds, case, suites, detectors, verbose)
+    else:
+        import multiprocessing as mp
+        from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+
+        # workers import numpy / numba before any initializer could run, so the one-thread limits go
+        # in this process's environment, which they inherit (numpy here is already initialised)
+        _single_thread()
+        ex = ProcessPoolExecutor(jobs, mp_context=mp.get_context("spawn"))
+        with ex:
+            pending = set()
+            for ds, case in cases():
+                pending.add(ex.submit(_run_case_suite, ds, case, suites, detectors, verbose))
+                if len(pending) >= 2 * jobs:
+                    done, pending = wait(pending, return_when=FIRST_COMPLETED)
+                    for f in done:
+                        rows += f.result()
+            for f in pending:
+                rows += f.result()
     df = pd.DataFrame(rows)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -157,7 +254,8 @@ def run(datasets: list[str], detectors: list[str] | None = None, cache: str | No
     return df
 
 
-HEADLINE = ["vus_pr", "auc_pr", "auc_roc", "event_recall", "event_precision", "false_alerts_per_day", "seconds"]
+HEADLINE = ["vus_pr", "vus_pr_full", "ucr_hit", "auc_pr", "auc_roc", "event_recall", "event_precision",
+            "false_alerts_per_day", "seconds"]
 
 
 def summarize(df: pd.DataFrame) -> str:
@@ -173,7 +271,8 @@ def summarize(df: pd.DataFrame) -> str:
     order += ["synthetic"] if "synthetic" in set(ok["dataset"]) else []
     for ds in order:
         g = ok[ok["dataset"] == ds]
-        agg = g.groupby("detector")[[c for c in HEADLINE if c in g]].mean().sort_values("vus_pr", ascending=False)
+        cols = [c for c in HEADLINE if c in g and g[c].notna().any()]
+        agg = g.groupby("detector")[cols].mean().sort_values("vus_pr", ascending=False)
         if ds == "tep":
             agg = agg.join(g.groupby("detector")[["tep_detection_rate", "tep_false_alarm_rate"]].mean())
         n = g["case"].nunique()
@@ -220,7 +319,8 @@ def run_cli(a) -> int:
 
     ds = [d.strip() for d in a.datasets.split(",") if d.strip()]
     dets = [d.strip() for d in a.detectors.split(",")] if a.detectors else None
-    df = run(ds, dets, a.cache, a.limit, a.out, verbose=not getattr(a, "check", None))
+    df = run(ds, dets, a.cache, a.limit, a.out, verbose=not getattr(a, "check", None), jobs=getattr(a, "jobs", 1),
+             suites=TUNED_SUITES if getattr(a, "tuned", False) else None)
     from ..console import console, markdown
 
     console.print(markdown((Path(a.out) / "summary.md").read_text()))

@@ -195,6 +195,9 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--cache", default=None, help="data cache dir (default ~/.cache/sigint)")
     b.add_argument("--out", default="benchmark_results")
     b.add_argument("--limit", type=int, default=None, help="max series per dataset (quick runs)")
+    b.add_argument("--tuned", action="store_true",
+                   help="add the settings chosen on the TSB-AD tuning split (suffix _tuned) to the suites")
+    b.add_argument("--jobs", type=int, default=1, help="score this many series in parallel processes")
     b.add_argument("--check", default=None, help="baseline JSON; exit 1 if any score drops more than --tolerance")
     b.add_argument("--tolerance", type=float, default=0.02, help="allowed drop in a gated metric (default 0.02)")
     b.add_argument("--write-baseline", default=None, help="write the gated metrics of this run to a JSON file")
