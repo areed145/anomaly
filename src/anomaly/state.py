@@ -1,0 +1,407 @@
+"""Persist detector state per series so batch and streaming runs can resume.
+
+A :class:`Monitor` binds one *series id* (a tag, or an asset's group of tags)
+to a :class:`~anomaly.pipeline.Pipeline` and a :class:`StateStore`. Each call
+to :meth:`Monitor.process` with new data:
+
+1. loads the saved state (fitted detector, online filter state, a short tail
+   of raw history and a high-water mark),
+2. drops points already processed (safe to re-send overlapping windows -
+   idempotent),
+3. scores only the new points - batch detectors get the saved tail as context,
+   streaming detectors continue from their saved state,
+4. saves the new state.
+
+So a nightly batch job, a 1-minute polling loop and a streaming service can
+all share the same state, and a restart loses nothing.
+
+Stores: :class:`MemoryStore`, :class:`FileStore` (directory of files),
+:class:`SQLiteStore` (single file, safe for multiple processes on one host),
+:class:`RedisStore` (shared across hosts; needs ``redis``).
+"""
+
+from __future__ import annotations
+
+import pickle
+import sqlite3
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+from .base import DetectionResult, StreamingDetector
+from .pipeline import Pipeline
+
+
+class StateStore:
+    def get(self, key: str) -> bytes | None:  # pragma: no cover - interface
+        raise NotImplementedError
+
+    def put(self, key: str, value: bytes) -> None:  # pragma: no cover - interface
+        raise NotImplementedError
+
+    def delete(self, key: str) -> None:  # pragma: no cover - interface
+        raise NotImplementedError
+
+    def keys(self) -> list[str]:  # pragma: no cover - interface
+        raise NotImplementedError
+
+
+class MemoryStore(StateStore):
+    def __init__(self):
+        self._d: dict[str, bytes] = {}
+        self._lock = threading.Lock()
+
+    def get(self, key):
+        with self._lock:
+            return self._d.get(key)
+
+    def put(self, key, value):
+        with self._lock:
+            self._d[key] = value
+
+    def delete(self, key):
+        with self._lock:
+            self._d.pop(key, None)
+
+    def keys(self):
+        return list(self._d)
+
+
+class FileStore(StateStore):
+    def __init__(self, directory: str | Path):
+        self.dir = Path(directory)
+        self.dir.mkdir(parents=True, exist_ok=True)
+
+    def _p(self, key: str) -> Path:
+        safe = "".join(ch if ch.isalnum() or ch in "-_." else f"%{ord(ch):02x}" for ch in key)
+        return self.dir / f"{safe}.state"
+
+    def get(self, key):
+        p = self._p(key)
+        return p.read_bytes() if p.exists() else None
+
+    def put(self, key, value):
+        p = self._p(key)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_bytes(value)
+        tmp.replace(p)  # atomic
+
+    def delete(self, key):
+        self._p(key).unlink(missing_ok=True)
+
+    def keys(self):
+        import urllib.parse
+
+        return sorted(urllib.parse.unquote(p.stem) for p in self.dir.glob("*.state"))
+
+
+class SQLiteStore(StateStore):
+    def __init__(self, path: str | Path = "anomaly_state.db"):
+        self.path = str(path)
+        with self._conn() as c:
+            c.execute("CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value BLOB, updated REAL)")
+
+    def _conn(self):
+        c = sqlite3.connect(self.path, timeout=30)
+        c.execute("PRAGMA journal_mode=WAL")
+        return c
+
+    def get(self, key):
+        with self._conn() as c:
+            row = c.execute("SELECT value FROM state WHERE key=?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def put(self, key, value):
+        with self._conn() as c:
+            c.execute("INSERT OR REPLACE INTO state VALUES (?,?,?)", (key, value, time.time()))
+
+    def delete(self, key):
+        with self._conn() as c:
+            c.execute("DELETE FROM state WHERE key=?", (key,))
+
+    def keys(self):
+        with self._conn() as c:
+            return [r[0] for r in c.execute("SELECT key FROM state ORDER BY key")]
+
+
+class RedisStore(StateStore):  # pragma: no cover - needs a server
+    def __init__(self, url: str = "redis://localhost:6379/0", prefix: str = "anomaly:"):
+        import redis
+
+        self.r = redis.Redis.from_url(url)
+        self.prefix = prefix
+
+    def get(self, key):
+        return self.r.get(self.prefix + key)
+
+    def put(self, key, value):
+        self.r.set(self.prefix + key, value)
+
+    def delete(self, key):
+        self.r.delete(self.prefix + key)
+
+    def keys(self):
+        return [k.decode()[len(self.prefix):] for k in self.r.scan_iter(self.prefix + "*")]
+
+
+def make_store(url: str | None) -> StateStore:
+    """``memory://``, ``file:///path/dir``, ``sqlite:///path.db`` or ``redis://host:6379/0``."""
+    if not url or url.startswith("memory"):
+        return MemoryStore()
+    if url.startswith("sqlite:///"):
+        return SQLiteStore(url[len("sqlite:///"):])
+    if url.startswith("file://"):
+        return FileStore(url[len("file://"):])
+    if url.startswith("redis://") or url.startswith("rediss://"):
+        return RedisStore(url)
+    return FileStore(url)
+
+
+class Monitor:
+    """Stateful, resumable anomaly monitoring of one series id.
+
+    Parameters
+    ----------
+    series_id:  key in the store (e.g. ``"COMP-101"`` or a PI path).
+    pipeline:   a :class:`Pipeline`, a pipeline config dict, or a detector spec.
+                Only used the first time; afterwards the stored pipeline wins
+                (pass ``reset=True`` to replace it).
+    store:      a :class:`StateStore` (default in-memory).
+    lookback:   raw history kept as context for batch detectors (count or
+                duration). Defaults to twice the detector's window.
+    fit_on_first: fit the detector on the first batch it sees when it needs fitting
+                (otherwise call :meth:`fit` explicitly with known-good data).
+    alerts:     ``AlertManager`` options (e.g. ``{"clear_after": "15min"}``) to turn
+                results into open/escalate/close alerts; state is persisted.
+    sinks:      where alerts go (not persisted - pass them on every construction).
+    keep_recent: rows of recent inputs/scores kept for drift checks and threshold tuning.
+
+    Also: :meth:`drift_report` (is the model still valid?), :meth:`add_maintenance`
+    (suppress scoring in a window), :meth:`label` + :meth:`tune_threshold`
+    (feedback from operators/agents).
+    """
+
+    def __init__(self, series_id: str, pipeline: Any = None, store: StateStore | None = None,
+                 lookback: Any = None, fit_on_first: bool = True, reset: bool = False,
+                 alerts: dict | None = None, sinks: list | None = None, keep_recent: int = 5000):
+        self.series_id = series_id
+        self.store = store or MemoryStore()
+        self.fit_on_first = fit_on_first
+        self.sinks = sinks or []
+        self.keep_recent = keep_recent
+        raw = None if reset else self.store.get(series_id)
+        if raw is not None:
+            self.state = pickle.loads(raw)
+        else:
+            if pipeline is None:
+                raise ValueError(f"no saved state for {series_id!r}; a pipeline is required")
+            if not isinstance(pipeline, Pipeline):
+                pipeline = Pipeline.from_config(pipeline) if isinstance(pipeline, dict) and "detector" in pipeline \
+                    else Pipeline(detector=pipeline)
+            self.state = {
+                "pipeline": pipeline,
+                "tail": None,
+                "watermark": None,
+                "lookback": lookback if lookback is not None else pipeline.lookback,
+                "n_processed": 0,
+                "created": time.time(),
+                "updated": None,
+            }
+        self.state.setdefault("labels", [])
+        self.state.setdefault("recent", None)
+        self.state.setdefault("drift", None)
+        if alerts is not None and self.state.get("alert_cfg") != alerts:
+            self.state["alert_cfg"] = alerts
+            self.state.setdefault("alert_state", {})
+
+    @property
+    def pipeline(self) -> Pipeline:
+        return self.state["pipeline"]
+
+    def save(self) -> None:
+        self.state["updated"] = time.time()
+        self.store.put(self.series_id, pickle.dumps(self.state))
+
+    def fit(self, X: pd.Series | pd.DataFrame) -> Monitor:
+        """Fit on known-good history. Also primes the context tail and sets the high-water
+        mark to the end of ``X`` (streaming state has already consumed it)."""
+        raw = X.to_frame(X.name or "value") if isinstance(X, pd.Series) else X
+        raw = raw.sort_index()
+        self.pipeline.fit(raw)
+        df = self.pipeline.preprocess(raw)
+        if len(df):
+            if self.pipeline.resample:
+                last_raw = raw.dropna(how="all").index.max()
+                df = df[df.index + pd.Timedelta(self.pipeline.resample["freq"]) <= last_raw]
+            self.state["watermark"] = df.index[-1] if len(df) else None
+        self.state["tail"] = self._trim(raw, self.state["watermark"])
+        # drift reference: the inputs (and, for batch detectors, scores) the model was fitted on
+        try:
+            from .drift import DriftMonitor
+            from .preprocessing import operating_mask
+
+            df = df[operating_mask(df, self.pipeline.operating)]
+            inputs = df[p_cols] if (p_cols := self.pipeline.columns) else df
+            ref_scores = None
+            if not isinstance(self.pipeline.detector, StreamingDetector):
+                sc = self.pipeline.score_preprocessed(df)
+                ref_scores = sc.max(axis=1) if isinstance(sc, pd.DataFrame) else sc
+            thr = self.pipeline.threshold if isinstance(self.pipeline.threshold, (int, float)) \
+                else self.pipeline.detector.default_threshold
+            self.state["drift"] = DriftMonitor().fit(inputs, ref_scores, thr)
+        except Exception:  # drift tracking is best-effort
+            self.state["drift"] = None
+        self.state["recent"] = None
+        self.save()
+        return self
+
+    # ------------------------------------------------------------------ feedback, maintenance, drift
+    def add_maintenance(self, start: Any, end: Any, note: str = "") -> None:
+        """Suppress scoring (scores = 0) between start and end - planned work, known outages."""
+        self.pipeline.suppress = [*(self.pipeline.suppress or []), {"start": str(start), "end": str(end),
+                                                                     "note": note}]
+        self.save()
+
+    def label(self, start: Any, end: Any, label: str, note: str = "") -> None:
+        """Record feedback on an event: ``true`` (real), ``false`` (false alarm) or ``known`` (expected)."""
+        if label not in ("true", "false", "known"):
+            raise ValueError("label must be 'true', 'false' or 'known'")
+        self.state["labels"].append({"start": str(start), "end": str(end), "label": label, "note": note,
+                                     "at": time.time()})
+        self.save()
+
+    def tune_threshold(self, apply: bool = True, margin: float = 1.05) -> dict[str, Any]:
+        """Move the threshold just above false-alarm peaks while staying below true-event peaks."""
+        rec = self.state.get("recent")
+        if rec is None or "__score__" not in rec:
+            return {"changed": False, "reason": "no recent scores"}
+        sc = rec["__score__"]
+        cur = self.pipeline.threshold if isinstance(self.pipeline.threshold, (int, float)) \
+            else self.pipeline.detector.default_threshold
+        peaks = {"true": [], "false": []}
+        for lab in self.state["labels"]:
+            if lab["label"] in peaks:
+                seg = sc.loc[pd.Timestamp(lab["start"]): pd.Timestamp(lab["end"])]
+                if len(seg):
+                    peaks[lab["label"]].append(float(seg.max()))
+        new = cur
+        if peaks["false"]:
+            new = max(cur, max(peaks["false"]) * margin)
+        if peaks["true"]:
+            new = min(new, min(peaks["true"]) / margin)
+        out = {"old_threshold": cur, "new_threshold": new, "changed": bool(new != cur),
+               "false_peaks": peaks["false"], "true_peaks": peaks["true"]}
+        if apply and new != cur:
+            self.pipeline.threshold = float(new)
+            self.save()
+        return out
+
+    def drift_report(self) -> dict[str, Any]:
+        dm = self.state.get("drift")
+        rec = self.state.get("recent")
+        if dm is None:
+            return {"status": "no_reference", "recommendation": "call fit() on known-good history"}
+        if rec is None:
+            return {"status": "insufficient_data"}
+        inputs = rec.drop(columns="__score__", errors="ignore")
+        return dm.check(inputs, rec["__score__"] if "__score__" in rec else None)
+
+    def info(self) -> dict[str, Any]:
+        p = self.pipeline
+        info = {
+            "series_id": self.series_id,
+            "detector": repr(p.detector),
+            "fitted": p.detector.is_fitted,
+            "watermark": None if self.state["watermark"] is None else str(self.state["watermark"]),
+            "n_processed": self.state["n_processed"],
+            "created": self.state["created"],
+            "updated": self.state["updated"],
+        }
+        if isinstance(p.detector, StreamingDetector):
+            info["online_state"] = p.detector.get_state()
+        return info
+
+    def process(self, X: pd.Series | pd.DataFrame) -> DetectionResult:
+        """Score only the points newer than anything seen before, then persist state."""
+        st = self.state
+        p = self.pipeline
+        new = X.to_frame(X.name or "value") if isinstance(X, pd.Series) else X
+        new = new.sort_index()
+        new = new[~new.index.duplicated(keep="last")]
+        wm = st["watermark"]
+        tail = st["tail"]
+        raw = new if tail is None else pd.concat([tail, new])
+        raw = raw[~raw.index.duplicated(keep="last")].sort_index()
+
+        df = p.preprocess(raw)
+        if p.resample:  # only emit complete grid cells
+            last_raw = raw.dropna(how="all").index.max()
+            df = df[df.index + pd.Timedelta(p.resample["freq"]) <= last_raw]
+        emit = df.index > wm if wm is not None else pd.Series(True, index=df.index).to_numpy()
+        emit_idx = df.index[emit]
+
+        det = p.detector
+        if not det.is_fitted and det.requires_fit:
+            if not self.fit_on_first:
+                raise RuntimeError("detector requires fit(); call Monitor.fit(history) first")
+            p.fit(raw)
+
+        if len(emit_idx) == 0:
+            res = DetectionResult(scores=pd.Series(dtype=float), flags=pd.Series(dtype=bool), threshold=None)
+            res.details["events"] = res.events()
+        elif isinstance(det, StreamingDetector):
+            res = p.detect_preprocessed(df.loc[emit_idx])  # state continues, no replay
+        else:
+            full = p.detect_preprocessed(df)  # context from the tail, report only new points
+            res = DetectionResult(scores=full.scores.loc[emit_idx], flags=full.flags.loc[emit_idx],
+                                  threshold=full.threshold)
+            if "explain" in full.details and hasattr(full.details["explain"], "loc"):
+                res.details["explain"] = full.details["explain"].reindex(emit_idx)
+            res.details["events"] = res.events(**p.events)
+
+        if len(emit_idx):
+            st["watermark"] = emit_idx[-1]
+            st["n_processed"] += len(emit_idx)
+            # recent inputs + scores for drift checks / threshold tuning
+            from .preprocessing import operating_mask
+
+            inputs = df.loc[emit_idx, p.columns] if p.columns else df.loc[emit_idx]
+            sc = res.max_score.reindex(emit_idx)
+            chunk = inputs.assign(__score__=sc.to_numpy())[operating_mask(df.loc[emit_idx], p.operating).to_numpy()]
+            prev = st.get("recent")
+            st["recent"] = (chunk if prev is None else pd.concat([prev, chunk])).iloc[-self.keep_recent:]
+            if st.get("alert_cfg") is not None:
+                from .alerts import AlertManager
+
+                am = AlertManager(sinks=self.sinks, **st["alert_cfg"])
+                am.set_state(st.get("alert_state", {}))
+                ev = res.details.get("events")
+                details = {"events": len(ev) if ev is not None else 0}
+                res.details["alerts"] = [a.to_dict() for a in am.update(self.series_id, res, details=details)]
+                st["alert_state"] = am.get_state()
+        st["tail"] = self._trim(raw, st["watermark"])
+        self.save()
+        return res
+
+    def _trim(self, raw: pd.DataFrame, wm: Any) -> pd.DataFrame:
+        lb = self.state["lookback"]
+        if wm is None:
+            return raw
+        keep_after = raw[raw.index > wm]
+        upto = raw[raw.index <= wm]
+        if isinstance(lb, (int, float)):
+            ctx = upto.iloc[-int(lb):]
+        else:
+            ctx = upto[upto.index > upto.index.max() - pd.Timedelta(lb)] if len(upto) else upto
+        parts = [ctx, keep_after]
+        if self.pipeline.resample:
+            # raw points around the next (not yet complete) grid cell
+            parts.append(raw[raw.index >= wm - pd.Timedelta(self.pipeline.resample["freq"])])
+        out = pd.concat(parts)
+        return out[~out.index.duplicated(keep="last")].sort_index()
+
+    def delete(self) -> None:
+        self.store.delete(self.series_id)

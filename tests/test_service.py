@@ -1,0 +1,94 @@
+import pytest
+
+pytest.importorskip("fastapi")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from anomaly.service.app import create_app  # noqa: E402
+from anomaly.service.core import MonitorService, frame_to_json  # noqa: E402
+
+
+@pytest.fixture
+def client():
+    return TestClient(create_app(MonitorService("memory://")))
+
+
+def test_health_and_catalogue(client):
+    assert client.get("/health").json()["status"] == "ok"
+    assert any(d["name"] == "pca" for d in client.get("/detectors").json())
+
+
+def test_detect_and_profile(client, compressor):
+    d, _, _ = compressor
+    r = client.post("/detect", json={"data": frame_to_json(d[["vibration"]]),
+                                     "pipeline": {"detector": {"name": "robust_z", "params": {"window": "1h"}}},
+                                     "include_scores": False})
+    assert r.status_code == 200 and r.json()["n_flagged"] > 0
+    p = client.post("/profile", json={"data": frame_to_json(d.iloc[:500])}).json()
+    assert "speed" in p["tags"]
+
+
+def test_records_payload(client):
+    recs = [{"timestamp": f"2026-01-01T00:{i:02d}:00Z", "tag": "PT1", "value": (100 if i == 30 else 1.0)}
+            for i in range(60)] + [{"timestamp": "2026-01-01T00:10:30Z", "tag": "PT1", "value": "I/O Timeout"}]
+    r = client.post("/detect", json={"data": {"records": recs},
+                                     "pipeline": {"detector": {"name": "range", "params": {"high": 50}}}})
+    assert r.json()["n_flagged"] == 1
+
+
+def test_monitor_lifecycle(client, compressor):
+    d, _, _ = compressor
+    cols = ["discharge_p_a", "discharge_p_b"]
+    r = client.post("/monitors", json={"series_id": "C1/pt", "pipeline": {"detector": {
+        "name": "sensor_fusion", "params": {"columns": cols}}}, "fit_data": frame_to_json(d.iloc[:3000][cols])})
+    assert r.status_code == 201
+    assert client.post("/monitors", json={"series_id": "C1/pt", "pipeline": {"detector": "kalman"}}).status_code == 409
+    j = client.post("/monitors/C1/pt/process", json={"data": frame_to_json(d.iloc[2900:4000][cols])}).json()
+    assert j["n_points"] == 1000
+    with client.websocket_connect("/monitors/C1/pt/ws") as ws:
+        ws.send_json({"data": frame_to_json(d.iloc[4000:4010][cols])})
+        assert ws.receive_json()["n_points"] == 10
+    assert client.post("/monitors/missing/process", json={"data": frame_to_json(d.iloc[:5][cols])}).status_code == 404
+    assert client.delete("/monitors/C1/pt").status_code == 204
+
+
+def test_mcp_server_builds():
+    pytest.importorskip("mcp")
+    from anomaly.service.mcp_server import build_server
+
+    assert build_server(MonitorService("memory://")) is not None
+
+
+def test_forecast_loops_templates_feedback(client, compressor):
+    import numpy as np
+    import pandas as pd
+
+    idx = pd.date_range("2026-01-01", periods=300, freq="h")
+    x = pd.DataFrame({"tt": 100 + np.linspace(0, 30, 300)}, index=idx)
+    f = client.post("/forecast", json={"data": frame_to_json(x), "setpoints": {"high": 133}, "horizon": "48h"}).json()
+    assert f["status"] in ("developing", "watch") and f["slope_per_hour"] > 0
+    assert client.get("/templates").status_code == 200
+    d, _, _ = compressor
+    r = client.post("/monitors", json={"series_id": "v", "pipeline": {"detector": "robust_z", "columns": ["vibration"]},
+                                       "fit_data": frame_to_json(d.iloc[:3000])})
+    assert r.status_code == 201
+    client.post("/monitors/v/process", json={"data": frame_to_json(d.iloc[3000:6000])})
+    assert client.get("/monitors/v/drift").json()["status"] in ("ok", "warn", "drift")
+    assert client.post("/monitors/v/labels", json={"start": str(d.index[3000]), "end": str(d.index[3100]),
+                                                   "label": "false"}).json()["labels"] == 1
+    assert client.post("/monitors/v/maintenance", json={"start": str(d.index[7000]),
+                                                        "end": str(d.index[7100])}).status_code == 200
+
+
+def test_discovery_and_qc_endpoints(client):
+    from anomaly.scenarios import corrupt_metadata, esp_wells, three_stage_compressor
+
+    d = three_stage_compressor(days_=4, freq="5min").data
+    r = client.post("/running", json={"data": frame_to_json(d)})
+    assert r.status_code == 200 and r.json()["rule"]
+    scn = esp_wells()
+    data, mapping, _ = corrupt_metadata(scn, seed=1)
+    r = client.post("/metadata/qc", json={"data": frame_to_json(data.resample("1h").mean()),
+                                          "mapping": mapping[["element", "attribute", "tag", "template"]]
+                                          .to_dict("records")})
+    assert r.status_code == 200 and len(r.json()["issues"]) >= 3

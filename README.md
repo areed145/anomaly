@@ -1,0 +1,207 @@
+# anomaly
+
+Time series anomaly detection, process discovery and monitoring for industrial historian data (OSIsoft/AVEVA PI,
+ADX / Fabric Eventhouse): wells, compressors, pumps, ESPs, gas lift, facilities, pipelines and process units.
+
+It is a Python library first, with the same functions exposed as a REST service, an MCP server for agents and a CLI.
+
+* **Any sampling.** Sub-second to monthly data, irregular and exception-based PI data, PI state strings ("I/O Timeout"),
+  and tags polled at different rates.
+* **Univariate and multivariate.** Robust z, EWMA, CUSUM, seasonal, flatline/stuck, rate of change, Kalman,
+  matrix profile, PCA T²/SPE, Mahalanobis, isolation forest, correlation break, proxy (soft-sensor) models,
+  sensor fusion and ensembles.
+* **Batch, incremental and streaming**, with per-series state persisted across runs (memory, file, SQLite or Redis).
+  A 6-hourly job only reads the new data plus a short lookback.
+* **Beyond thresholds.** Regime detection, change points (PELT, BOCPD), drift monitoring, spectral change for
+  infrequently polled cyclic signals (Lomb-Scargle), and forecasting time to alarm setpoints.
+* **Operations tooling.** Alarm hygiene (ISA-18.2 KPIs, deadband/delay studies), control-loop performance
+  (oscillation, stiction, saturation, Harris index), asset templates, root-cause hints (optionally narrated by Claude),
+  and alerts to webhooks, Kafka, MQTT, JSONL or back to PI.
+* **Little configuration.** `discover()` works out tag kinds, control loops, lead/lag structure, process units, key
+  variables, first-order-plus-dead-time (FOPDT) models and when the equipment is running, then suggests monitors.
+  `qc_mapping()` checks an AF/tag mapping against the data before you trust it.
+* **Production.** Virtual well tests rank wells from facility totals and surface pressures when well tests are stale
+  or taken at non-standard conditions, and plan the step tests needed to find lift-gas marginals.
+* **Tested.** Ten simulated oil and gas scenarios with ground truth, public benchmarks (NAB, SKAB, Tennessee Eastman)
+  and unit tests.
+
+## Install
+
+```bash
+pip install -e .                    # core library: numpy, pandas, scipy, scikit-learn
+pip install -e ".[service,mcp]"     # REST service + MCP server
+pip install -e ".[pi,kusto]"        # PI Web API and ADX / Fabric Eventhouse connectors
+pip install -e ".[llm]"             # Claude-narrated root-cause hints
+pip install -e ".[all,dev]"         # everything, plus test tools
+```
+
+Python 3.11 or later.
+
+## Quick start
+
+```python
+import anomaly as ad
+
+# 1. What is in this data? No configuration needed.
+pm = ad.discover(df)                 # df: wide frame, DatetimeIndex, one column per tag
+print(pm.summary())                  # tag kinds, loops, units, key variables, running rule
+configs = pm.suggest_monitors()      # ready-to-use pipeline configs
+
+# 2. One detector on one tag
+res = ad.RollingRobustZ(window="2h").detect(df["discharge_t"])
+res.events(merge_gap="10min", min_duration="5min")
+
+# 3. A pipeline: resampling, an operating filter, a detector and a threshold
+p = ad.Pipeline({"name": "pca", "params": {}}, resample={"freq": "1min", "method": "time_weighted"},
+                operating="engine_speed > 300", threshold=8.0, detrend="7D")
+p.fit(df.loc[:"2026-03-05"]).detect(df.loc["2026-03-05":]).events()
+
+# 4. A stateful monitor, fed every run with only the new data
+store = ad.SQLiteStore("state.db")
+mon = ad.Monitor("COMP-101:stage2", p, store=store, alerts={"clear_after": "30min"})
+mon.process(new_batch)               # state (models, lookback, open alerts) is saved after every call
+```
+
+See [`examples/01_quickstart.py`](examples/01_quickstart.py) for a runnable version.
+
+## How much configuration does it need?
+
+| Level | You provide | You get |
+|---|---|---|
+| Zero config | A frame of tags | `discover()`: running condition, loops, units, key variables, models, suggested monitors. Generic detectors such as PCA, stuck sensors and robust z. |
+| Light context | Which tags belong to which asset, plus a few alarm setpoints | Per-asset monitors, time-to-alarm forecasts, and fewer false alarms during shutdowns. |
+| Asset templates | A tag map onto a template (`compressor`, `esp`, `well_daily`, `pipeline`, `separator`, `heat_exchanger`, `centrifugal_pump`) | Physics-aware derived signals, proxy models and diagnosis signatures ("gas interference", "tubing leak"). |
+
+Metadata is rarely clean, so check the mapping first with `qc_mapping` (see [Metadata QC](#metadata-qc)).
+
+## Main pieces
+
+| Module | What it does |
+|---|---|
+| `detectors` | Univariate, multivariate, Kalman, proxy / soft sensor, sensor fusion and streaming detectors. Run `anomaly list` for the catalogue. |
+| `pipeline.Pipeline` | Resampling (time-weighted for PI), cleaning, operating filter, detrend, detector, threshold and event grouping. Can be built from a config dict. |
+| `state.Monitor` | Resumable, persisted monitoring per series id. Also handles maintenance windows, labels, threshold tuning and drift reports. |
+| `templates.AssetMonitor` | Template plus tag map gives a set of monitors for one asset, with forecasts and diagnosis. |
+| `discovery` | `discover`, `classify_tags`, `find_loops`, `lead_lag`, `granger`, `cluster_tags`, `rank_key_variables`, `fit_fopdt`, `identify_loop` and `infer_running`. |
+| `production` | `infer_on_status`, `step_tests`, `virtual_well_tests`, `reallocate_lift_gas`, `facility_step_noise` and `plan_step_tests`. |
+| `metadata_qc` | `qc_mapping` and `apply_fixes`. |
+| `regime`, `changepoint` | Operating-regime models and regime-aware detection; PELT and Bayesian online change points. |
+| `drift` | Population stability and distribution drift of inputs and scores. Answers "is the model still valid?". |
+| `spectral` | Spectral change on irregular, infrequent polls, e.g. gas lift casing-pressure heading. |
+| `forecast.SetpointForecaster` | Probability and ETA of crossing high, high-high, low and low-low within a horizon. |
+| `alarms` | Alarm state machine, deadband and delay studies, ISA-18.2 KPIs. |
+| `loops` | Control-loop performance assessment. |
+| `diagnose` | Tag deviation ranking, signature matching, and `narrate()` with Claude (`claude-opus-5-5`). |
+| `alerts` | Open, escalate and close alerts, sent to log, JSONL, webhook, Kafka, MQTT or PI. |
+| `connectors` | PI Web API (recorded, interpolated, poll), ADX / Fabric Eventhouse (`KustoSource`, `KustoSchema`, AF hierarchy), and files. |
+| `scenarios` | Simulated oil and gas assets with ground truth, plus `corrupt_metadata`. |
+
+## Service and agents
+
+```bash
+anomaly serve --port 8000                    # REST API, OpenAPI docs at /docs
+anomaly mcp                                  # MCP server (stdio) for agents
+claude mcp add anomaly -- anomaly mcp        # register it with Claude Code
+```
+
+REST endpoints include:
+
+- **Analysis:** `/detect`, `/profile`, `/forecast`, `/discover`, `/running`, `/metadata/qc`,
+  `/production/virtual-well-tests`, `/loops/assess`, `/alarms/kpis` and `/templates`.
+- **Persistent monitors:** `/monitors/{id}/fit|process|drift|labels|tune|maintenance`.
+- **Streaming:** a websocket at `/monitors/{id}/ws`.
+
+Set `ANOMALY_API_KEY` to require an `x-api-key` header, and `ANOMALY_STATE_URL` (for example `sqlite:///state.db` or
+`redis://...`) for persistence. The MCP server exposes the same functions as tools, each with a description an
+agent can act on. Data can be sent as per-tag series, PI-style long records or a wide table. See
+`anomaly.service.core` for the formats.
+
+## Production: virtual well tests
+
+When well tests are rare, stale or taken at odd conditions, `virtual_well_tests` estimates each well's current rate
+from the facility total. It uses each well's on/off status (inferred from tubing pressure if needed), drivers such as
+lift-gas injection, and the tests as a prior weighted by age and test conditions. Isolated shut-ins and restarts
+in the facility total act as free step tests.
+
+Each well comes back with a rate, an uncertainty, an `informed` flag (whether the data, not the prior, set the number),
+a rank and a flag against its test.
+
+> **Limits.** These results are for triage, not allocation. Wells that never cycle are not identifiable from totals
+> alone; their estimates stay at the prior and `informed` is false. Lift-gas marginals usually need deliberate step
+> tests. `plan_step_tests` sizes and schedules them from the measured facility noise.
+
+## Metadata QC
+
+`qc_mapping(data, mapping, required)` checks an AF-style mapping `(element, attribute, tag, template)` against the
+data. It finds:
+
+- swapped tags, such as intake above discharge;
+- wrong units, by comparing with peers (kPa/psi, °C/°F, m³/bbl);
+- tags on the wrong element;
+- duplicate mappings;
+- dead tags (setpoints excluded);
+- time-zone offsets, voted across sibling tags;
+- missing template roles.
+
+Swaps and unit errors can be fixed automatically with `apply_fixes`; the rest are suggestions for a person.
+
+## Examples and how well they work
+
+Each example simulates an asset with ground truth, runs the monitoring a site would run, and prints a scorecard.
+Recall counts injected faults and data problems that were detected. "False events" are detections that overlap
+nothing. Planned changes (setpoint moves, workovers, shutdowns) should not alarm.
+
+| Example | Scenario | Recall | False events | Notes |
+|---|---|---|---|---|
+| `01_quickstart` | 3-stage compressor | n/a | n/a | discovery, one detector, stateful monitor |
+| `10_three_stage_compressor` | 49 tags, 30 s | 100% (5/5) | 4 | discovery-suggested monitors + compressor template; planned changes not alarmed |
+| `11_well_decline` | 4 years daily, Arps decline | 100% | 1 | the workover is flagged (it is a real change) |
+| `12_gas_lift_field` | 24 wells, ~15 min polls, compression upset | 100% | 10 | spectral heading detection; virtual well tests ±12% vs ±14% for stale tests (7 of 24 wells informed) |
+| `13_pump_train` | vibration bands, impeller wear, cavitation | 100% | 3 | the coupling job is flagged as a change |
+| `14_esp_wells` | 8 ESPs, 15 min, daily runs | 100% | 54 | the template is noisy on healthy wells; the ESP-03 shut-in is alarmed |
+| `15_allocation` | 12-well battery, daily proration | 100% | 0 | virtual tests were worse than the tests here (21% vs 7%) |
+| `16_column_unit` | distillation column, 6 PID loops | 100% | 6 | coordinated setpoint moves not alarmed; the stiction oscillation is found but called "tuning" |
+| `17_multi_facility` | 3 CPFs, sales header, APC | 100% | 1 | header constraint recognised as one common cause |
+| `18_pipeline_linepack` | receipts, deliveries, line pack | 100% | 1 | the leak is separated from meter drift by the pressure profile; the meter drift is found 2 days late |
+| `19_metadata_qc` | ESP and gas-lift mappings with 6 injected problems each | 12/12 | 2 | both extra flags are the duplicate partner of a wrong-element tag |
+
+Run any of them with `python examples/<name>.py`. Most run in under a minute.
+
+These are simulations, written alongside the code. They show that the methods work and how to wire them, not how
+they will perform on your data. Expect to tune thresholds and event grouping per site.
+
+## Benchmarks
+
+`anomaly benchmark --datasets nab,skab,synthetic` downloads and scores the public sets. Results (mean over cases,
+full table in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)):
+
+| Dataset | Best detector | AUC-PR | Notes |
+|---|---|---|---|
+| Tennessee Eastman (21 faults) | mahalanobis | 0.973 | detection rate 0.81, false-alarm rate 0.02 |
+| SKAB (34 cases) | mahalanobis | 0.841 | PCA T²/SPE 0.814 |
+| Synthetic industrial | mahalanobis | 0.773 | |
+| NAB (52 univariate) | matrix profile / ensemble | ~0.20 | NAB labels are hard for any unsupervised method |
+
+## Performance
+
+The core is vectorised numpy and pandas. With hundreds of tags, multivariate detectors fit in seconds on a laptop.
+Incremental runs only process new rows plus each detector's lookback. Streaming detectors update per sample in O(1).
+`discover()` resamples to at most 20,000 rows and caps the number of models it fits.
+
+## Layout
+
+```
+src/anomaly/          library (service/ holds the REST app, MCP server and shared core)
+examples/             runnable scenarios with scorecards
+benchmarks/           benchmark results
+docs/                 architecture, deployment, data sources, agents
+tests/                pytest suite
+```
+
+## Development
+
+```bash
+pip install -e ".[all,dev]"
+pytest
+ruff check src tests examples
+```

@@ -1,0 +1,14 @@
+services:
+  anomaly:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      ANOMALY_STATE_URL: redis://redis:6379/0
+      ANOMALY_API_KEY: ${ANOMALY_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # optional: Claude-narrated root-cause hints
+    depends_on: [redis]
+  redis:
+    image: redis:7-alpine
+    volumes: ["redis-data:/data"]
+volumes:
+  redis-data:

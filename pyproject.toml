@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "anomaly"
+version = "0.1.0"
+description = "Generalized, performant time series anomaly detection for industrial historian (PI) data: batch, streaming, stateful, multivariate."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+authors = [{ name = "Adam Reed" }]
+dependencies = [
+  "numpy>=1.24",
+  "pandas>=2.0",
+  "scipy>=1.10",
+  "scikit-learn>=1.3",
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+service = ["fastapi>=0.110", "uvicorn[standard]>=0.27", "pydantic>=2"]
+mcp = ["mcp>=1.2"]
+pi = ["requests>=2.31", "requests-kerberos>=0.14; platform_system != 'Windows'", "requests-ntlm>=1.2"]
+fast = ["numba>=0.59", "stumpy>=1.12"]
+redis = ["redis>=5"]
+kusto = ["azure-kusto-data>=4", "azure-kusto-ingest>=4", "azure-identity>=1.15"]
+llm = ["anthropic>=0.80"]
+streams = ["kafka-python>=2", "paho-mqtt>=2"]
+dev = ["pytest>=8", "pytest-cov", "httpx>=0.27", "ruff>=0.5", "requests>=2.31", "tabulate>=0.9"]
+all = ["anomaly[service,mcp,pi,fast,redis,kusto,llm]"]
+
+[project.scripts]
+anomaly = "anomaly.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/anomaly"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::RuntimeWarning"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E741", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/anomaly/templates.py" = ["E501"]

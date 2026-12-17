@@ -1,0 +1,32 @@
+"""Realistic oil & gas / process scenario simulators with ground truth.
+
+Each function returns a :class:`Scenario` (``data`` wide frame, ``truth`` events,
+``tags``, ``meta``). They are for demos, examples, tuning and regression tests -
+physics is simplified but tags move together the way plant data does, faults
+show up in the tags they would in the field, and every scenario includes
+*operational* changes (setpoint moves, shutdowns, APC on/off) that a good monitor
+must not alarm on.
+"""
+
+from ._base import Scenario, corrupt_metadata
+from .allocation import allocation
+from .compression import three_stage_compressor
+from .midstream import pipeline_linepack
+from .process import column_unit, multi_facility
+from .rotating import pump_train
+from .wells import arps, esp_wells, gas_lift_field, well_decline
+
+SCENARIOS = {
+    "three_stage_compressor": three_stage_compressor,
+    "well_decline": well_decline,
+    "gas_lift_field": gas_lift_field,
+    "pump_train": pump_train,
+    "esp_wells": esp_wells,
+    "allocation": allocation,
+    "column_unit": column_unit,
+    "multi_facility": multi_facility,
+    "pipeline_linepack": pipeline_linepack,
+}
+
+__all__ = ["SCENARIOS", "Scenario", "corrupt_metadata", "allocation", "arps", "column_unit", "esp_wells", "gas_lift_field",
+           "multi_facility", "pipeline_linepack", "pump_train", "three_stage_compressor", "well_decline"]
