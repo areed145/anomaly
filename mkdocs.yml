@@ -100,6 +100,7 @@ nav:
           - Emissions and flaring: use-cases/26-emissions.md
   - How it works:
       - how-it-works/index.md
+      - The boundary: how-it-works/boundary.md
       - Assets and onboarding: how-it-works/assets.md
       - Live runs and state: how-it-works/live-runs.md
       - Alerts and hand-off: how-it-works/alerts.md
