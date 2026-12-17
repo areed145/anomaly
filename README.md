@@ -174,12 +174,12 @@ nothing. Planned changes (setpoint moves, workovers, shutdowns) should not alarm
 | `01_quickstart` | 3-stage compressor | n/a | n/a | discovery, one detector, stateful monitor |
 | `10_three_stage_compressor` | 49 tags, 30 s | 100% (5/5) | 4 | discovery-suggested monitors + compressor template; planned changes not alarmed |
 | `11_well_decline` | 4 years daily, Arps decline | 100% | 1 | the workover is flagged (it is a real change) |
-| `12_gas_lift_field` | 24 wells, ~15 min polls, compression upset | 100% | 10 | spectral heading detection; virtual well tests ±12% vs ±14% for stale tests (7 of 24 wells informed) |
+| [`12_gas_lift_field`](examples/12_gas_lift_field.ipynb) 📓 | 24 wells, ~15 min polls, compression upset | 100% | 10 | spectral heading detection; virtual well tests ±12% vs ±14% for stale tests (7 of 24 wells informed) |
 | `13_pump_train` | vibration bands, impeller wear, cavitation | 100% | 3 | the coupling job is flagged as a change |
 | `14_esp_wells` | 8 ESPs, 15 min, daily runs | 100% | 54 | the template is noisy on healthy wells; the ESP-03 shut-in is alarmed |
 | `15_allocation` | 12-well battery, daily proration | 100% | 0 | virtual tests were worse than the tests here (21% vs 7%) |
 | `16_column_unit` | distillation column, 6 PID loops | 100% | 6 | coordinated setpoint moves not alarmed; the stiction oscillation is found but called "tuning" |
-| `17_multi_facility` | 3 CPFs, sales header, APC | 100% | 1 | header constraint recognised as one common cause |
+| [`17_multi_facility`](examples/17_multi_facility.ipynb) 📓 | 3 CPFs, sales header, APC | 100% | 1 | header constraint recognised as one common cause |
 | `18_pipeline_linepack` | receipts, deliveries, line pack | 100% | 1 | the leak is separated from meter drift by the pressure profile; the meter drift is found 2 days late |
 | `19_metadata_qc` | ESP and gas-lift mappings with 6 injected problems each | 12/12 | 2 | both extra flags are the duplicate partner of a wrong-element tag |
 | `20_equipment_health` | 3-unit compressor station | 100% (5/5) | 2 | U2 efficiency loss flagged as it develops; 5 days ahead, filter remaining life predicted the 15 psi limit to within about a day |
@@ -189,9 +189,11 @@ nothing. Planned changes (setpoint moves, workovers, shutdowns) should not alarm
 | `24_soft_sensor` | column RVP from lab every 4 h | n/a | n/a | cross-validated R² 0.33 (honest: small lab variance); the bad lab result and the unmeasured feed change both rejected/flagged |
 | `25_energy` | compressor station | 100% (2/2) | 0 | recycle valve passing (72 MWh) and efficiency loss as excess energy; load re-sharing worth only 0.3% here |
 | `26_emissions` | station + 3 CPFs | 100% (3/3) | 0 | blowdown, unlit flare, tank venting; PSV passing at one CPF; CH4 and CO2e estimates |
-| `27_deferment` | gathering network | 4/4 causes | n/a | 98% of lost volume attributed (plant down, choked back, loading, planned, hydrate) |
+| [`27_deferment`](examples/27_deferment.ipynb) 📓 | gathering network | 4/4 causes | n/a | 98% of lost volume attributed (plant down, choked back, loading, planned, hydrate) |
 
 Run any of them with `python examples/<name>.py`. Most run in under a minute.
+
+📓 also has a notebook with charts that renders on GitHub (`pip install -e .[notebooks]` to re-run it).
 
 These are simulations, written alongside the code. They show that the methods work and how to wire them, not how
 they will perform on your data. Expect to tune thresholds and event grouping per site.

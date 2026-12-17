@@ -27,7 +27,7 @@ fl15 = W[[f"{w}.flowline_p" for w in wells]].set_axis(wells, axis=1)
 on15 = infer_on_status(tp15.ffill(), fl15.ffill(), smooth=5, min_off=4).ffill().fillna(1)
 running = on15.rolling(9, min_periods=1).min() >= 1  # off, or within 2 h of a restart -> not scored
 
-header("1. Field-wide: how many wells are off-normal at once, and what moved first")
+header("1. Field-wide: how many wells are off-normal at once, and what moved most")
 cas = W[[f"{w}.casing_p" for w in wells]]
 z = (cas - cas.loc[:t_end].median()) / (cas.loc[:t_end].std() + 1e-9)
 n_off = (z.abs() > 4).sum(axis=1)
@@ -36,9 +36,9 @@ events["field_wide"] = field.events(merge_gap="1h", min_duration="30min")
 for _, e in events["field_wide"].iterrows():
     dev = tag_deviations(W[["GLC.header_p", "GLC.unit_A_speed", "GLC.unit_B_speed", "GLC.unit_C_speed",
                              "GLC.suction_p", *cas.columns[:6]]], e["start"] - pd.Timedelta("1h"), e["end"])
-    first = dev.sort_values("first_time").head(3) if "first_time" in dev else dev.head(3)
+    first = dev.sort_values("abs_z", ascending=False)
     print(f"{e['start']} -> {e['end']}: up to {int(n_off.loc[e['start']:e['end']].max())} wells off-normal; "
-          f"first movers: {list(first.index)}")
+          f"largest movers: {list(first['tag'].head(3))}")
 
 # while a field-wide event is active, per-well symptoms are attributed to it (one alert, not 20)
 for _, e in events["field_wide"].iterrows():
