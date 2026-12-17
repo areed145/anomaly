@@ -92,6 +92,41 @@ run_assets(latest, reg, store)                      # every cycle
 reg.get("ESP-04").monitors                          # the inventory
 ```
 
+## Scheduled runs against a historian
+
+`sigint assets schedule` reads every active asset's tags straight from the historian on a fixed cadence and runs
+its monitors. `sigint assets run --source` does one run, for cron or a Kubernetes CronJob.
+
+```bash
+# from ADX / Fabric Eventhouse, onboarding straight from the AF table
+sigint onboard --source "adx://mycluster.westus.kusto.windows.net/ops?auth=managed_identity" --since 30D
+sigint assets schedule --source "adx://mycluster.westus.kusto.windows.net/ops?auth=managed_identity" --every 15min
+
+# from PI Web API (tags as PI paths in the hierarchy CSV; user and password from SIGINT_PI_USER / _PASSWORD)
+sigint onboard --source "pi+https://pi.example.com/piwebapi?auth=kerberos" --hierarchy af.csv --since 30D
+sigint assets run --source "pi+https://pi.example.com/piwebapi?auth=kerberos"     # once, from cron
+
+sigint assets runs                                  # the run log: duration, events, failed and stale assets
+```
+
+| Behaviour | Default | Option |
+|---|---|---|
+| Each asset keeps its own **cursor**, the newest timestamp it has read | – | – |
+| Each read starts before the cursor so **late data** (PI buffering, slow ingestion) is still seen; monitors score each timestamp once | 1 h | `--overlap` |
+| A new asset's first read goes back | 1 day | `--first-lookback` |
+| After an outage the gap is **caught up** in pieces, oldest first | 1 day per read | `--max-window` |
+| …but never further back than | 7 days | `--max-lookback` |
+| A failed read is **retried** with backoff; if it still fails the cursor stays put and the next run tries again | 2 retries | – |
+| An asset with no data for this long is reported **stale**, so a dead interface isn't mistaken for a quiet plant | 6 h | `--stale-after` |
+| Assets read in parallel | 4 | `--workers` |
+
+Runs are aligned to the clock (every 15 minutes means :00, :15, :30, :45), and a slow run is followed by the next
+one straight away rather than a burst of missed ones. Every run is logged beside the registry; `sigint assets runs`
+shows the log, so a missed or failing schedule is visible.
+
+In Python, `Runner.from_url(state_url, source).run_once()` or `.loop(every="15min")`. A source is anything with
+`read(tags, start, end)` that returns a wide frame, so other historians plug in the same way.
+
 ## One instance or many?
 
 Run **one shared instance per site or network**: the service and the MCP server over one Redis store, with every

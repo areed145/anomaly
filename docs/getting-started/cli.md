@@ -23,6 +23,7 @@ extra, because stdout is the MCP protocol channel.
 | `sigint detect FILE` | Runs a detector or a pipeline config and writes scores and flags |
 | `sigint onboard FILE` | Finds the assets in a file, checks the mapping, picks and fits monitors, registers them |
 | `sigint assets list / show / run` | The asset registry: what is monitored and how; feeds new data to every active asset |
+| `sigint assets schedule --source URL` | Runs every active asset against PI Web API, ADX or a drop folder on a fixed cadence; `sigint assets runs` shows the log |
 | `sigint serve` | Starts the REST service |
 | `sigint mcp` | Starts the MCP server for agents |
 | `sigint benchmark` | Scores the detectors on public benchmarks (TSB-AD, UCR, Tennessee Eastman, SKAB, NAB); `--check` compares with a baseline |

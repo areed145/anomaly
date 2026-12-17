@@ -68,8 +68,22 @@ def _is_sklearn_tree(cls: type) -> bool:
     return cls.__module__ == "sklearn.tree._tree" and cls.__qualname__ == "Tree"
 
 
+# Plain-data helper classes inside scikit-learn estimators (their state is numpy arrays and numbers).
+_SKLEARN_HELPERS = {"sklearn.ensemble._hist_gradient_boosting.predictor:TreePredictor"}
+# Estimator attributes that hold compiled objects: dropped on save, rebuilt on load (see _rebuild).
+_SKLEARN_DERIVED = {"_loss"}
+
+
 def _allowed(cls: type) -> bool:
-    return cls.__module__.split(".")[0] == "sigint" or _is_sklearn_estimator(cls) or _is_sklearn_tree(cls)
+    return (cls.__module__.split(".")[0] == "sigint" or _is_sklearn_estimator(cls) or _is_sklearn_tree(cls)
+            or _class_path(cls) in _SKLEARN_HELPERS)
+
+
+def _rebuild(obj: Any) -> None:
+    """Restore what :data:`_SKLEARN_DERIVED` dropped. Histogram gradient boosting keeps its loss as a
+    compiled object; it is a pure function of the estimator's settings, so it is rebuilt from them."""
+    if "_loss" not in vars(obj) and hasattr(obj, "_get_loss") and hasattr(obj, "_predictors"):
+        obj._loss = obj._get_loss(sample_weight=None)
 
 
 def _resolve(path: str) -> type:
@@ -192,6 +206,8 @@ def _enc(o: Any) -> Any:
         state = o.__getstate__() if _is_sklearn_estimator(cls) else vars(o)  # sklearn adds its version
         if not isinstance(state, dict):
             raise SerializationError(f"cannot save {_class_path(cls)}: non-dict state")
+        if _is_sklearn_estimator(cls):
+            state = {k: v for k, v in state.items() if k not in _SKLEARN_DERIVED}
         return {"__obj__": _class_path(cls), "state": _enc(dict(state))}
     if callable(o):
         name = getattr(o, "__qualname__", repr(o))
@@ -339,6 +355,7 @@ def _dec(d: Any) -> Any:
         obj = cls.__new__(cls)
         if _is_sklearn_estimator(cls):
             obj.__setstate__(state)  # scikit-learn warns here if the file came from another version
+            _rebuild(obj)
         else:
             obj.__dict__.update(state)
         return obj

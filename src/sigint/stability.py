@@ -52,6 +52,7 @@ STABILITY: dict[str, tuple[str, str]] = {
     "metadata_qc": (BETA, "simulator-validated"),
     "templates": (BETA, "simulator-validated; templates will grow"),
     "assets": (EXPERIMENTAL, "new: registry format and template matching rules may change"),
+    "runner": (EXPERIMENTAL, "new: scheduled historian runs; options may change"),
     "alarms": (BETA, "ISA-18.2 KPIs unit tested"),
     "alarm_floods": (BETA, "simulator-validated"),
     "loops": (BETA, "simulator-validated"),

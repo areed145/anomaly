@@ -2,8 +2,10 @@
 
 ## Library in a scheduled job
 
-Run a job every 30 minutes or every 6 hours. Each run pulls the new window, then calls `sigint assets run` (or
-`Monitor.process` / `AssetMonitor.process` per asset). State goes in Redis or SQLite. This is the simplest and most
+Run `sigint assets schedule --source ...` as a long-running process, or `sigint assets run --source ...` from cron
+every 15 minutes to 6 hours. Each run reads every asset's tags since its own cursor from PI Web API or ADX and feeds
+them to its monitors ([Scheduled runs](assets.md#scheduled-runs-against-a-historian)). From Python, use
+`sigint.runner.Runner`, or `Monitor.process` / `AssetMonitor.process` directly. State goes in Redis or SQLite. This is the simplest and most
 robust option.
 
 ## REST service

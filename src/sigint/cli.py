@@ -39,7 +39,7 @@ def _state_url(url: str | None) -> str:
 
 def _assets_cmd(a) -> int:
     from .assets import AssetRegistry, onboard, run_assets
-    from .console import asset_view, assets_table, console, onboard_view, run_view
+    from .console import asset_view, assets_table, console, onboard_view, run_line, run_view, runs_table
     from .state import make_store
 
     url = _state_url(a.state)
@@ -53,11 +53,26 @@ def _assets_cmd(a) -> int:
 
         from .connectors.files import read_timeseries
 
-        df = read_timeseries(a.file)
+        if bool(a.file) == bool(a.source):
+            console.print("[sig.bad]give a file or --source, not both[/]")
+            return 1
         hier = pd.read_csv(a.hierarchy) if a.hierarchy else None
+        if a.source:
+            from .runner import read_history, source_from_url
+
+            src = source_from_url(a.source)
+            if hier is None and hasattr(src, "hierarchy"):
+                hier = src.hierarchy(a.root)
+            if hier is None:
+                console.print("[sig.bad]this source has no AF table: pass --hierarchy with the tags to onboard[/]")
+                return 1
+            df = read_history(src, list(hier["tag"].astype(str).unique()), since=a.since)
+            ref = {"kind": "historian", "ref": src.name}
+        else:
+            df = read_timeseries(a.file)
+            ref = {"kind": "file", "ref": a.file}
         rows = onboard(df, reg, store, hierarchy=hier, sep=a.sep, asset_id=a.asset, template=a.template,
-                       train_until=a.train_until, refit=a.refit, dry_run=a.dry_run,
-                       source={"kind": "file", "ref": a.file})
+                       train_until=a.train_until, refit=a.refit, dry_run=a.dry_run, source=ref)
         if a.json:
             dump(rows)
         else:
@@ -81,9 +96,43 @@ def _assets_cmd(a) -> int:
         else:
             console.print(asset_view(asset))
         return 0
+    if cmd in ("run", "schedule") and getattr(a, "source", None):
+        from .runner import Runner
+
+        runner = Runner.from_url(url, a.source, overlap=a.overlap, first_lookback=a.first_lookback,
+                                 max_window=a.max_window, max_lookback=a.max_lookback, stale_after=a.stale_after,
+                                 workers=a.workers, include_review=a.include_review)
+        if cmd == "run":
+            rep = runner.run_once(ids=a.asset)
+            if a.json:
+                dump(rep.to_dict())
+            else:
+                console.print(run_view(rep.rows, summary=rep.summary()))
+            return 0 if not rep.failed else 2
+        import signal
+        import threading
+
+        stop = threading.Event()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(sig, lambda *_: stop.set())
+        console.print(f"[sig.title]scheduling[/] every {a.every} from {runner.source.name}  ·  Ctrl-C to stop")
+        runner.loop(every=a.every, max_runs=a.max_runs, stop=stop, on_run=lambda rep: console.print(run_line(rep)))
+        return 0
+    if cmd == "runs":
+        from .runner import last_runs
+
+        runs = last_runs(url, a.last)
+        if a.json:
+            dump(runs)
+        else:
+            console.print(runs_table(runs))
+        return 0
     if cmd == "run":
         from .connectors.files import read_timeseries
 
+        if not a.file:
+            console.print("[sig.bad]give a file or --source[/]")
+            return 1
         rows = run_assets(read_timeseries(a.file), reg, store, ids=a.asset, include_review=a.include_review)
         if a.json:
             dump(rows)
@@ -145,9 +194,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("about", help="show the banner and version")
 
     state_help = "state store URL (default env SIGINT_STATE_URL, else sqlite:///sigint_state.db)"
-    o = sub.add_parser("onboard", help="find assets in a file, choose and fit their monitors, and register them",
-                       epilog="Run it again on a newer extract to pick up new assets: registered ones are skipped.")
-    o.add_argument("file", help="CSV/Parquet history, one column per tag")
+    src_help = ("historian: pi+https://server/piwebapi?auth=kerberos, adx://cluster/database?auth=managed_identity, "
+                "or a file or directory path")
+    o = sub.add_parser("onboard", help="find assets in a file or historian, choose and fit their monitors, register them",
+                       epilog="Run it again on newer data to pick up new assets: registered ones are skipped.")
+    o.add_argument("file", nargs="?", help="CSV/Parquet history, one column per tag (or use --source)")
+    o.add_argument("--source", help=src_help + "; tags come from --hierarchy or the ADX AF table")
+    o.add_argument("--since", default="30D", help="with --source: history to read and fit on (default 30D)")
+    o.add_argument("--root", help="with an ADX source: only AF elements under this path")
     o.add_argument("--hierarchy", help="AF-style mapping CSV with element, attribute, tag[, template] columns")
     o.add_argument("--sep", help="tag-name separator between asset and attribute (default: detected)")
     o.add_argument("--asset", help="treat the whole file as this one asset")
@@ -167,11 +221,31 @@ def build_parser() -> argparse.ArgumentParser:
     ash = asub.add_parser("show", help="one asset: tags, monitors, methods, discovery and QC", formatter_class=fmt)
     ash.add_argument("asset")
     ash.add_argument("--json", action="store_true")
-    ar = asub.add_parser("run", help="feed new data to every active asset", formatter_class=fmt)
-    ar.add_argument("file")
+    ar = asub.add_parser("run", help="feed new data to every active asset, from a file or once from a historian",
+                         formatter_class=fmt)
+    ar.add_argument("file", nargs="?", help="CSV/Parquet with new data (or use --source)")
+    ar.add_argument("--source", help=src_help + "; reads each asset since its own cursor")
     ar.add_argument("--asset", action="append", help="only this asset (repeatable)")
     ar.add_argument("--include-review", action="store_true", help="also run assets waiting for review")
     ar.add_argument("--json", action="store_true")
+    sc = asub.add_parser("schedule", help="run every active asset against a historian on a fixed cadence",
+                         formatter_class=fmt,
+                         epilog="Runs until stopped (Ctrl-C or SIGTERM). For cron, use `sigint assets run --source`.")
+    sc.add_argument("--source", required=True, help=src_help)
+    sc.add_argument("--every", default="15min", help="cadence, aligned to the clock (default 15min)")
+    sc.add_argument("--max-runs", type=int, default=None, help="stop after this many runs")
+    rn = asub.add_parser("runs", help="recent scheduled runs: duration, events, failed and stale assets",
+                         formatter_class=fmt)
+    rn.add_argument("--last", type=int, default=20)
+    rn.add_argument("--json", action="store_true")
+    for p_ in (ar, sc):
+        p_.add_argument("--overlap", default="1h", help="re-read this much before each cursor for late data")
+        p_.add_argument("--first-lookback", default="1D", help="first read of a new asset goes back this far")
+        p_.add_argument("--max-window", default="1D", help="largest range read in one request")
+        p_.add_argument("--max-lookback", default="7D", help="never read further back than this")
+        p_.add_argument("--stale-after", default="6h", help="report an asset stale after this long without data")
+        p_.add_argument("--workers", type=int, default=4, help="assets read in parallel")
+    sc.add_argument("--include-review", action="store_true", help="also run assets waiting for review")
     for verb, what in (("approve", "mark an asset active after review"), ("pause", "stop running an asset")):
         x = asub.add_parser(verb, help=what, formatter_class=fmt)
         x.add_argument("asset")
