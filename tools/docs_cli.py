@@ -33,14 +33,18 @@ def shot(name: str, title: str, commands: list[str], cwd: Path, max_lines: int =
     con = Console(record=True, width=width, force_terminal=True, color_system="truecolor", file=open(os.devnull, "w"))
     for cmd in commands:
         con.print(Text.assemble(("$ ", "bold #36e8ff"), (cmd, "bold #f3f1ee")))
-        env = {**os.environ, "COLUMNS": str(width), "PYTHONWARNINGS": "ignore"}
+        env = {**os.environ, "COLUMNS": str(width), "PYTHONWARNINGS": "ignore", "FORCE_COLOR": "1",
+               "TERM": "xterm-256color", "COLORTERM": "truecolor"}
+        env.pop("NO_COLOR", None)
         r = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, env=env, timeout=900)
         lines = (r.stdout + r.stderr).rstrip("\n").splitlines()
         lines = [ln for ln in lines if "findfont" not in ln and "Warning" not in ln]
         if len(lines) > max_lines:
             lines = lines[: max_lines - 1] + [f"… ({len(lines) - max_lines + 1} more lines)"]
         for ln in lines:
-            con.print(Text(ln[:width], style="#f3f1ee"), soft_wrap=False)
+            txt = Text.from_ansi(ln, style="#f3f1ee")
+            txt.truncate(width)
+            con.print(txt, soft_wrap=False)
         con.print()
     OUT.mkdir(parents=True, exist_ok=True)
     svg = con.export_svg(title=title, theme=THEME)
@@ -63,10 +67,11 @@ def main():
     d.iloc[:1440].to_csv(work / "monday.csv")
     d.iloc[1440:].to_csv(work / "friday.csv")
 
-    shot("help", "sigint --help", ["sigint --help"], work)
-    shot("list", "sigint list", ["sigint list"], work)
-    shot("profile", "sigint profile", ["sigint profile compressor.csv | head -24"], work)
-    shot("detect", "sigint detect", ["sigint detect compressor.csv --detector pca --train-fraction 0.5 --out scores.csv",
+    shot("help", "sigint", ["sigint"], work, max_lines=60)
+    shot("list", "sigint list", ["sigint list"], work, max_lines=60)
+    shot("stability", "sigint stability", ["sigint stability"], work, max_lines=60)
+    shot("profile", "sigint profile", ["sigint profile compressor.csv"], work, max_lines=60)
+    shot("detect", "sigint detect", ["sigint detect compressor.csv --detector pca --train-fraction 0.3 --out scores.csv",
                                       "head -4 scores.csv"], work)
     shot("incremental", "sigint detect, resumable",
          ["sigint detect monday.csv --detector pca --state sqlite:///state.db --series-id COMP-101",

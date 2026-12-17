@@ -6,7 +6,15 @@ three-stage compressor, exported to CSV at 5-minute resolution.
 
 ## Commands
 
-![sigint --help](../assets/cli/help.svg)
+Run `sigint` with no arguments for the banner and the command list. `sigint --version` prints the version and
+`sigint about` shows the banner alone.
+
+![sigint](../assets/cli/help.svg)
+
+Output is coloured with [rich](https://github.com/Textualize/rich) and the title is drawn with
+[pyfiglet](https://github.com/pwaller/pyfiglet). Colour turns off by itself when output goes to a file or a pipe, or
+when `NO_COLOR` is set. For scripts, `list`, `stability` and `profile` take `--json`. `sigint mcp` prints nothing
+extra, because stdout is the MCP protocol channel.
 
 | Command | What it does |
 |---|---|
@@ -17,12 +25,14 @@ three-stage compressor, exported to CSV at 5-minute resolution.
 | `sigint mcp` | Starts the MCP server for agents |
 | `sigint benchmark` | Scores the detectors on public benchmarks (TSB-AD, UCR, Tennessee Eastman, SKAB, NAB); `--check` compares with a baseline |
 | `sigint stability` | Lists every module as stable, beta or experimental |
+| `sigint about` | Shows the banner and version |
 
 ## See what detectors exist
 
 ![sigint list](../assets/cli/list.svg)
 
-The second column says how the detector works (statistical, model, distance…). `multi` detectors score all tags
+The `kind` column says how the detector works (statistical, model, distance…). A dot under `fit` means the
+detector learns from known-good history first. In the `tags` column, `multi` detectors score all tags
 together and catch broken relationships between them; `uni` detectors score each tag on its own. The
 [detector reference](../reference/detectors.md) has the full list with parameters.
 
@@ -31,13 +41,15 @@ together and catch broken relationships between them; `uni` detectors score each
 ![sigint profile](../assets/cli/profile.svg)
 
 Profiling finds the problems that would otherwise show up as false alerts: tags sampled at different rates, long gaps,
-frozen values and unit outliers. Fix or drop those tags first.
+frozen values and unit outliers. Fix or drop those tags first. Amber cells flag irregular sampling, gaps, and tags
+that are more than 20% missing or flat. The strongest correlations and a suggested detector follow the table.
+`--json` prints the full profile.
 
 ## Score a file
 
 ![sigint detect](../assets/cli/detect.svg)
 
-`--train-fraction 0.5` fits on the first half of the file and scores all of it. The output has one score column and
+`--train-fraction 0.3` fits on the first 30% of the file and scores all of it. The output has one score column and
 one flag column per detector. For more than one detector, or for cleaning steps, pass a pipeline with
 `--config pipeline.yaml`.
 

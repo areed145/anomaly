@@ -16,9 +16,43 @@ def _load_config(path: str | None, detector: str | None) -> dict:
     return {"detector": detector or "robust_z"}
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="sigint", description="Time series anomaly detection")
-    sub = ap.add_subparsers(dest="cmd", required=True)
+def _formatter():
+    """rich-argparse help in the logo colours, or plain argparse if it is not installed."""
+    try:
+        from rich_argparse import RichHelpFormatter
+    except ImportError:  # pragma: no cover
+        return argparse.HelpFormatter
+    RichHelpFormatter.styles.update({
+        "argparse.args": "#4ade80", "argparse.groups": "bold #bef264", "argparse.metavar": "#86efac",
+        "argparse.prog": "bold #4ade80", "argparse.help": "default", "argparse.text": "default",
+        "argparse.syntax": "bold #f87171", "argparse.default": "italic #6b7280",
+    })
+    RichHelpFormatter.group_name_formatter = str.title
+    return RichHelpFormatter
+
+
+def _wants_banner(argv: list[str]) -> bool:
+    return not argv or argv[0] in ("-h", "--help", "help")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    from . import __version__
+
+    fmt = _formatter()
+    ap = argparse.ArgumentParser(
+        prog="sigint", formatter_class=fmt,
+        description="Anomaly detection for industrial historian data: batch, streaming, stateful, multivariate.",
+        epilog="Run `sigint <command> --help` for a command's options. Docs: https://areed145.github.io/sigint/")
+    ap.add_argument("-V", "--version", action="version", version=f"sigint {__version__}")
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="<command>", title="commands")
+    _add = sub.add_parser
+
+    def add_parser(name, **kw):
+        kw.setdefault("formatter_class", fmt)
+        kw.setdefault("description", kw.get("help"))
+        return _add(name, **kw)
+
+    sub.add_parser = add_parser  # every subcommand gets the coloured help
 
     d = sub.add_parser("detect", help="run a pipeline over a CSV/Parquet file")
     d.add_argument("file")
@@ -32,8 +66,13 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("profile", help="profile tags in a file")
     p.add_argument("file")
 
-    sub.add_parser("list", help="list detectors")
-    sub.add_parser("stability", help="list modules as stable, beta or experimental")
+    p.add_argument("--json", action="store_true", help="print the raw profile as JSON")
+
+    li = sub.add_parser("list", help="list detectors")
+    li.add_argument("--json", action="store_true", help="print as JSON")
+    st = sub.add_parser("stability", help="list modules as stable, beta or experimental")
+    st.add_argument("--json", action="store_true", help="print as JSON")
+    sub.add_parser("about", help="show the banner and version")
 
     s = sub.add_parser("serve", help="run the REST service")
     s.add_argument("--host", default="0.0.0.0")
@@ -56,27 +95,61 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--tolerance", type=float, default=0.02, help="allowed drop in a gated metric (default 0.02)")
     b.add_argument("--write-baseline", default=None, help="write the gated metrics of this run to a JSON file")
 
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    ap = build_parser()
+    if _wants_banner(argv):
+        from .console import print_banner
+
+        print_banner()
+        ap.print_help()
+        return 0
     a = ap.parse_args(argv)
+
+    if a.cmd == "about":
+        from .console import print_banner
+
+        print_banner()
+        return 0
 
     if a.cmd == "list":
         from .registry import describe_detectors
 
-        for det in describe_detectors():
-            print(f"{det['name']:24s} {det['kind']:9s} {'multi' if det['multivariate'] else 'uni  '}  {det['summary']}")
+        dets = describe_detectors()
+        if a.json:
+            print(json.dumps(dets, indent=2, default=str))
+            return 0
+        from .console import console, detectors_table
+
+        console.print(detectors_table(dets))
         return 0
 
     if a.cmd == "stability":
-        from .stability import stability_table
+        from .stability import stability_table as table
 
-        for r in stability_table().itertuples(index=False):
-            print(f"{r.tier:13s} {r.module:34s} {r.why}")
+        df = table()
+        if a.json:
+            print(df.to_json(orient="records", indent=2))
+            return 0
+        from .console import console, stability_table
+
+        console.print(stability_table(df.itertuples(index=False)))
         return 0
 
     if a.cmd == "profile":
         from .connectors.files import read_timeseries
         from .service.core import profile
 
-        print(json.dumps(profile(read_timeseries(a.file)), indent=2, default=str))
+        prof = profile(read_timeseries(a.file))
+        if a.json:
+            print(json.dumps(prof, indent=2, default=str))
+            return 0
+        from .console import console, profile_view
+
+        console.print(profile_view(prof))
         return 0
 
     if a.cmd == "detect":
@@ -97,11 +170,12 @@ def main(argv: list[str] | None = None) -> int:
                 pipe.fit(df)
             res = pipe.detect(df)
         ev = res.details.get("events", res.events())
-        print(f"{int(res.any_flag.sum())} anomalous points, {len(ev)} events (threshold {res.threshold})")
-        if len(ev):
-            print(ev.to_string())
+        from .console import console, detect_view
+
+        console.print(detect_view(res, ev, res.threshold))
         if a.out:
             res.to_frame().to_csv(a.out)
+            console.print(f"[sig.dim]scores and flags written to[/] {a.out}")
         return 0
 
     if a.cmd == "serve":

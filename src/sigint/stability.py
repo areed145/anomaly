@@ -66,6 +66,7 @@ STABILITY: dict[str, tuple[str, str]] = {
     "service.core": (BETA, "REST/MCP shared layer"),
     "service.mcp_server": (BETA, "MCP tool set may change"),
     "cli": (BETA, "commands may change"),
+    "console": (BETA, "terminal styling for the CLI; output layout may change"),
     "benchmarks.datasets": (BETA, "benchmark tooling"),
     "benchmarks.run": (BETA, "benchmark tooling"),
     "synthetic": (BETA, "test data generator"),
