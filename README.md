@@ -45,6 +45,12 @@ It is a Python library first, with the same functions exposed as a REST service,
   tests only, and unit tests cover the rest. Every module is marked
   [stable, beta or experimental](docs/reference/stability.md).
 
+## The boundary
+
+**Sigint owns behavior over time (what's normal, what changed, why, and what comes next), and nothing about what
+things are or what anyone does about it.** It reads measurements and context
+and writes findings. See [The boundary](docs/how-it-works/boundary.md) for how to decide where a new capability goes.
+
 ## Install
 
 ```bash
