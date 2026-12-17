@@ -434,6 +434,61 @@ def deferment(data: dict, rate: str, causes: dict[str, str] | None = None, poten
     return _jsonable({"events": ev, **summ})
 
 
+def air_system(data: dict, loads: dict[str, str], capacity: dict[str, float], flow: str | None = None,
+               dew_point: str | None = None, tower: str | None = None, switch_every: str | None = None,
+               dew_limit: float = -40.0, freq: str = "1h") -> dict[str, Any]:
+    """Instrument or utility air: load cycles per compressor, air made (or metered), demand floor, N+1 margin and
+    dryer checks. ``loads`` maps a unit name to its load-state tag; ``capacity`` maps it to its rated capacity."""
+    from ..air import baseline_demand, delivered_air, dryer_check, load_cycles, spare_capacity
+
+    df = parse_data(data)
+    made = delivered_air({u: df[t] for u, t in loads.items()}, capacity)
+    demand = df[flow] if flow else made
+    out: dict[str, Any] = {
+        "cycles": {u: load_cycles(df[t], freq=freq).reset_index() for u, t in loads.items()},
+        "demand_floor": baseline_demand(demand, freq=freq).dropna().rename("floor").reset_index(),
+        "n_plus_1": spare_capacity(demand, capacity, freq=freq).reset_index(),
+    }
+    if dew_point:
+        dry = dryer_check(df[dew_point], tower=df[tower] if tower else None, limit=dew_limit,
+                          switch_every=switch_every)
+        out["dryer"] = dry
+    return _jsonable(out)
+
+
+def _raw_column(data: dict, tag: str) -> pd.Series:
+    """One column of a request without numeric coercion (batch ids, phase names, state strings)."""
+    if "records" in data:
+        r = pd.DataFrame(data["records"])
+        r = r[r["tag"] == tag]
+        idx = pd.to_datetime(r["timestamp"], utc=True, format="ISO8601")
+        return pd.Series(r["value"].to_numpy(), index=idx).sort_index()
+    if "series" in data:
+        s_ = data["series"][tag]
+        return pd.Series(s_["values"], index=pd.to_datetime(s_["timestamps"], utc=True, format="ISO8601"))
+    idx = pd.to_datetime(data["timestamps"], utc=True, format="ISO8601") if "timestamps" in data else None
+    return pd.Series(data["columns"][tag], index=idx)
+
+
+def batch_compare(data: dict, batch_tag: str, phase_tag: str | None = None, tags: list[str] | None = None,
+                  reference: list[str] | None = None, n_points: int = 50, k: float = 4.0) -> dict[str, Any]:
+    """Batches and phases from a batch id (and phase) tag, a golden envelope from the ``reference`` batches
+    (default: the first third), each batch scored against it, and batch-to-batch drift in phase features."""
+    from ..batch import align, batch_features, batches_from_tag, feature_drift, golden_envelope, score_batches
+
+    df = parse_data(data)
+    ids_raw = _raw_column(data, batch_tag).reindex(df.index).ffill().fillna("")  # keep string batch ids
+    b = batches_from_tag(ids_raw, phase=df[phase_tag] if phase_tag else None)
+    cols = tags or [c for c in df.select_dtypes("number").columns if c not in (batch_tag, phase_tag)]
+    ids = list(dict.fromkeys(b["batch"]))
+    ref = reference or ids[: max(3, len(ids) // 3)]
+    al = align(df[cols], b, n_points=n_points)
+    env = golden_envelope(al, good=ref, k=k)
+    sc = score_batches(al, env, k=k)
+    drift = feature_drift(batch_features(df[cols], b), ref)
+    return _jsonable({"batches": b, "reference": ref, "scores": sc.reset_index(), "drift": drift})
+
+
 def entity_health(entities: list[dict[str, Any]], rollups: dict[str, list[str]] | None = None,
                   weights: dict[str, float] | None = None, horizon_days: float = 30.0) -> dict[str, Any]:
     """Health scores (0-100, with reasons) for entities, and optional roll-ups.

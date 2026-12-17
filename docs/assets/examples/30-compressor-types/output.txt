@@ -1,0 +1,78 @@
+compressor_fleet: 31 tags, 30240 rows (2026-04-06 00:00:00 .. 2026-04-26 23:59:00)
+  [operational] r_pocket_change        04-09 00:00 -> 04-09 01:11  Unloader pocket opened: capacity and rod load step down.
+  [fault      ] r_rod_load_rising      04-20 00:00 -> 04-27 00:00  Discharge pressure climbs with downstream line pack; combined rod load heads for its 100 % rating.
+  [fault      ] r_cyl2_valve_leak      04-12 00:00 -> 04-18 00:00  Cylinder 2 discharge valve leaking: its valve cap runs hot and stage discharge temperature rises.
+  [operational] r_valve_job            04-18 00:00 -> 04-18 02:23  Valve changed on cylinder 2.
+  [fault      ] s_separator_plugging   04-15 00:00 -> 04-27 00:00  Oil separator element plugging: separator dP rises from 4 toward the 15 psi change-out; amps follow.
+  [fault      ] s_thermal_valve        04-22 12:00 -> 04-24 00:00  Oil thermal valve stuck bypassing the cooler: oil and discharge temperatures climb toward the trip.
+  [operational] c_speed_up             04-11 00:00 -> 04-11 01:11  Planned speed increase for more throughput.
+  [fault      ] c_toward_surge         04-14 00:00 -> 04-20 00:00  Upstream supply falls; suction pressure drops, the unit runs back to its surge control line and the anti-surge valve opens (recycle wastes power).
+  [fault      ] c_seal_degrading       04-21 00:00 -> 04-27 00:00  Primary dry gas seal degrading: vent flow climbs from 2 toward the 10 scfm alarm.
+
+==================================================================
+1. Bind each machine to its template and fit on the first 4.5 days
+==================================================================
+R-101: reciprocating_compressor monitors: discharge_temp_model, valve_caps, rod_load, packing, stuck_sensors
+S-201: screw_compressor         monitors: amps_model, oil_temp_model, oil_rise, separator, filters, stuck_sensors
+C-301: centrifugal_compressor   monitors: performance, surge_margin, recycle, rotor, seals, stuck_sensors
+
+=====================================================================
+2. Process the rest a day at a time (state carries over between runs)
+=====================================================================
+asset  monitor             
+C-301  performance              4
+       recycle                  4
+       seals                    6
+       surge_margin             4
+R-101  discharge_temp_model    10
+       packing                  2
+       rod_load                 4
+       valve_caps               5
+S-201  amps_model               7
+       oil_temp_model           2
+       separator               13
+       stuck_sensors            1
+
+==============================================================
+3. What the templates said, first hint per monitor and machine
+==============================================================
+C-301 performance            from 04-17 21:45: Fouling or wear (more temperature rise for the same ratio)
+C-301 recycle                from 04-16 00:15: Operating toward surge (margin shrinking, recycle opening)
+C-301 seals                  from 04-21 13:30: Dry gas seal degradation (primary vent flow rising)
+C-301 surge_margin           from 04-16 00:15: Operating toward surge (margin shrinking, recycle opening)
+R-101 discharge_temp_model   from 04-12 20:45: Discharge valve leaking (hot discharge valve cap, discharge temperature high for the ratio)
+R-101 packing                from 04-17 17:00: Piston ring wear (both caps warm, interstage pressure shifts)
+R-101 rod_load               from 04-23 21:45: Rod load approaching rating (pressures or ratio drifting)
+R-101 valve_caps             from 04-13 00:15: Discharge valve leaking (hot discharge valve cap, discharge temperature high for the ratio)
+S-201 amps_model             from 04-23 07:45: Inlet restriction or inlet valve not opening (amps down at full load)
+S-201 oil_temp_model         from 04-22 12:45: Oil cooler fouling or thermal valve fault (oil and discharge temperatures up)
+S-201 separator              from 04-16 09:15: Oil separator element plugging (separator dP and amps up)
+S-201 stuck_sensors          from 04-22 17:30: Oil cooler fouling or thermal valve fault (oil and discharge temperatures up)
+
+==================================
+4. Type-specific limits, projected
+==================================
+R-101 rod load on 2026-04-22: 86.2 % -> 100 % in 6.6 d (band 5.4-8.2) [degrading]
+R-101 rod load on 2026-04-24: 92.2 % -> 100 % in 1.9 d (band 1.8-2.0) [degrading]
+R-101 rod load on 2026-04-26: 99.7 % -> 100 % in 0.0 d (band nan-0.2) [degrading]
+
+C-301 surge margin: first week median 36%, lowest daily median 10% (anti-surge control line 10 %)
+  on 2026-04-14: margin 29% -> control line in 1.9 d [degrading]
+  on 2026-04-15: margin 11% -> control line in 0.0 d [degrading]
+  recycle open > 10 % for 85 h; worst day mean 88 %
+S-201 separator dP on 2026-04-18: 5.0 psi -> 15 psi in 19.5 d (band 17.9-21.2) [degrading]
+S-201 separator dP on 2026-04-22: 7.6 psi -> 15 psi in 6.9 d (band 6.7-7.2) [degrading]
+
+=========
+Scorecard
+=========
+                  id        kind           type  detected           delay
+   r_rod_load_rising       fault       rod_load      True 2 days 03:45:00
+   r_cyl2_valve_leak       fault     valve_leak      True        20:45:00
+         r_valve_job operational    maintenance      True        00:00:00
+s_separator_plugging       fault       plugging      True 1 days 09:15:00
+     s_thermal_valve       fault  thermal_valve      True        00:00:00
+          c_speed_up operational       setpoint     False             NaN
+      c_toward_surge       fault surge_approach      True 2 days 00:15:00
+    c_seal_degrading       fault           seal      True        13:30:00
+-> fault/data recall 100%; detections overlapping nothing: 0; planned changes alarmed: ['r_valve_job']

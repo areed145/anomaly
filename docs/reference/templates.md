@@ -21,6 +21,91 @@ Gas compressor (reciprocating or centrifugal) with driver.
 | Instrument fault: discharge pressure transmitters disagree | monitor pressure_redundancy | Field-verify both transmitters; Check impulse lines for plugging/freezing |
 | Frozen / stale instrument or interface | monitor stuck_sensors | PI interface status; Transmitter loop power; Scan class / exception settings |
 
+## `reciprocating_compressor`
+
+Reciprocating gas compressor stage (or one cylinder) with valve cap temperatures and rod load.
+
+- **Roles:** `speed`, `suction_p`, `discharge_p`, `suction_t`, `discharge_t`, `valve_cap_t_suction`, `valve_cap_t_discharge`, `rod_load`, `frame_vib`, `crosshead_vib`, `packing_vent`, `lube_oil_p` (required: `speed`, `suction_p`, `discharge_p`, `discharge_t`)
+- **Derived:** `ratio`, `valve_spread`
+- **Running when:** `speed > {min_speed}`
+- **Monitors:** `discharge_temp_model`, `valve_caps`, `rod_load`, `crosshead`, `packing`, `stuck_sensors`
+- **Forecasts:** `rod_load`, `discharge_t`, `packing_vent`
+
+| Signature | Looks like | Check |
+|---|---|---|
+| Discharge valve leaking (hot discharge valve cap, discharge temperature high for the ratio) | up valve_cap_t_discharge, discharge_t; steady ratio; monitor valve_caps, discharge_temp_model | Valve cap temperature by valve; P-V card / valve analysis |
+| Suction valve leaking (hot suction valve cap, stage capacity down) | up valve_cap_t_suction | Suction valve cap temperatures; Stage capacity vs. curve |
+| Piston ring wear (both caps warm, interstage pressure shifts) | up discharge_t; down suction_p | Ring leak test; Interstage pressure vs. design |
+| Rod load approaching rating (pressures or ratio drifting) | up rod_load; monitor rod_load | Suction and discharge pressures vs. limits; Unloader / pocket settings |
+| Packing leak | up packing_vent; monitor packing | Packing vent flow; Packing case temperature; Rod runout |
+| Crosshead or running-gear looseness | up crosshead_vib; monitor crosshead | Crosshead clearance; Pin and bushing; Bolt torque |
+
+## `screw_compressor`
+
+Oil-flooded rotary screw compressor (gas or air) with oil system and separator.
+
+- **Roles:** `load`, `motor_amps`, `suction_p`, `discharge_p`, `discharge_t`, `oil_t`, `oil_p`, `oil_filter_dp`, `separator_dp`, `inlet_filter_dp`, `vibration`, `ambient_t` (required: `motor_amps`, `discharge_p`, `discharge_t`)
+- **Derived:** `oil_rise`
+- **Running when:** `motor_amps > {min_amps}`
+- **Monitors:** `amps_model`, `oil_temp_model`, `oil_rise`, `separator`, `filters`, `vibration`, `stuck_sensors`
+- **Forecasts:** `discharge_t`, `separator_dp`, `oil_filter_dp`, `inlet_filter_dp`
+
+| Signature | Looks like | Check |
+|---|---|---|
+| Oil separator element plugging (separator dP and amps up) | up separator_dp, motor_amps; monitor separator | Element change date; Oil carryover; Oil condition |
+| Oil cooler fouling or thermal valve fault (oil and discharge temperatures up) | up oil_t, discharge_t; monitor oil_temp_model | Cooler approach; Thermal mixing valve; Fan / water flow |
+| Low oil flow (discharge temperature up, oil temperature steady) | up discharge_t, oil_rise; steady oil_t; monitor oil_rise | Oil level; Oil filter dP; Oil stop valve |
+| Inlet restriction or inlet valve not opening (amps down at full load) | down motor_amps; steady load | Inlet filter dP; Inlet valve actuator; Control air to the inlet valve |
+| Air-end bearing or rotor wear | up vibration; monitor vibration | Vibration spectrum; Oil analysis for wear metals |
+
+## `oil_free_screw`
+
+Two-stage oil-free screw compressor with intercooler and aftercooler.
+
+- **Roles:** `motor_amps`, `load`, `inlet_p`, `interstage_p`, `discharge_p`, `lp_discharge_t`, `intercooler_out_t`, `hp_discharge_t`, `aftercooler_out_t`, `cooling_water_t`, `vibration` (required: `motor_amps`, `interstage_p`, `discharge_p`, `hp_discharge_t`)
+- **Derived:** `ic_approach`, `stage_split`
+- **Running when:** `motor_amps > {min_amps}`
+- **Monitors:** `element_temps`, `intercooler`, `stage_split`, `stuck_sensors`
+- **Forecasts:** `hp_discharge_t`, `lp_discharge_t`
+
+| Signature | Looks like | Check |
+|---|---|---|
+| LP element wear or coating loss (interstage pressure falls, LP outlet hotter) | up lp_discharge_t; down interstage_p, stage_split | Element clearances; Rotor coating; Compare with the factory test sheet |
+| HP element wear (interstage pressure rises, HP outlet hotter) | up interstage_p, hp_discharge_t | HP element clearances; Element temperature trend since overhaul |
+| Intercooler fouling (approach rising) | up ic_approach; monitor intercooler | Cooling water flow and temperature; Cooler tube cleaning; Condensate drain |
+
+## `centrifugal_compressor`
+
+Centrifugal compressor with anti-surge recycle, dry gas seals and magnetic or oil bearings.
+
+- **Roles:** `speed`, `flow`, `suction_p`, `discharge_p`, `suction_t`, `discharge_t`, `recycle`, `vib_radial`, `axial_position`, `thrust_bearing_t`, `seal_gas_dp`, `seal_vent` (required: `speed`, `flow`, `suction_p`, `discharge_p`)
+- **Derived:** `ratio`, `surge_margin`
+- **Running when:** `speed > {min_speed}`
+- **Monitors:** `performance`, `surge_margin`, `recycle`, `rotor`, `seals`, `stuck_sensors`
+- **Forecasts:** `surge_margin`, `vib_radial`, `thrust_bearing_t`, `seal_vent`
+
+| Signature | Looks like | Check |
+|---|---|---|
+| Operating toward surge (margin shrinking, recycle opening) | up recycle; down surge_margin, flow; monitor surge_margin | Suction pressure and upstream supply; Anti-surge controller tuning; Load sharing |
+| Anti-surge valve passing (recycle flow with the valve shut) | up flow, discharge_t; steady ratio; monitor recycle | Valve stroke test; Recycle line temperature |
+| Fouling or wear (more temperature rise for the same ratio) | up discharge_t; steady ratio, speed; monitor performance | Polytropic efficiency trend; Inlet strainer; Wash schedule |
+| Thrust bearing distress (axial position and bearing temperature move together) | up thrust_bearing_t, axial_position; monitor rotor | Balance piston leakage; Thrust bearing oil supply |
+| Dry gas seal degradation (primary vent flow rising) | up seal_vent; monitor seals | Seal gas filter dP; Seal gas supply pressure; Vent flow trend vs. vendor limit |
+
+## `air_compressor`
+
+Instrument or utility air package: load/unload compressor, receiver, dryer and header.
+
+- **Roles:** `load`, `motor_amps`, `discharge_t`, `receiver_p`, `header_p`, `dew_point`, `dryer_dp`, `flow` (required: `receiver_p`)
+- **Monitors:** `header`, `dew_point`, `discharge_temp`, `stuck_sensors`
+- **Forecasts:** `header_p`, `dew_point`, `dryer_dp`
+
+| Signature | Looks like | Check |
+|---|---|---|
+| Air demand above supply (leaks, new user, lost capacity) | down header_p, receiver_p; monitor header | Duty and starts per hour (anomaly.air.load_cycles); Leak survey; Loaded amps vs. baseline |
+| Dryer not regenerating (dew point rising) | up dew_point; monitor dew_point | Tower switching; Purge valve; Pre-filter drain |
+| Dryer or filter restriction (header low, receiver normal) | up dryer_dp; down header_p; steady receiver_p | Filter element dP; Desiccant dusting |
+
 ## `esp`
 
 Electric submersible pump well.

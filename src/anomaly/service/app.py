@@ -117,6 +117,27 @@ class DefermentRequest(BaseModel):
     min_duration: str = "2h"
 
 
+class AirRequest(BaseModel):
+    data: dict[str, Any]
+    loads: dict[str, str] = Field(..., description="unit -> load state tag (0/1)")
+    capacity: dict[str, float] = Field(..., description="unit -> rated capacity (scfm, Nm3/h, ...)")
+    flow: str | None = None
+    dew_point: str | None = None
+    tower: str | None = None
+    switch_every: str | None = None
+    dew_limit: float = -40.0
+
+
+class BatchRequest(BaseModel):
+    data: dict[str, Any]
+    batch_tag: str
+    phase_tag: str | None = None
+    tags: list[str] | None = None
+    reference: list[str] | None = None
+    n_points: int = 50
+    k: float = 4.0
+
+
 class HealthRequest(BaseModel):
     entities: list[dict[str, Any]]
     rollups: dict[str, list[str]] | None = None
@@ -224,6 +245,16 @@ def create_app(service: core.MonitorService | None = None) -> FastAPI:
     def deferment(req: DefermentRequest):
         return guard(core.deferment, req.data, req.rate, req.causes, req.potential, req.window, req.min_loss,
                      req.min_duration)
+
+    @app.post("/air/system", dependencies=deps)
+    def air_system(req: AirRequest):
+        return guard(core.air_system, req.data, req.loads, req.capacity, req.flow, req.dew_point, req.tower,
+                     req.switch_every, req.dew_limit)
+
+    @app.post("/batches/compare", dependencies=deps)
+    def batch_compare(req: BatchRequest):
+        return guard(core.batch_compare, req.data, req.batch_tag, req.phase_tag, req.tags, req.reference,
+                     req.n_points, req.k)
 
     @app.post("/entities/health", dependencies=deps)
     def entity_health(req: HealthRequest):

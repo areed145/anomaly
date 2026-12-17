@@ -17,6 +17,8 @@ The service is `anomaly serve` (or the Docker image). Interactive documentation 
 | `POST` | `/equipment/remaining-life` | Time until a health index reaches its limit, with a band. |
 | `POST` | `/alarms/floods` | Alarm floods, their root candidates and recurring families. |
 | `POST` | `/production/deferment` | Deferment events, causes, Pareto and unexplained share. |
+| `POST` | `/air/system` | Air System |
+| `POST` | `/batches/compare` | Batch Compare |
 | `POST` | `/entities/health` | 0-100 health scores with reasons, and roll-ups. |
 | `POST` | `/alarms/kpis` | Alarm-system KPIs (ISA-18.2 / EEMUA 191). |
 | `GET` | `/templates` | List asset templates. |

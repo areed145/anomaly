@@ -32,7 +32,7 @@ def score(scn, events: pd.DataFrame, after=None, tolerance: str = "1h", only: li
         scn = dataclasses.replace(scn, truth=scn.truth[scn.truth["id"].isin(only)].reset_index(drop=True))
     ev = scn.evaluate(events, after=after, tolerance=tolerance)
     t = ev["table"].copy()
-    t["delay"] = t["delay"].astype(str).str.replace("0 days ", "", regex=False)
+    t["delay"] = pd.to_timedelta(t["delay"]).dt.round("1s").astype(str).str.replace("0 days ", "", regex=False)
     print(t.to_string(index=False))
     print(f"-> fault/data recall {ev['recall']:.0%}; detections overlapping nothing: {ev['false_events']}; "
           f"planned changes alarmed: {ev['operational_alarmed'] or 'none'}")

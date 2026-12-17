@@ -1,0 +1,151 @@
+batch_reactor: 8 tags, 68016 rows (2026-05-04 00:00:00 .. 2026-05-27 14:47:30)
+  [fault      ] bad_feed               05-10 08:11 -> 05-10 19:12  B0018: off-spec raw material; weak exotherm, long reaction, viscosity low.
+  [operational] grade_change           05-13 00:50 -> 05-13 08:49  B0025: first batch of grade B (hold 185 F).
+  [fault      ] jacket_fouling_32      05-15 13:04 -> 05-15 20:59  B0032: jacket fouling (heat transfer 98% of clean).
+  [fault      ] jacket_fouling_33      05-15 21:43 -> 05-16 05:55  B0033: jacket fouling (heat transfer 97% of clean).
+  [fault      ] jacket_fouling_34      05-16 06:39 -> 05-16 15:01  B0034: jacket fouling (heat transfer 96% of clean).
+  [fault      ] jacket_fouling_35      05-16 15:41 -> 05-16 23:55  B0035: jacket fouling (heat transfer 94% of clean).
+  [fault      ] jacket_fouling_36      05-17 00:43 -> 05-17 09:11  B0036: jacket fouling (heat transfer 92% of clean).
+  [fault      ] jacket_fouling_37      05-17 09:54 -> 05-17 18:25  B0037: jacket fouling (heat transfer 91% of clean).
+  [fault      ] jacket_fouling_38      05-17 18:56 -> 05-18 03:31  B0038: jacket fouling (heat transfer 90% of clean).
+  [fault      ] jacket_fouling_39      05-18 04:12 -> 05-18 12:47  B0039: jacket fouling (heat transfer 88% of clean).
+  [fault      ] jacket_fouling_40      05-18 13:28 -> 05-18 22:15  B0040: jacket fouling (heat transfer 86% of clean).
+  [fault      ] overshoot              05-18 22:52 -> 05-19 07:23  B0041: temperature controller overshoot of 12 F into the react phase.
+  [fault      ] jacket_fouling_41      05-18 22:52 -> 05-19 07:23  B0041: jacket fouling (heat transfer 85% of clean).
+  [fault      ] jacket_fouling_42      05-19 08:13 -> 05-19 16:56  B0042: jacket fouling (heat transfer 84% of clean).
+  [fault      ] jacket_fouling_43      05-19 17:30 -> 05-20 02:22  B0043: jacket fouling (heat transfer 82% of clean).
+  [fault      ] jacket_fouling_44      05-20 03:05 -> 05-20 12:00  B0044: jacket fouling (heat transfer 80% of clean).
+  [fault      ] jacket_fouling_45      05-20 12:44 -> 05-20 21:55  B0045: jacket fouling (heat transfer 79% of clean).
+  [fault      ] jacket_fouling_46      05-20 22:28 -> 05-21 07:44  B0046: jacket fouling (heat transfer 78% of clean).
+  [fault      ] jacket_fouling_47      05-21 08:12 -> 05-21 17:30  B0047: jacket fouling (heat transfer 76% of clean).
+  [fault      ] jacket_fouling_48      05-21 18:03 -> 05-22 03:22  B0048: jacket fouling (heat transfer 74% of clean).
+  [fault      ] jacket_fouling_49      05-22 04:07 -> 05-22 13:48  B0049: jacket fouling (heat transfer 73% of clean).
+  [data       ] level_stuck            05-22 14:29 -> 05-22 16:39  B0050: level transmitter frozen at 0 through charge and heat.
+  [fault      ] jacket_fouling_50      05-22 14:29 -> 05-23 00:18  B0050: jacket fouling (heat transfer 72% of clean).
+  [fault      ] jacket_fouling_51      05-23 00:57 -> 05-23 10:43  B0051: jacket fouling (heat transfer 70% of clean).
+  [fault      ] jacket_fouling_52      05-23 11:32 -> 05-23 21:26  B0052: jacket fouling (heat transfer 68% of clean).
+  [fault      ] jacket_fouling_53      05-23 22:07 -> 05-24 08:07  B0053: jacket fouling (heat transfer 67% of clean).
+  [fault      ] jacket_fouling_54      05-24 08:46 -> 05-24 19:01  B0054: jacket fouling (heat transfer 66% of clean).
+  [fault      ] agitator_wear          05-24 19:40 -> 05-25 05:56  B0055: agitator gearbox wear, power noisy and 8 % high.
+  [fault      ] jacket_fouling_55      05-24 19:40 -> 05-25 05:56  B0055: jacket fouling (heat transfer 64% of clean).
+  [fault      ] jacket_fouling_56      05-25 06:37 -> 05-25 17:01  B0056: jacket fouling (heat transfer 62% of clean).
+  [fault      ] jacket_fouling_57      05-25 17:33 -> 05-26 04:00  B0057: jacket fouling (heat transfer 61% of clean).
+  [fault      ] jacket_fouling_58      05-26 04:28 -> 05-26 15:19  B0058: jacket fouling (heat transfer 60% of clean).
+  [fault      ] jacket_fouling_59      05-26 16:00 -> 05-27 02:53  B0059: jacket fouling (heat transfer 58% of clean).
+  [fault      ] jacket_fouling_60      05-27 03:38 -> 05-27 14:47  B0060: jacket fouling (heat transfer 56% of clean).
+
+======================================================
+1. Batches and phases from the batch id and phase tags
+======================================================
+60 batches; median phase length (h) by grade:
+phase  charge  heat  react  cool  discharge
+batch                                      
+A        0.65  1.00   3.02  3.01       0.49
+B        0.67  1.32   2.62  3.74       0.49
+
+==================================================================
+2. Align on the recipe clock and build a golden envelope per grade
+==================================================================
+grade A reference: B0001..B0015; grade B reference: B0025..B0030 (a new grade needs its own reference)
+
+=======================================================================
+3. Score every batch outside the reference against its grade's envelope
+=======================================================================
+28 of 39 new batches leave the envelope:
+  B0018: worst elapsed_h in react (|z| 46); tags out: elapsed_h
+  B0034: worst elapsed_h in cool (|z| 5); tags out: elapsed_h
+  B0035: worst elapsed_h in cool (|z| 7); tags out: elapsed_h
+  B0036: worst elapsed_h in cool (|z| 8); tags out: elapsed_h
+  B0037: worst elapsed_h in cool (|z| 10); tags out: elapsed_h
+  B0038: worst elapsed_h in cool (|z| 12); tags out: elapsed_h
+  B0039: worst elapsed_h in cool (|z| 13); tags out: elapsed_h
+  B0040: worst elapsed_h in cool (|z| 16); tags out: elapsed_h
+  B0041: worst elapsed_h in cool (|z| 18); tags out: R.temp, elapsed_h
+  B0042: worst elapsed_h in cool (|z| 19); tags out: elapsed_h
+  B0043: worst elapsed_h in cool (|z| 22); tags out: elapsed_h
+  B0044: worst elapsed_h in cool (|z| 24); tags out: elapsed_h
+  B0045: worst elapsed_h in cool (|z| 26); tags out: elapsed_h
+  B0046: worst elapsed_h in cool (|z| 28); tags out: elapsed_h
+  B0047: worst elapsed_h in cool (|z| 30); tags out: elapsed_h
+  B0048: worst elapsed_h in cool (|z| 34); tags out: elapsed_h
+  B0049: worst elapsed_h in cool (|z| 36); tags out: elapsed_h
+  B0050: worst R.level in heat (|z| 52); tags out: R.level, elapsed_h
+  B0051: worst elapsed_h in cool (|z| 42); tags out: elapsed_h
+  B0052: worst elapsed_h in cool (|z| 45); tags out: elapsed_h
+  B0053: worst elapsed_h in cool (|z| 49); tags out: elapsed_h
+  B0054: worst elapsed_h in cool (|z| 51); tags out: J.temp, elapsed_h
+  B0055: worst elapsed_h in cool (|z| 56); tags out: A.power, J.temp, elapsed_h
+  B0056: worst elapsed_h in cool (|z| 59); tags out: J.temp, elapsed_h
+  B0057: worst elapsed_h in cool (|z| 62); tags out: J.temp, elapsed_h
+  B0058: worst elapsed_h in cool (|z| 67); tags out: J.temp, elapsed_h
+  B0059: worst elapsed_h in cool (|z| 71); tags out: J.temp, elapsed_h
+  B0060: worst elapsed_h in cool (|z| 75); tags out: J.temp, elapsed_h
+
+=======================================================================
+4. Batch-to-batch drift (grade B batches against the grade B reference)
+=======================================================================
+      feature first_batch direction  z_last  change phase
+ 4:duration_h       B0033        up   325.0    0.72  cool
+ 2:duration_h       B0034        up   127.0    0.81  heat
+4:J.temp:mean       B0034      down   -61.0   -0.04  cool
+
+=======================================================================================================
+5. Batch-level multivariate check (grade A: PCA on per-batch durations and means, 15 reference batches)
+=======================================================================================================
+          t2     spe  t2_limit  spe_limit  flagged
+B0016    6.6    19.0      16.0       34.9    False
+B0017    2.8    22.4      16.0       34.9    False
+B0018  131.3  1670.8      16.0       34.9     True
+B0019    8.4    36.1      16.0       34.9     True
+B0020    1.1    24.5      16.0       34.9    False
+B0021    3.6    23.7      16.0       34.9    False
+B0022    5.1    27.4      16.0       34.9    False
+B0023    2.9    17.9      16.0       34.9    False
+B0024    5.9    23.5      16.0       34.9    False
+grade B has only 6 reference batches: too few for a batch-level PCA yet; it relies on 3 and 4.
+
+=======================
+6. End-of-batch quality
+=======================
+viscosity spec 900-1100 cP; off-spec: B0018 (811)
+react phase length vs viscosity, correlation -0.55: the long reaction is the bad batch
+
+=========
+Scorecard
+=========
+               id        kind         type  detected  delay
+         bad_feed       fault raw_material      True 0 days
+     grade_change operational       recipe     False    NaN
+jacket_fouling_32       fault      fouling     False    NaN
+jacket_fouling_33       fault      fouling      True 0 days
+jacket_fouling_34       fault      fouling      True 0 days
+jacket_fouling_35       fault      fouling      True 0 days
+jacket_fouling_36       fault      fouling      True 0 days
+jacket_fouling_37       fault      fouling      True 0 days
+jacket_fouling_38       fault      fouling      True 0 days
+jacket_fouling_39       fault      fouling      True 0 days
+jacket_fouling_40       fault      fouling      True 0 days
+        overshoot       fault      control      True 0 days
+jacket_fouling_41       fault      fouling      True 0 days
+jacket_fouling_42       fault      fouling      True 0 days
+jacket_fouling_43       fault      fouling      True 0 days
+jacket_fouling_44       fault      fouling      True 0 days
+jacket_fouling_45       fault      fouling      True 0 days
+jacket_fouling_46       fault      fouling      True 0 days
+jacket_fouling_47       fault      fouling      True 0 days
+jacket_fouling_48       fault      fouling      True 0 days
+jacket_fouling_49       fault      fouling      True 0 days
+      level_stuck        data       frozen      True 0 days
+jacket_fouling_50       fault      fouling      True 0 days
+jacket_fouling_51       fault      fouling      True 0 days
+jacket_fouling_52       fault      fouling      True 0 days
+jacket_fouling_53       fault      fouling      True 0 days
+jacket_fouling_54       fault      fouling      True 0 days
+    agitator_wear       fault   mechanical      True 0 days
+jacket_fouling_55       fault      fouling      True 0 days
+jacket_fouling_56       fault      fouling      True 0 days
+jacket_fouling_57       fault      fouling      True 0 days
+jacket_fouling_58       fault      fouling      True 0 days
+jacket_fouling_59       fault      fouling      True 0 days
+jacket_fouling_60       fault      fouling      True 0 days
+-> fault/data recall 97%; detections overlapping nothing: 1; planned changes alarmed: none

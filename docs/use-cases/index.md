@@ -32,6 +32,9 @@ shape so they are easy to compare:
 | Track non-routine flaring and methane | [Emissions](26-emissions.md) |
 | Account for deferred production automatically | [Deferment](27-deferment.md) |
 | Rank equipment, wells and facilities by health, with reasons | [Health scores](28-health-scores.md) |
+| Find air leaks, lost compressor capacity and dryer failures; know when the spare is gone | [Instrument air](29-instrument-air.md) |
+| Use checks made for reciprocating, screw or centrifugal compressors | [Compressors by type](30-compressor-types.md) |
+| Compare batches with a golden batch and catch slow batch-to-batch drift | [Batch processes](31-batch-process.md) |
 
 ## Reading the scorecards
 

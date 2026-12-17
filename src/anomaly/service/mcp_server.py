@@ -149,6 +149,23 @@ def build_server(service: core.MonitorService | None = None):
         return core.deferment(data, rate, causes=causes, potential=potential, window=window)
 
     @mcp.tool()
+    def instrument_air(data: dict[str, Any], loads: dict[str, str], capacity: dict[str, float],
+                       flow: str | None = None, dew_point: str | None = None, tower: str | None = None,
+                       switch_every: str | None = None) -> dict[str, Any]:
+        """Instrument/utility air system: duty and starts per hour per load/unload compressor, air made, demand
+        floor (leaks), N+1 spare-capacity margin per hour (negative = one trip starves the header) and dryer
+        dew point excursions and tower switching stalls."""
+        return core.air_system(data, loads, capacity, flow=flow, dew_point=dew_point, tower=tower,
+                               switch_every=switch_every)
+
+    @mcp.tool()
+    def batch_compare(data: dict[str, Any], batch_tag: str, phase_tag: str | None = None,
+                      tags: list[str] | None = None, reference: list[str] | None = None) -> dict[str, Any]:
+        """Batch processes: split by batch id/phase tags, align batches on the recipe clock, build a golden
+        envelope from reference batches, score each batch (worst tag and phase) and report batch-to-batch drift."""
+        return core.batch_compare(data, batch_tag, phase_tag=phase_tag, tags=tags, reference=reference)
+
+    @mcp.tool()
     def entity_health(entities: list[dict[str, Any]], rollups: dict[str, list[str]] | None = None,
                       weights: dict[str, float] | None = None, horizon_days: float = 30.0) -> dict[str, Any]:
         """0-100 health score per entity (equipment, well, facility) with the reasons behind it, from open alerts,

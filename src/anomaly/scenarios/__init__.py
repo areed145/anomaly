@@ -11,12 +11,15 @@ must not alarm on.
 from ._base import Scenario, corrupt_metadata
 from .alarms_journal import alarm_journal
 from .allocation import allocation
+from .batch import batch_reactor
 from .compression import three_stage_compressor
+from .compressor_types import compressor_fleet
 from .midstream import pipeline_linepack
 from .network import gathering_network
 from .process import column_unit, multi_facility
 from .rotating import pump_train
 from .station import compressor_station
+from .utility_air import instrument_air
 from .wells import arps, esp_wells, gas_lift_field, well_decline
 
 SCENARIOS = {
@@ -32,8 +35,12 @@ SCENARIOS = {
     "compressor_station": compressor_station,
     "gathering_network": gathering_network,
     "alarm_journal": alarm_journal,
+    "instrument_air": instrument_air,
+    "compressor_fleet": compressor_fleet,
+    "batch_reactor": batch_reactor,
 }
 
-__all__ = ["SCENARIOS", "Scenario", "corrupt_metadata", "alarm_journal", "allocation", "compressor_station",
+__all__ = ["SCENARIOS", "Scenario", "corrupt_metadata", "alarm_journal", "allocation", "batch_reactor",
+           "compressor_fleet", "compressor_station", "instrument_air",
            "gathering_network", "arps", "column_unit", "esp_wells", "gas_lift_field",
            "multi_facility", "pipeline_linepack", "pump_train", "three_stage_compressor", "well_decline"]

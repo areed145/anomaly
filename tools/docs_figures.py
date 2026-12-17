@@ -289,6 +289,136 @@ def ex28(g, sub):
     save(fig, "trend", sub)
 
 
+def ex29(g, sub):
+    d, m = g["d"], g["m"]
+    hp = d["HDR.p"].resample("10min").min()
+    flow = d["HDR.flow"].resample("1h").mean()
+    floor, margin = g["floor"], g["margin"]
+    fig, axs = plt.subplots(3, 1, figsize=(10.5, 7.6), sharex=True)
+    ax = axs[0]
+    ax.plot(hp.index, hp, color=C1, lw=1.1, label="header pressure, 10-min minimum")
+    ax.axhline(m["low_alarm"], color=WARN, lw=1.2, ls="--")
+    ax.axhline(m["low_low"], color=NO, lw=1.2, ls="--")
+    ax.text(hp.index[0], m["low_alarm"] + 1, " low-air alarm 90", color=WARN, fontsize=8.5)
+    ax.text(hp.index[0], m["low_low"] + 1, " low-air shutdown 80", color=NO, fontsize=8.5)
+    ax.set_ylim(75, 125)
+    ax.set_title("Header pressure holds until the last day, then a single trip takes it through both limits")
+    ax.set_ylabel("psig")
+    ax = axs[1]
+    ax.plot(flow.index, flow, color=MUTED, lw=1, label="metered demand, hourly")
+    fl = floor.loc[:"2026-03-15 07:00"]  # stop before the trip and low-air shutdown
+    ax.plot(fl.index, fl, color=C2, lw=2.2, label="demand floor (leaks + continuous users)")
+    a, b = m["shutdown"]
+    ax.axvspan(a, b, color=CHIP, lw=0)
+    ax.text(a, 60, " plant shutdown", color=MUTED, fontsize=8.5)
+    ax.set_ylabel("scfm")
+    ax.set_title("The floor climbs about 75 scfm in a week while production doesn't change")
+    ax.legend(loc="upper left", fontsize=8.5)
+    ax = axs[2]
+    ax.fill_between(margin.index, 0, margin, where=margin >= 0, color=C3, alpha=0.25, lw=0)
+    ax.fill_between(margin.index, 0, margin, where=margin < 0, color=NO, alpha=0.2, lw=0)
+    ax.plot(margin.index, margin, color=INK, lw=1)
+    ax.axhline(0, color=INK, lw=0.8)
+    ax.set_ylabel("scfm")
+    ax.set_title("N+1 margin: capacity left at peak demand if the largest unit trips (below zero = no spare)")
+    _fmt(ax, hp.index[-1] - hp.index[0])
+    fig.tight_layout()
+    save(fig, "air-system", sub)
+    # dryer zoom
+    z = d.loc["2026-03-10 10:00":"2026-03-11 10:00"]
+    fig, axs = plt.subplots(2, 1, figsize=(10.5, 4.6), sharex=True, gridspec_kw={"height_ratios": [1, 2]})
+    axs[0].step(z.index, z["DRY.tower"], color=C1, lw=0.8, where="post")
+    axs[0].set_yticks([0, 1], ["A", "B"])
+    axs[0].set_title("Dryer tower on line: switching stops at 12:00")
+    axs[1].plot(z.index, z["DRY.dew_point"], color=C2, lw=1.4)
+    axs[1].axhline(m["dew_limit"], color=WARN, ls="--", lw=1.2)
+    axs[1].text(z.index[0], m["dew_limit"] + 2, " dew point spec -40 F", color=WARN, fontsize=8.5)
+    axs[1].set_ylabel("pressure dew point, F")
+    axs[1].set_title("The dew point leaves spec 1.4 h later and climbs to +28 F")
+    _fmt(axs[1], z.index[-1] - z.index[0])
+    fig.tight_layout()
+    save(fig, "dryer", sub)
+
+
+def ex30(g, sub):
+    d, m = g["d"], g["m"]
+    c = d.resample("30min").mean()
+    ratio = (c["C.discharge_p"] + 14.7) / (c["C.suction_p"] + 14.7)
+    a, b = m["surge"]["surge_flow_at_ratio1"], m["surge"]["surge_slope"]
+    fig, ax = plt.subplots(figsize=(10.5, 5))
+    day = (c.index - c.index[0]) / pd.Timedelta("1D")
+    sc = ax.scatter(c["C.flow"], ratio, c=day, cmap=matplotlib.colors.LinearSegmentedColormap.from_list(
+        "syn", ["#01c7fc", "#ffbc1c", "#e63b7a"]), s=10, lw=0)
+    r = np.linspace(1.9, 3.1, 50)
+    ax.plot(a + b * (r - 1), r, color=NO, lw=2)
+    ax.plot(1.1 * (a + b * (r - 1)), r, color=WARN, lw=1.4, ls="--")
+    ax.text(a + b * (3.0 - 1) - 1, 3.02, "surge line", color=NO, ha="right", fontsize=9)
+    ax.text(1.1 * (a + b * (2.75 - 1)) + 0.4, 2.73, "control line\n(10 % margin)", color=WARN, fontsize=9, va="top")
+    ax.set_xlabel("flow through the machine, MMscfd")
+    ax.set_ylabel("pressure ratio")
+    ax.set_title("C-301 on its compressor map: as suction pressure falls, it runs back to the control line")
+    cb = fig.colorbar(sc, ax=ax, pad=0.01)
+    cb.set_label("day", color=MUTED)
+    cb.outline.set_visible(False)
+    save(fig, "surge-map", sub)
+    fig, axs = plt.subplots(1, 2, figsize=(10.5, 3.8))
+    rl = d["R.rod_load"].resample("1h").median()
+    axs[0].plot(rl.index, rl, color=C1)
+    axs[0].axhline(100, color=NO, ls="--", lw=1.2)
+    axs[0].axhline(90, color=WARN, ls="--", lw=1)
+    axs[0].set_title("R-101 rod load, % of rating")
+    _fmt(axs[0], rl.index[-1] - rl.index[0])
+    sp = d["S.separator_dp"].resample("1h").median()
+    axs[1].plot(sp.index, sp, color=C2)
+    axs[1].axhline(15, color=NO, ls="--", lw=1.2)
+    axs[1].set_title("S-201 oil separator dP, psi")
+    _fmt(axs[1], sp.index[-1] - sp.index[0])
+    for ax in axs:
+        ax.tick_params(axis="x", labelrotation=30)
+    fig.tight_layout()
+    save(fig, "limits", sub)
+
+
+def ex31(g, sub):
+    al, env, m = g["al"], g["env"], g["m"]
+    tags = [("R.temp", "reactor temperature, F"), ("J.valve", "jacket valve, %")]
+    phases = sorted(set(al.index.get_level_values("phase")))
+    fig, axs = plt.subplots(len(tags), 1, figsize=(10.5, 6.4), sharex=True)
+    for ax, (tag, lab) in zip(axs, tags):
+        e = env["B"][tag]
+        off = 0
+        ticks = []
+        for ph in phases:
+            n = len(e.loc[ph])
+            x = np.arange(n) + off
+            ax.fill_between(x, e.loc[ph, "lo"], e.loc[ph, "hi"], color=C1, alpha=0.12, lw=0)
+            ax.plot(x, e.loc[ph, "mean"], color=C1, lw=1.6, label="grade B golden batch" if ph == 1 else None)
+            for bid, col, name in [("B0041", C2, "B0041 overshoot"), ("B0060", C4, "B0060 fouled jacket")]:
+                y = al.loc[(bid, ph), tag].to_numpy()
+                ax.plot(x, y, color=col, lw=1.2, label=name if ph == 1 else None)
+            ticks.append((off + n / 2, m["phases"][ph]))
+            off += n
+            ax.axvline(off - 0.5, color=LINE, lw=1)
+        ax.set_ylabel(lab)
+        ax.set_xticks([t for t, _ in ticks], [n for _, n in ticks])
+        ax.grid(axis="x", visible=False)
+    axs[0].set_title("On the recipe clock B0060 matches the golden batch; its fouling shows in phase length instead")
+    axs[0].legend(loc="upper right", fontsize=8.5, ncol=3)
+    fig.tight_layout()
+    save(fig, "envelope", sub)
+    dur = g["dur"]
+    x = np.arange(len(dur))
+    fig, ax = plt.subplots(figsize=(10.5, 3.8))
+    ax.bar(x, dur["heat"], color=[C2 if i >= 31 else C1 for i in x], width=0.75)
+    ax.axvline(m["grade_b_from"] - 1.5, color=MUTED, lw=1, ls="--")
+    ax.text(m["grade_b_from"] - 1.3, dur["heat"].max() * 0.95, "grade B", color=MUTED, fontsize=9)
+    ax.set_xticks(x[::5], dur.index[::5])
+    ax.set_ylabel("heat-up, h")
+    ax.set_title("Heat-up time per batch: jacket fouling from B0032 adds a little every batch")
+    ax.grid(axis="x", visible=False)
+    save(fig, "drift", sub)
+
+
 def network_map(sub: str, leak_true: float = 5.0, leak_est: float | None = 4.6):
     """Schematic map of the gathering network (positions are illustrative; trunk length is to scale)."""
     fig, ax = plt.subplots(figsize=(10.5, 5))
@@ -414,6 +544,9 @@ EXAMPLES = {
     "25_energy.py": ("25-energy", None, None),
     "26_emissions.py": ("26-emissions", None, None),
     "28_health_scores.py": ("28-health-scores", ex28, None),
+    "29_instrument_air.py": ("29-instrument-air", ex29, None),
+    "30_compressor_types.py": ("30-compressor-types", ex30, None),
+    "31_batch_process.py": ("31-batch-process", ex31, None),
 }
 
 

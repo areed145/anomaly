@@ -73,6 +73,8 @@ nav:
       - use-cases/index.md
       - Compressors and rotating equipment:
           - Three-stage compressor: use-cases/10-three-stage-compressor.md
+          - Compressors by type: use-cases/30-compressor-types.md
+          - Instrument air: use-cases/29-instrument-air.md
           - Pump train: use-cases/13-pump-train.md
           - Equipment health and remaining life: use-cases/20-equipment-health.md
           - Energy: use-cases/25-energy.md
@@ -91,6 +93,7 @@ nav:
           - Column and control loops: use-cases/16-column-unit.md
           - Multi-facility balance of plant: use-cases/17-multi-facility.md
           - Soft sensors: use-cases/24-soft-sensor.md
+          - Batch processes: use-cases/31-batch-process.md
       - Alarms, data and emissions:
           - Alarm floods: use-cases/23-alarm-floods.md
           - Metadata QC: use-cases/19-metadata-qc.md

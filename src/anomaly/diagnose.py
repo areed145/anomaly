@@ -127,9 +127,9 @@ def match_signatures(finding: dict, signatures: list[dict], min_score: float = 0
     res = []
     for sig in signatures:
         conds, hits = 0, 0
-        for m in sig.get("monitors", []):
+        if sig.get("monitors"):  # any of the listed monitors counts as one condition
             conds += 1
-            hits += int(finding.get("monitor") == m)
+            hits += int(finding.get("monitor") in sig["monitors"])
         for t in sig.get("up", []):
             conds += 1
             hits += int(t in dev and dev[t]["direction"] == "up" and abs(dev[t]["z"]) >= 2)

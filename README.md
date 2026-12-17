@@ -195,6 +195,9 @@ nothing. Planned changes (setpoint moves, workovers, shutdowns) should not alarm
 | `26_emissions` | station + 3 CPFs | 100% (3/3) | 0 | blowdown, unlit flare, tank venting; PSV passing at one CPF; CH4 and CO2e estimates |
 | [`27_deferment`](examples/27_deferment.ipynb) 📓 | gathering network | 4/4 causes | n/a | 98% of lost volume attributed (plant down, choked back, loading, planned, hydrate) |
 | `28_health_scores` | 3-unit compressor station | 5/6 faults below good | n/a | 0-100 scores with reasons and a station roll-up; a single trip only costs 9 points |
+| `29_instrument_air` | 2 load/unload screws, dryer, header, 10 s | 100% (5/5) | 0 | leak from the demand floor, lost capacity from loaded amps, dryer stall before the dew point moves; N+1 lost 3-5 days before the trip |
+| `30_compressor_types` | recip, oil-flooded screw, centrifugal | 100% (6/6) | 0 | type templates with the right root-cause hint for each fault; surge margin, rod load and separator dP projected to limits |
+| `31_batch_process` | batch reactor, 60 batches, 2 grades | 97% | 1 | golden-batch envelope per grade; jacket fouling found from batch 33 by drift in phase length |
 
 Run any of them with `python examples/<name>.py`. Most run in under a minute.
 

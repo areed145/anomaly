@@ -126,3 +126,19 @@ def test_entity_health_endpoint():
     assert set(out["entities"]) == {"GL-01", "GL-02", "PAD-1"}
     assert out["entities"]["GL-01"]["score"] < out["entities"]["GL-02"]["score"]
     assert out["table"][0]["entity"] == "GL-01"
+
+
+def test_air_and_batch_endpoints():
+    from anomaly.scenarios import batch_reactor, instrument_air
+    from anomaly.service import core
+
+    s = instrument_air(days_=3)
+    d = s.data.resample("1min").last()
+    data = {"timestamps": [t.isoformat() for t in d.index], "columns": {c: d[c].tolist() for c in d.columns}}
+    out = core.air_system(data, {"C1": "C1.load", "C2": "C2.load"}, {"C1": 400, "C2": 400}, flow="HDR.flow",
+                          dew_point="DRY.dew_point")
+    assert {"cycles", "demand_floor", "n_plus_1", "dryer"} <= set(out)
+    b = batch_reactor(n_batches=8).data.iloc[::4]
+    data = {"timestamps": [t.isoformat() for t in b.index], "columns": {c: b[c].tolist() for c in b.columns}}
+    out = core.batch_compare(data, "B.batch_id", phase_tag="B.phase", n_points=20)
+    assert len(out["scores"]) == 8 and out["reference"][0] == "B0001"

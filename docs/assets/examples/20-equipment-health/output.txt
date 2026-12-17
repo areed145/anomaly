@@ -46,11 +46,11 @@ U1 down: 06-11 04:50->07:45
 ===================================
 Scorecard (equipment-health faults)
 ===================================
-                 id        kind            type  detected              delay
-            u1_trip       fault       unit_trip      True 00:02:00.000000001
-     u2_degradation       fault efficiency_loss      True           19:00:00
-aftercooler_fouling       fault         fouling      True           00:00:00
-    filter_plugging       fault        plugging      True           00:00:00
-      filter_change operational     maintenance     False                NaN
-  filter_plugging_2       fault        plugging      True           00:00:00
+                 id        kind            type  detected    delay
+            u1_trip       fault       unit_trip      True 00:02:00
+     u2_degradation       fault efficiency_loss      True 19:00:00
+aftercooler_fouling       fault         fouling      True 00:00:00
+    filter_plugging       fault        plugging      True 00:00:00
+      filter_change operational     maintenance     False      NaN
+  filter_plugging_2       fault        plugging      True 00:00:00
 -> fault/data recall 100%; detections overlapping nothing: 2; planned changes alarmed: none

@@ -10,7 +10,7 @@ element   attribute       problem
  ESP-02  motor_amps   time_offset
  ESP-08        rate  missing_role
 
-qc_mapping found 8 issue(s) in 2.7s:
+qc_mapping found 8 issue(s) in 2.9s:
 element  attribute        check severity                                                                                           detail  confidence
  ESP-04   intake_p        order     high                                                          intake_p > discharge_p 100% of the time        0.98
  ESP-07 motor_amps         dead     high                                                    value unchanged 100% of samples (last 56.233)        0.90
@@ -46,7 +46,7 @@ element  attribute       problem
   GL-11   casing_p   time_offset
     GLC  total_inj  missing_role
 
-qc_mapping found 7 issue(s) in 2.1s:
+qc_mapping found 7 issue(s) in 2.0s:
 element  attribute        check severity                                                                                        detail  confidence
   GL-16   tubing_p        order     high                                                          tubing_p > casing_p 100% of the time        0.98
   GL-04 flowline_p         dead     high                                                 value unchanged 100% of samples (last 109.05)        0.90

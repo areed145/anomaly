@@ -11,8 +11,10 @@ events, forecasts and diagnosis in one report.
 Templates are plain dicts so you can load your own from YAML
 (``register_template``) and version them with your AF structure.
 
-Built in: ``compressor``, ``esp`` (electric submersible pump), ``well_daily``,
-``pipeline``, ``separator``, ``heat_exchanger``, ``centrifugal_pump``.
+Built in: ``compressor`` (generic), ``reciprocating_compressor``, ``screw_compressor`` (oil-flooded),
+``oil_free_screw``, ``centrifugal_compressor`` (with surge margin), ``air_compressor`` (instrument air package),
+``esp`` (electric submersible pump), ``well_daily``, ``pipeline``, ``separator``, ``heat_exchanger``,
+``centrifugal_pump``.
 """
 
 from __future__ import annotations
@@ -72,6 +74,202 @@ TEMPLATES: dict[str, dict[str, Any]] = {
              "checks": ["Field-verify both transmitters", "Check impulse lines for plugging/freezing"]},
             {"name": "Frozen / stale instrument or interface", "monitors": ["stuck_sensors"],
              "checks": ["PI interface status", "Transmitter loop power", "Scan class / exception settings"]},
+        ],
+    },
+    "reciprocating_compressor": {
+        "description": "Reciprocating gas compressor stage (or one cylinder) with valve cap temperatures and rod load.",
+        "roles": {
+            "speed": "rpm", "suction_p": "stage suction pressure, psig", "discharge_p": "stage discharge pressure, psig",
+            "suction_t": "stage suction temperature", "discharge_t": "stage discharge temperature",
+            "valve_cap_t_suction": "suction valve cap temperature (one or the average)",
+            "valve_cap_t_discharge": "discharge valve cap temperature (one or the average)",
+            "rod_load": "combined rod load, % of rating", "frame_vib": "frame velocity",
+            "crosshead_vib": "crosshead acceleration", "packing_vent": "packing vent flow or temperature",
+            "lube_oil_p": "frame lube oil pressure",
+        },
+        "required": ["speed", "suction_p", "discharge_p", "discharge_t"],
+        "derived": {"ratio": "(discharge_p + 14.7) / (suction_p + 14.7)",
+                    "valve_spread": "valve_cap_t_discharge - discharge_t"},
+        "params": {"min_speed": 100, "rod_load_watch": 90},
+        "operating": "speed > {min_speed}",
+        "monitors": {
+            "discharge_temp_model": {"needs": ["suction_t"], "detector": {"name": "proxy", "params": {
+                "target": "discharge_t", "features": ["suction_t", "ratio", "speed"], "model": "ridge"}}},
+            "valve_caps": {"needs": ["valve_cap_t_discharge"], "columns": ["valve_spread", "valve_cap_t_suction"],
+                           "detector": {"name": "robust_z", "params": {"window": "12h"}}},
+            "rod_load": {"needs": ["rod_load"], "columns": ["rod_load"], "detector": {"name": "range", "params": {
+                "high": "{rod_load_watch}"}}},
+            "crosshead": {"needs": ["crosshead_vib"], "columns": ["crosshead_vib", "frame_vib"], "detector": {
+                "name": "ensemble", "detectors": [{"name": "robust_z", "params": {"window": "2h"}}, {"name": "cusum", "params": {"k": 1.0, "h": 12}}]}},
+            "packing": {"needs": ["packing_vent"], "columns": ["packing_vent"], "detector": {"name": "cusum", "params": {"k": 1.0, "h": 12}}},
+            "stuck_sensors": {"columns": "available", "operating": None,
+                              "detector": {"name": "flatline", "params": {"min_duration": "2h"}}},
+        },
+        "forecasts": ["rod_load", "discharge_t", "packing_vent"],
+        "signatures": [
+            {"name": "Discharge valve leaking (hot discharge valve cap, discharge temperature high for the ratio)",
+             "monitors": ["valve_caps", "discharge_temp_model"], "up": ["valve_cap_t_discharge", "discharge_t"],
+             "steady": ["ratio"], "checks": ["Valve cap temperature by valve", "P-V card / valve analysis"]},
+            {"name": "Suction valve leaking (hot suction valve cap, stage capacity down)", "up": ["valve_cap_t_suction"],
+             "checks": ["Suction valve cap temperatures", "Stage capacity vs. curve"]},
+            {"name": "Piston ring wear (both caps warm, interstage pressure shifts)", "up": ["discharge_t"],
+             "down": ["suction_p"], "checks": ["Ring leak test", "Interstage pressure vs. design"]},
+            {"name": "Rod load approaching rating (pressures or ratio drifting)", "monitors": ["rod_load"],
+             "up": ["rod_load"], "checks": ["Suction and discharge pressures vs. limits", "Unloader / pocket settings"]},
+            {"name": "Packing leak", "monitors": ["packing"], "up": ["packing_vent"],
+             "checks": ["Packing vent flow", "Packing case temperature", "Rod runout"]},
+            {"name": "Crosshead or running-gear looseness", "monitors": ["crosshead"], "up": ["crosshead_vib"],
+             "checks": ["Crosshead clearance", "Pin and bushing", "Bolt torque"]},
+        ],
+    },
+    "screw_compressor": {
+        "description": "Oil-flooded rotary screw compressor (gas or air) with oil system and separator.",
+        "roles": {
+            "load": "loaded (0/1) or slide valve position, %", "motor_amps": "motor current",
+            "suction_p": "suction pressure", "discharge_p": "discharge pressure", "discharge_t": "air-end discharge temp",
+            "oil_t": "injected oil temperature", "oil_p": "oil pressure", "oil_filter_dp": "oil filter dP",
+            "separator_dp": "oil separator element dP", "inlet_filter_dp": "inlet filter dP",
+            "vibration": "air-end vibration", "ambient_t": "ambient or cooling medium temperature",
+        },
+        "required": ["motor_amps", "discharge_p", "discharge_t"],
+        "derived": {"oil_rise": "discharge_t - oil_t"},
+        "params": {"min_amps": 5},
+        "operating": "motor_amps > {min_amps}",
+        "monitors": {
+            "amps_model": {"needs": ["load"], "detector": {"name": "proxy", "params": {
+                "target": "motor_amps", "features": ["load", "discharge_p", "suction_p"], "model": "ridge"}}},
+            "oil_temp_model": {"needs": ["oil_t", "ambient_t"], "detector": {"name": "proxy", "params": {
+                "target": "oil_t", "features": ["ambient_t", "load"], "model": "ridge"}}},
+            "oil_rise": {"needs": ["oil_t"], "columns": ["oil_rise"], "detector": {"name": "cusum", "params": {
+                "k": 1.0, "h": 12}}},
+            "separator": {"needs": ["separator_dp"], "columns": ["separator_dp"], "detector": {"name": "cusum", "params": {"k": 1.0, "h": 12}}},
+            "filters": {"columns": ["oil_filter_dp", "inlet_filter_dp"], "detector": {"name": "cusum", "params": {"k": 1.0, "h": 12}}},
+            "vibration": {"needs": ["vibration"], "columns": ["vibration"], "detector": {"name": "ensemble",
+                          "detectors": [{"name": "robust_z", "params": {"window": "2h"}}, {"name": "cusum", "params": {"k": 1.0, "h": 12}}]}},
+            "stuck_sensors": {"columns": "available", "operating": None,
+                              "detector": {"name": "flatline", "params": {"min_duration": "2h"}}},
+        },
+        "forecasts": ["discharge_t", "separator_dp", "oil_filter_dp", "inlet_filter_dp"],
+        "signatures": [
+            {"name": "Oil separator element plugging (separator dP and amps up)", "monitors": ["separator"],
+             "up": ["separator_dp", "motor_amps"], "checks": ["Element change date", "Oil carryover", "Oil condition"]},
+            {"name": "Oil cooler fouling or thermal valve fault (oil and discharge temperatures up)",
+             "monitors": ["oil_temp_model"], "up": ["oil_t", "discharge_t"], "checks": ["Cooler approach", "Thermal mixing valve", "Fan / water flow"]},
+            {"name": "Low oil flow (discharge temperature up, oil temperature steady)", "monitors": ["oil_rise"],
+             "up": ["discharge_t", "oil_rise"],
+             "steady": ["oil_t"], "checks": ["Oil level", "Oil filter dP", "Oil stop valve"]},
+            {"name": "Inlet restriction or inlet valve not opening (amps down at full load)", "down": ["motor_amps"],
+             "steady": ["load"], "checks": ["Inlet filter dP", "Inlet valve actuator", "Control air to the inlet valve"]},
+            {"name": "Air-end bearing or rotor wear", "monitors": ["vibration"], "up": ["vibration"],
+             "checks": ["Vibration spectrum", "Oil analysis for wear metals"]},
+        ],
+    },
+    "oil_free_screw": {
+        "description": "Two-stage oil-free screw compressor with intercooler and aftercooler.",
+        "roles": {
+            "motor_amps": "motor current", "load": "loaded (0/1)", "inlet_p": "first stage inlet (vacuum when unloaded)",
+            "interstage_p": "interstage pressure", "discharge_p": "discharge pressure",
+            "lp_discharge_t": "LP element outlet temperature", "intercooler_out_t": "HP element inlet temperature",
+            "hp_discharge_t": "HP element outlet temperature", "aftercooler_out_t": "aftercooler outlet temperature",
+            "cooling_water_t": "cooling water inlet temperature", "vibration": "gearbox/element vibration",
+        },
+        "required": ["motor_amps", "interstage_p", "discharge_p", "hp_discharge_t"],
+        "derived": {"ic_approach": "intercooler_out_t - cooling_water_t", "stage_split": "interstage_p / discharge_p"},
+        "params": {"min_amps": 5},
+        "operating": "motor_amps > {min_amps}",
+        "monitors": {
+            "element_temps": {"columns": ["lp_discharge_t", "hp_discharge_t"], "detector": {"name": "cusum", "params": {"k": 1.0, "h": 12}}},
+            "intercooler": {"needs": ["intercooler_out_t", "cooling_water_t"], "columns": ["ic_approach"],
+                            "detector": {"name": "cusum", "params": {"k": 1.0, "h": 12}}},
+            "stage_split": {"columns": ["stage_split"], "detector": {"name": "robust_z", "params": {"window": "1D"}}},
+            "stuck_sensors": {"columns": "available", "operating": None,
+                              "detector": {"name": "flatline", "params": {"min_duration": "2h"}}},
+        },
+        "forecasts": ["hp_discharge_t", "lp_discharge_t"],
+        "signatures": [
+            {"name": "LP element wear or coating loss (interstage pressure falls, LP outlet hotter)",
+             "down": ["interstage_p", "stage_split"], "up": ["lp_discharge_t"],
+             "checks": ["Element clearances", "Rotor coating", "Compare with the factory test sheet"]},
+            {"name": "HP element wear (interstage pressure rises, HP outlet hotter)", "up": ["interstage_p",
+             "hp_discharge_t"], "checks": ["HP element clearances", "Element temperature trend since overhaul"]},
+            {"name": "Intercooler fouling (approach rising)", "monitors": ["intercooler"], "up": ["ic_approach"],
+             "checks": ["Cooling water flow and temperature", "Cooler tube cleaning", "Condensate drain"]},
+        ],
+    },
+    "centrifugal_compressor": {
+        "description": "Centrifugal compressor with anti-surge recycle, dry gas seals and magnetic or oil bearings.",
+        "roles": {
+            "speed": "rpm", "flow": "inlet flow (actual volume or mass)", "suction_p": "suction pressure, psig",
+            "discharge_p": "discharge pressure, psig", "suction_t": "suction temperature",
+            "discharge_t": "discharge temperature", "recycle": "anti-surge valve position, %",
+            "vib_radial": "radial shaft vibration", "axial_position": "thrust / axial position",
+            "thrust_bearing_t": "active thrust bearing temperature", "seal_gas_dp": "primary seal gas dP",
+            "seal_vent": "primary seal vent flow",
+        },
+        "required": ["speed", "flow", "suction_p", "discharge_p"],
+        "derived": {"ratio": "(discharge_p + 14.7) / (suction_p + 14.7)",
+                    "surge_margin": "flow / ({surge_flow_at_ratio1} + {surge_slope} * ((discharge_p + 14.7) / "
+                                    "(suction_p + 14.7) - 1)) - 1"},
+        "params": {"min_speed": 1000, "surge_flow_at_ratio1": 0.0, "surge_slope": 1.0},
+        "operating": "speed > {min_speed}",
+        "monitors": {
+            "performance": {"needs": ["discharge_t", "suction_t"], "detector": {"name": "proxy", "params": {
+                "target": "discharge_t", "features": ["suction_t", "ratio"], "model": "ridge"}}},
+            "surge_margin": {"columns": ["surge_margin"], "detector": {"name": "range", "params": {"low": 0.1}}},
+            "recycle": {"needs": ["recycle"], "columns": ["recycle"], "detector": {"name": "cusum", "params": {"k": 1.0, "h": 12}}},
+            "rotor": {"needs": ["vib_radial"], "columns": ["vib_radial", "axial_position", "thrust_bearing_t"],
+                      "detector": {"name": "pca", "params": {"statistic": "spe"}}},
+            "seals": {"needs": ["seal_vent"], "columns": ["seal_vent", "seal_gas_dp"], "detector": {"name": "cusum", "params": {"k": 1.0, "h": 12}}},
+            "stuck_sensors": {"columns": "available", "operating": None,
+                              "detector": {"name": "flatline", "params": {"min_duration": "2h"}}},
+        },
+        "forecasts": ["surge_margin", "vib_radial", "thrust_bearing_t", "seal_vent"],
+        "signatures": [
+            {"name": "Operating toward surge (margin shrinking, recycle opening)", "monitors": ["surge_margin"],
+             "down": ["surge_margin", "flow"], "up": ["recycle"],
+             "checks": ["Suction pressure and upstream supply", "Anti-surge controller tuning", "Load sharing"]},
+            {"name": "Anti-surge valve passing (recycle flow with the valve shut)", "monitors": ["recycle"],
+             "up": ["flow", "discharge_t"], "steady": ["ratio"],
+             "checks": ["Valve stroke test", "Recycle line temperature"]},
+            {"name": "Fouling or wear (more temperature rise for the same ratio)", "monitors": ["performance"],
+             "up": ["discharge_t"], "steady": ["ratio", "speed"],
+             "checks": ["Polytropic efficiency trend", "Inlet strainer", "Wash schedule"]},
+            {"name": "Thrust bearing distress (axial position and bearing temperature move together)",
+             "monitors": ["rotor"], "up": ["thrust_bearing_t", "axial_position"],
+             "checks": ["Balance piston leakage", "Thrust bearing oil supply"]},
+            {"name": "Dry gas seal degradation (primary vent flow rising)", "monitors": ["seals"], "up": ["seal_vent"],
+             "checks": ["Seal gas filter dP", "Seal gas supply pressure", "Vent flow trend vs. vendor limit"]},
+        ],
+    },
+    "air_compressor": {
+        "description": "Instrument or utility air package: load/unload compressor, receiver, dryer and header.",
+        "roles": {
+            "load": "loaded (0/1)", "motor_amps": "motor current", "discharge_t": "air-end discharge temperature",
+            "receiver_p": "receiver pressure, psig", "header_p": "plant header pressure, psig",
+            "dew_point": "pressure dew point", "dryer_dp": "dryer and filter dP", "flow": "header flow",
+        },
+        "required": ["receiver_p"],
+        "derived": {},
+        "params": {},
+        "operating": None,
+        "monitors": {
+            "header": {"needs": ["header_p"], "columns": ["header_p"], "detector": {"name": "range", "params": {
+                "low": 90}}},
+            "dew_point": {"needs": ["dew_point"], "columns": ["dew_point"], "detector": {"name": "range", "params": {
+                "high": -40}}},
+            "discharge_temp": {"needs": ["discharge_t"], "columns": ["discharge_t"], "detector": {"name": "cusum", "params": {"k": 1.0, "h": 12}}},
+            "stuck_sensors": {"columns": "available", "detector": {"name": "flatline", "params": {
+                "min_duration": "30min"}}},
+        },
+        "forecasts": ["header_p", "dew_point", "dryer_dp"],
+        "signatures": [
+            {"name": "Air demand above supply (leaks, new user, lost capacity)", "monitors": ["header"],
+             "down": ["header_p", "receiver_p"], "checks": ["Duty and starts per hour (anomaly.air.load_cycles)",
+                                                         "Leak survey", "Loaded amps vs. baseline"]},
+            {"name": "Dryer not regenerating (dew point rising)", "monitors": ["dew_point"], "up": ["dew_point"],
+             "checks": ["Tower switching", "Purge valve", "Pre-filter drain"]},
+            {"name": "Dryer or filter restriction (header low, receiver normal)", "down": ["header_p"],
+             "steady": ["receiver_p"], "up": ["dryer_dp"], "checks": ["Filter element dP", "Desiccant dusting"]},
         ],
     },
     "esp": {
@@ -287,8 +485,8 @@ class AssetMonitor:
         if missing:
             raise ValueError(f"tag_map is missing required roles: {missing}")
         self.roles = [r for r in self.template["roles"] if r in tag_map]
-        self.available = self.roles + [d for d in self.template.get("derived", {})
-                                       if all(_mentions(expr, self.roles) for expr in [self.template["derived"][d]])]
+        self.derived = {k: v.format(**self.params) for k, v in self.template.get("derived", {}).items()}
+        self.available = self.roles + [d for d, expr in self.derived.items() if _mentions(expr, self.roles)]
 
     # ------------------------------------------------------------------ frame
     def frame(self, raw: pd.DataFrame) -> pd.DataFrame:
@@ -300,7 +498,7 @@ class AssetMonitor:
             from .preprocessing import resample
 
             df = resample(df, **self.resample)
-        for name, expr in self.template.get("derived", {}).items():
+        for name, expr in self.derived.items():
             if name in self.available:
                 try:
                     df[name] = df.eval(expr)
@@ -317,7 +515,7 @@ class AssetMonitor:
         for name, spec in self.template["monitors"].items():
             if any(n not in self.available for n in spec.get("needs", [])):
                 continue
-            det = copy.deepcopy(spec["detector"])
+            det = _fill(copy.deepcopy(spec["detector"]), self.params)
             cols = spec.get("columns")
             if cols == "available" or cols is None:
                 cols = None if cols is None else list(self.available)
@@ -390,6 +588,17 @@ class AssetMonitor:
         report["findings"].sort(key=lambda f: -f["peak_score"])
         report["status"] = _status(report)
         return report
+
+
+def _fill(obj: Any, params: dict) -> Any:
+    """Replace ``"{param}"`` strings in a detector spec with the template parameter's value."""
+    if isinstance(obj, dict):
+        return {k: _fill(v, params) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_fill(v, params) for v in obj]
+    if isinstance(obj, str) and obj.startswith("{") and obj.endswith("}") and obj[1:-1] in params:
+        return params[obj[1:-1]]
+    return obj
 
 
 def _mentions(expr: str, roles: list[str]) -> bool:
