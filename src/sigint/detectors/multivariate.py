@@ -212,19 +212,37 @@ class IsolationForestDetector(BaseDetector, _LimitScaled):
 
 
 class CorrelationBreak(BaseDetector):
-    """Detect when tags that normally move together stop doing so.
+    """Detect when tags that normally move together stop doing so (or start to).
 
     For every monitored pair, the rolling correlation over ``window`` is
     Fisher-transformed and compared with its *typical rolling value in the
     training data* (median and robust spread of the same rolling statistic),
     so trends and slow drifts that inflate a global correlation do not cause
-    false alarms. Only pairs whose typical rolling |correlation| >=
-    ``min_abs_corr`` are monitored (e.g. suction vs discharge pressure,
-    upstream vs downstream pipeline pressure, tubing vs casing pressure), and
-    a window only counts when both tags actually moved (rolling std at least
-    ``min_rel_std`` x their typical rolling std). Only a *loss* of the normal
-    relationship scores. ``explain`` returns per-pair scores so you can see
-    *which* relationship broke.
+    false alarms. Pairs are monitored when their typical rolling |correlation|
+    is at least ``min_abs_corr`` (e.g. suction vs discharge pressure, upstream
+    vs downstream pipeline pressure, tubing vs casing pressure); a window only
+    counts when both tags actually moved (rolling std at least ``min_rel_std``
+    x their typical rolling std).
+
+    ``direction="both"`` (default) scores a weakening of the normal
+    relationship and new coupling (an oscillation spreading between loops, a
+    bypass opening); ``"loss"`` scores only the weakening. On the tuning half
+    of SKAB and Tennessee Eastman, ``"both"`` raised VUS-PR on TEP and left
+    SKAB unchanged. ``diff=True`` correlates sample-to-sample
+    changes instead of levels, which removes shared slow trends and sharpens
+    the test on fast processes.
+
+    ``combine`` turns pair scores into one score: ``"max"`` (one broken pair
+    is enough, best for a single failed sensor or relationship) or ``"top"``
+    (the mean of the ``top_frac`` most deviant pairs, which catches faults
+    that bend many relationships a little, as in Tennessee Eastman). The
+    combined score is put on a robust z scale of its own training
+    distribution, so the default threshold of 5 means the same for both.
+
+    Rolling statistics for all pairs are computed together from rolling sums,
+    so hundreds of pairs cost about the same as one. With more than
+    ``max_pairs`` candidate pairs, only the most correlated in training are kept.
+    ``explain`` returns per-pair scores so you can see *which* relationship broke.
     """
 
     name = "correlation_break"
@@ -232,40 +250,127 @@ class CorrelationBreak(BaseDetector):
     default_threshold = 5.0
 
     def __init__(self, window: Any = 60, min_abs_corr: float = 0.5, min_periods: int | None = None,
-                 pairs: list[tuple[str, str]] | None = None, min_rel_std: float = 0.2):
+                 pairs: list[tuple[str, str]] | None = None, min_rel_std: float = 0.2, direction: str = "both",
+                 diff: bool = False, combine: str = "max", top_frac: float = 0.1, max_pairs: int = 2000):
         self.window = window
         self.min_abs_corr = min_abs_corr
         self.min_periods = min_periods
         self.pairs = pairs
         self.min_rel_std = min_rel_std
+        self.direction = direction
+        self.diff = diff
+        self.combine = combine
+        self.top_frac = top_frac
+        self.max_pairs = max_pairs
 
     def _mp(self, w):
         return self.min_periods or (10 if is_time_window(w) else max(10, int(w) // 2))
 
-    def _rolling(self, df: pd.DataFrame, a: str, b: str):
+    def _prep(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.apply(pd.to_numeric, errors="coerce").astype(float)
+        return df.diff() if self.diff else df
+
+    def _rolling_pairs(self, df: pd.DataFrame, pairs: list[tuple[str, str]], center: dict | None = None):
+        """Fisher z of rolling correlation and both rolling stds, for many pairs at once (n x P arrays)."""
         w = check_window(self.window, df.index)
-        pair = df[[a, b]].dropna()
-        ra = pair[a].rolling(w, min_periods=self._mp(w))
-        r = ra.corr(pair[b]).clip(-0.999, 0.999)
-        z = np.arctanh(r)
-        sa = ra.std()
-        sb = pair[b].rolling(w, min_periods=self._mp(w)).std()
-        return z, sa, sb
+        mp = self._mp(w)
+        cols = list(df.columns)
+        pos = {c: i for i, c in enumerate(cols)}
+        X = df.to_numpy(dtype=float)
+        mu = np.array([center.get(c, 0.0) for c in cols]) if center else np.nanmean(X, axis=0)
+        X = X - np.nan_to_num(mu)
+        ia = np.array([pos[a] for a, _ in pairs], dtype=int)
+        ib = np.array([pos[b] for _, b in pairs], dtype=int)
+        A, B = X[:, ia], X[:, ib]
+        m = np.isfinite(A) & np.isfinite(B)
+        A0, B0 = np.where(m, A, 0.0), np.where(m, B, 0.0)
+        P = len(pairs)
+        stack = np.concatenate([m.astype(float), A0, B0, A0 * A0, B0 * B0, A0 * B0], axis=1)
+        roll = pd.DataFrame(stack, index=df.index).rolling(w, min_periods=1).sum().to_numpy()
+        n_, sa, sb, saa, sbb, sab = (roll[:, k * P:(k + 1) * P] for k in range(6))
+        with np.errstate(invalid="ignore", divide="ignore"):
+            va = saa - sa * sa / n_
+            vb = sbb - sb * sb / n_
+            cov = sab - sa * sb / n_
+            r = cov / np.sqrt(va * vb)
+            std_a = np.sqrt(np.clip(va, 0, None) / (n_ - 1))
+            std_b = np.sqrt(np.clip(vb, 0, None) / (n_ - 1))
+        bad = (n_ < mp) | ~np.isfinite(r)
+        z = np.arctanh(np.clip(r, -0.999, 0.999))
+        z[bad] = np.nan
+        std_a[bad] = np.nan
+        std_b[bad] = np.nan
+        return z, std_a, std_b
+
+    def _candidate_pairs(self, df: pd.DataFrame) -> list[tuple[str, str]]:
+        if self.pairs:
+            return [tuple(p) for p in self.pairs if p[0] in df and p[1] in df]
+        cols = list(df.columns)
+        pairs = list(combinations(cols, 2))
+        if len(pairs) > self.max_pairs:  # keep the most correlated pairs (global |r| on training data)
+            c = np.abs(np.nan_to_num(df.corr().to_numpy()))
+            iu = np.triu_indices(len(cols), 1)
+            order = np.argsort(-c[iu])[: self.max_pairs]
+            pairs = [(cols[iu[0][k]], cols[iu[1][k]]) for k in order]
+        return pairs
 
     def _base(self, df: pd.DataFrame) -> dict:
-        pairs = self.pairs or list(combinations(df.columns, 2))
-        base = {}
-        for a, b in pairs:
-            z, sa, sb = self._rolling(df, a, b)
-            zv = z.dropna().to_numpy()
+        d = self._prep(df)
+        pairs = self._candidate_pairs(d)
+        if not pairs:
+            return {"pairs": [], "center": {}}
+        center = {c: float(np.nanmean(d[c])) if d[c].notna().any() else 0.0 for c in d.columns}
+        z, sa, sb = self._rolling_pairs(d, pairs, center)
+        keep, rows = [], []
+        for k, (a, b) in enumerate(pairs):
+            zv = z[:, k][np.isfinite(z[:, k])]
             if len(zv) < 10:
                 continue
             med, sc = robust_location_scale(zv)
             if abs(np.tanh(med)) < self.min_abs_corr:
                 continue
-            base[(a, b)] = {"z": med, "scale": max(sc, 0.05), "sa": float(np.nanmedian(sa)),
-                            "sb": float(np.nanmedian(sb))}
+            keep.append((a, b))
+            rows.append({"z": med, "scale": max(sc, 0.05), "sa": float(np.nanmedian(sa[:, k])),
+                         "sb": float(np.nanmedian(sb[:, k]))})
+        base = {"pairs": keep, "center": center, "stats": rows}
+        base["agg"] = None
+        if keep and self.combine != "max":
+            raw = self._aggregate(self._pair_matrix(d, base))
+            raw = raw[np.isfinite(raw)]
+            if raw.size >= 10:
+                base["agg"] = robust_location_scale(raw)
         return base
+
+    def _pair_matrix(self, d: pd.DataFrame, base: dict) -> np.ndarray:
+        pairs = base["pairs"]
+        z, sa, sb = self._rolling_pairs(d, pairs, base["center"])
+        bz = np.array([r["z"] for r in base["stats"]])
+        bs = np.array([r["scale"] for r in base["stats"]])
+        dev = (z - bz) / bs
+        if self.direction == "both":
+            sc = np.abs(dev)
+        else:  # loss of |correlation| only
+            sc = np.clip(-np.sign(bz) * dev, 0, None)
+        if self.min_rel_std:
+            ba = np.array([max(r["sa"], 1e-12) for r in base["stats"]])
+            bb = np.array([max(r["sb"], 1e-12) for r in base["stats"]])
+            with np.errstate(invalid="ignore"):
+                moved = (sa >= self.min_rel_std * ba) & (sb >= self.min_rel_std * bb)
+            sc = np.where(moved, sc, 0.0)
+        return np.where(np.isfinite(z), sc, np.nan)
+
+    def _aggregate(self, M: np.ndarray) -> np.ndarray:
+        if M.shape[1] == 0:
+            return np.full(M.shape[0], np.nan)
+        allnan = np.isnan(M).all(axis=1)
+        M0 = np.nan_to_num(M, nan=0.0)
+        if self.combine == "max":
+            out = M0.max(axis=1)
+        else:
+            k = max(1, int(np.ceil(self.top_frac * M.shape[1])))
+            out = -np.sort(-M0, axis=1)[:, :k].mean(axis=1)
+        out[allnan] = np.nan
+        return out
 
     def fit(self, X):
         self._baseline = self._base(as_frame(X))
@@ -275,21 +380,19 @@ class CorrelationBreak(BaseDetector):
     def pair_scores(self, X) -> pd.DataFrame:
         df = as_frame(X)
         base = self._baseline if self.is_fitted else self._base(df)
-        out = {}
-        for (a, b), bs in base.items():
-            z, sa, sb = self._rolling(df, a, b)
-            sc = np.sign(bs["z"]) * (bs["z"] - z) / bs["scale"]  # loss of |correlation| only
-            sc = sc.clip(lower=0)
-            if self.min_rel_std:
-                moved = (sa >= self.min_rel_std * max(bs["sa"], 1e-12)) & (sb >= self.min_rel_std * max(bs["sb"], 1e-12))
-                sc = sc.where(moved, 0.0)
-            out[f"{a}~{b}"] = sc.reindex(df.index)
-        return pd.DataFrame(out, index=df.index)
+        if not base["pairs"]:
+            return pd.DataFrame(index=df.index)
+        M = self._pair_matrix(self._prep(df), base)
+        return pd.DataFrame(M, index=df.index, columns=[f"{a}~{b}" for a, b in base["pairs"]])
 
     def _score_frame(self, df: pd.DataFrame) -> pd.Series:
-        ps = self.pair_scores(df)
-        if ps.empty:
+        base = self._baseline if self.is_fitted else self._base(df)
+        if not base["pairs"]:
             return pd.Series(np.nan, index=df.index, name="score")
-        return ps.max(axis=1).rename("score")
+        raw = self._aggregate(self._pair_matrix(self._prep(df), base))
+        if self.combine != "max" and base.get("agg") is not None:
+            med, sc = base["agg"]
+            raw = (raw - med) / max(sc, 1e-9)
+        return pd.Series(raw, index=df.index, name="score")
 
     explain = pair_scores

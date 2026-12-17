@@ -126,7 +126,7 @@ class KustoSource:
         s = self.schema
         q = f"| where {s.ts_time} between (t0 .. t1) and {s.ts_tag} in (tags)"
         if s.ts_quality:
-            good = ", ".join(repr(g) if isinstance(g, str) else str(g) for g in s.good_quality)
+            good = ", ".join(_kql_str(g) for g in s.good_quality)  # compared as strings after tostring()
             q += f"\n| where tostring({s.ts_quality}) in ({good})"
         return q
 
@@ -207,6 +207,11 @@ class KustoSource:
         ing = QueuedIngestClient(_auth(self.ingest_uri, self.auth, **self.auth_kw))
         ing.ingest_from_dataframe(df.reset_index(), ingestion_properties=IngestionProperties(
             database=self.database, table=table))
+
+
+def _kql_str(v: Any) -> str:
+    """A KQL string literal (single quotes, escaped)."""
+    return "'" + str(v).replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
 def _ts(t: Any) -> pd.Timestamp:

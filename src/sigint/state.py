@@ -12,6 +12,11 @@ to :meth:`Monitor.process` with new data:
    streaming detectors continue from their saved state,
 4. saves the new state.
 
+State is saved in sigint's versioned, pickle-free format
+(:mod:`sigint.serialization`), so a shared store cannot be used to run code and
+a library upgrade does not silently break saved monitors. Older pickled state
+is refused unless you opt in; :func:`migrate_store` converts a trusted store.
+
 So a nightly batch job, a 1-minute polling loop and a streaming service can
 all share the same state, and a restart loses nothing.
 
@@ -22,15 +27,16 @@ Stores: :class:`MemoryStore`, :class:`FileStore` (directory of files),
 
 from __future__ import annotations
 
-import pickle
 import sqlite3
 import threading
 import time
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
+from . import serialization
 from .base import DetectionResult, StreamingDetector
 from .pipeline import Pipeline
 
@@ -160,6 +166,28 @@ def make_store(url: str | None) -> StateStore:
     return FileStore(url)
 
 
+def migrate_store(store: StateStore) -> dict[str, str]:
+    """Rewrite every legacy pickled monitor in a *trusted* store in the versioned format.
+
+    Returns ``{series_id: "migrated" | "current" | "failed: ..."}``. Only run this on a
+    store whose contents you trust: it loads the old pickles to convert them.
+    """
+    out = {}
+    for key in store.keys():
+        raw = store.get(key)
+        if raw is None:
+            continue
+        if not serialization.is_legacy_pickle(raw):
+            out[key] = "current"
+            continue
+        try:
+            store.put(key, serialization.dumps(serialization.loads(raw, allow_pickle=True)))
+            out[key] = "migrated"
+        except Exception as e:  # report and carry on with the rest
+            out[key] = f"failed: {e!r}"[:200]
+    return out
+
+
 class Monitor:
     """Stateful, resumable anomaly monitoring of one series id.
 
@@ -178,6 +206,12 @@ class Monitor:
                 results into open/escalate/close alerts; state is persisted.
     sinks:      where alerts go (not persisted - pass them on every construction).
     keep_recent: rows of recent inputs/scores kept for drift checks and threshold tuning.
+    settle:     allowed lateness (count of rows or a duration such as ``"15min"``). Rows
+                newer than the latest raw timestamp minus ``settle`` are held back
+                until a later call, so values a historian delivers late (PI interface
+                buffering after a comms outage, slow tags beside fast ones) are scored
+                with the rest. Raw values older than what was already scored are only
+                used as context and counted in ``details["late_points"]``.
 
     Also: :meth:`drift_report` (is the model still valid?), :meth:`add_maintenance`
     (suppress scoring in a window), :meth:`label` + :meth:`tune_threshold`
@@ -186,7 +220,8 @@ class Monitor:
 
     def __init__(self, series_id: str, pipeline: Any = None, store: StateStore | None = None,
                  lookback: Any = None, fit_on_first: bool = True, reset: bool = False,
-                 alerts: dict | None = None, sinks: list | None = None, keep_recent: int = 5000):
+                 alerts: dict | None = None, sinks: list | None = None, keep_recent: int = 5000,
+                 allow_pickle: bool | None = None, settle: Any = None):
         self.series_id = series_id
         self.store = store or MemoryStore()
         self.fit_on_first = fit_on_first
@@ -194,7 +229,9 @@ class Monitor:
         self.keep_recent = keep_recent
         raw = None if reset else self.store.get(series_id)
         if raw is not None:
-            self.state = pickle.loads(raw)
+            self.state = serialization.loads(raw, allow_pickle=allow_pickle)
+            if serialization.is_legacy_pickle(raw):
+                self.store.put(series_id, serialization.dumps(self.state))  # migrate on first trusted load
         else:
             if pipeline is None:
                 raise ValueError(f"no saved state for {series_id!r}; a pipeline is required")
@@ -213,6 +250,9 @@ class Monitor:
         self.state.setdefault("labels", [])
         self.state.setdefault("recent", None)
         self.state.setdefault("drift", None)
+        if settle is not None:
+            self.state["settle"] = settle
+        self.state.setdefault("settle", None)
         if alerts is not None and self.state.get("alert_cfg") != alerts:
             self.state["alert_cfg"] = alerts
             self.state.setdefault("alert_state", {})
@@ -223,7 +263,7 @@ class Monitor:
 
     def save(self) -> None:
         self.state["updated"] = time.time()
-        self.store.put(self.series_id, pickle.dumps(self.state))
+        self.store.put(self.series_id, serialization.dumps(self.state))
 
     def fit(self, X: pd.Series | pd.DataFrame) -> Monitor:
         """Fit on known-good history. Also primes the context tail and sets the high-water
@@ -249,7 +289,7 @@ class Monitor:
             if not isinstance(self.pipeline.detector, StreamingDetector):
                 sc = self.pipeline.score_preprocessed(df)
                 ref_scores = sc.max(axis=1) if isinstance(sc, pd.DataFrame) else sc
-            thr = self.pipeline.threshold if isinstance(self.pipeline.threshold, (int, float)) \
+            thr = self.pipeline.current_threshold if isinstance(self.pipeline.current_threshold, (int, float)) \
                 else self.pipeline.detector.default_threshold
             self.state["drift"] = DriftMonitor().fit(inputs, ref_scores, thr)
         except Exception:  # drift tracking is best-effort
@@ -279,7 +319,7 @@ class Monitor:
         if rec is None or "__score__" not in rec:
             return {"changed": False, "reason": "no recent scores"}
         sc = rec["__score__"]
-        cur = self.pipeline.threshold if isinstance(self.pipeline.threshold, (int, float)) \
+        cur = self.pipeline.current_threshold if isinstance(self.pipeline.current_threshold, (int, float)) \
             else self.pipeline.detector.default_threshold
         peaks = {"true": [], "false": []}
         for lab in self.state["labels"]:
@@ -333,6 +373,7 @@ class Monitor:
         new = new[~new.index.duplicated(keep="last")]
         wm = st["watermark"]
         tail = st["tail"]
+        n_late = int((new.index <= wm).sum()) if wm is not None and len(new) else 0
         raw = new if tail is None else pd.concat([tail, new])
         raw = raw[~raw.index.duplicated(keep="last")].sort_index()
 
@@ -341,6 +382,13 @@ class Monitor:
             last_raw = raw.dropna(how="all").index.max()
             df = df[df.index + pd.Timedelta(p.resample["freq"]) <= last_raw]
         emit = df.index > wm if wm is not None else pd.Series(True, index=df.index).to_numpy()
+        settle = st.get("settle")
+        if settle is not None and len(df):
+            if isinstance(settle, (int, float)):
+                emit = emit & (np.arange(len(df)) < len(df) - int(settle))
+            else:
+                last_raw = raw.dropna(how="all").index.max()
+                emit = emit & (df.index <= last_raw - pd.Timedelta(settle))
         emit_idx = df.index[emit]
 
         det = p.detector
@@ -382,6 +430,7 @@ class Monitor:
                 details = {"events": len(ev) if ev is not None else 0}
                 res.details["alerts"] = [a.to_dict() for a in am.update(self.series_id, res, details=details)]
                 st["alert_state"] = am.get_state()
+        res.details["late_points"] = n_late
         st["tail"] = self._trim(raw, st["watermark"])
         self.save()
         return res

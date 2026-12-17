@@ -9,8 +9,9 @@ Conventions
   more anomalous. Scores are roughly "z-like" (about 0-3 normal) unless the
   detector documents otherwise; each detector exposes ``default_threshold``.
 * ``detect`` = ``score`` + threshold -> :class:`DetectionResult`.
-* Every detector can be pickled (``save``/``load``) so fitted models and
-  online state survive across runs. Streaming detectors additionally expose a
+* Every detector can be saved (``save``/``load``, in the versioned pickle-free
+  format of :mod:`sigint.serialization`) so fitted models and online state
+  survive across runs. Streaming detectors additionally expose a
   JSON-friendly ``get_state``/``set_state``.
 """
 
@@ -18,7 +19,6 @@ from __future__ import annotations
 
 import copy
 import inspect
-import pickle
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -143,11 +143,16 @@ class BaseDetector:
 
     # ------------------------------------------------------------------ persistence
     def save(self, path: str | Path) -> None:
-        Path(path).write_bytes(pickle.dumps(self))
+        from .serialization import dumps
+
+        Path(path).write_bytes(dumps(self))
 
     @staticmethod
-    def load(path: str | Path) -> BaseDetector:
-        return pickle.loads(Path(path).read_bytes())
+    def load(path: str | Path, allow_pickle: bool | None = None) -> BaseDetector:
+        """Load a saved detector. Legacy pickles need ``allow_pickle=True`` (trusted files only)."""
+        from .serialization import loads
+
+        return loads(Path(path).read_bytes(), allow_pickle=allow_pickle)
 
 
 class StreamingDetector(BaseDetector):

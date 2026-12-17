@@ -9,6 +9,10 @@ Pulls PI points or AF attributes into pandas, handling:
 * digital/system states ("I/O Timeout", "Shutdown", ...) and ``Good=false``
   values -> NaN (kept in a parallel quality column when requested)
 * Basic, Kerberos or NTLM authentication
+* retries with backoff on connection errors, 429 and 5xx responses
+* :meth:`PIWebAPIClient.poll` keeps a high-water mark *per tag* and re-reads a
+  ``late_window``, so values a PI interface buffers during a comms outage and
+  flushes later (with their original, older timestamps) are still delivered
 
 This module only needs ``requests`` (``pip install sigint-ops[pi]``). Nothing here
 writes to PI
@@ -37,7 +41,8 @@ class PIWebAPIError(RuntimeError):
 
 class PIWebAPIClient:
     def __init__(self, base_url: str, auth: Any = None, username: str | None = None, password: str | None = None,
-                 verify: bool | str = True, timeout: float = 60.0, session: Any = None, max_count: int = 150_000):
+                 verify: bool | str = True, timeout: float = 60.0, session: Any = None, max_count: int = 150_000,
+                 retries: int = 3, backoff: float = 1.0):
         import requests
 
         self.base = base_url.rstrip("/")
@@ -46,6 +51,8 @@ class PIWebAPIClient:
         self.s.headers.update({"Accept": "application/json", "X-Requested-With": "sigint"})
         self.timeout = timeout
         self.max_count = max_count
+        self.retries = retries
+        self.backoff = backoff
         if auth == "kerberos":
             from requests_kerberos import OPTIONAL, HTTPKerberosAuth  # type: ignore
 
@@ -61,12 +68,31 @@ class PIWebAPIClient:
         self._webids: dict[str, str] = {}
 
     # ------------------------------------------------------------------ http
+    def _request(self, method: str, url: str, **kw) -> Any:
+        """One HTTP call, retried on connection errors, 429 and 5xx (not on other 4xx)."""
+        import time
+
+        last: Exception | None = None
+        for attempt in range(self.retries + 1):
+            try:
+                r = getattr(self.s, method)(url, timeout=self.timeout, **kw)
+            except Exception as e:  # requests.ConnectionError, Timeout, ...
+                if not _transient(e):
+                    raise
+                last = e
+            else:
+                if r.status_code < 400:
+                    return r
+                if r.status_code != 429 and r.status_code < 500:
+                    raise PIWebAPIError(f"{r.status_code} {url}: {r.text[:300]}")
+                last = PIWebAPIError(f"{r.status_code} {url}: {r.text[:300]}")
+            if attempt < self.retries:
+                time.sleep(self.backoff * 2 ** attempt)
+        raise last if isinstance(last, PIWebAPIError) else PIWebAPIError(f"{url}: {last!r}")
+
     def _get(self, path: str, params: Any = None) -> dict:
         url = path if path.startswith("http") else f"{self.base}/{path.lstrip('/')}"
-        r = self.s.get(url, params=params, timeout=self.timeout)
-        if r.status_code >= 400:
-            raise PIWebAPIError(f"{r.status_code} {url}: {r.text[:300]}")
-        return r.json()
+        return self._request("get", url, params=params).json()
 
     # ------------------------------------------------------------------ lookup
     def webid(self, path: str) -> str:
@@ -88,9 +114,7 @@ class PIWebAPIClient:
 
     def _post(self, path: str, body: Any, params: Any = None) -> None:
         url = f"{self.base}/{path.lstrip('/')}"
-        r = self.s.post(url, json=body, params=params, timeout=self.timeout)
-        if r.status_code >= 400:
-            raise PIWebAPIError(f"{r.status_code} {url}: {r.text[:300]}")
+        self._request("post", url, json=body, params=params)
 
     # ------------------------------------------------------------------ write-back (opt-in)
     def write_value(self, path: str, value: float, timestamp: Any = None) -> None:
@@ -177,7 +201,7 @@ class PIWebAPIClient:
         wids = [self.webid(p) for p in paths]
         res = self._get("streamsets/value", [("webId", w) for w in wids])
         out = {}
-        for p, item in zip(paths, res.get("Items", []), strict=False):
+        for p, item in _match_items(paths, wids, res.get("Items", [])):
             s = self.items_to_series([item["Value"]], name=p)
             out[p] = (s.index[0], float(s.iloc[0])) if len(s) else (pd.NaT, np.nan)
         return out
@@ -190,7 +214,7 @@ class PIWebAPIClient:
             wids = [self.webid(p) for p in group]
             res = self._get("streamsets/recorded", [("webId", w) for w in wids] + [
                 ("startTime", _fmt(start)), ("endTime", _fmt(end)), ("maxCount", self.max_count)])
-            for p, item in zip(group, res.get("Items", []), strict=False):
+            for p, item in _match_items(group, wids, res.get("Items", [])):
                 items = item.get("Items", [])
                 if len(items) >= self.max_count:  # truncated: fall back to paged single-tag read
                     series.append(self.recorded(p, start, end))
@@ -204,25 +228,74 @@ class PIWebAPIClient:
         res = self._get("streamsets/interpolated", [("webId", w) for w in wids] + [
             ("startTime", _fmt(start)), ("endTime", _fmt(end)), ("interval", interval)])
         cols = [self.items_to_series(item.get("Items", []), name=p)
-                for p, item in zip(paths, res.get("Items", []), strict=False)]
+                for p, item in _match_items(paths, wids, res.get("Items", []))]
         return pd.concat(cols, axis=1) if cols else pd.DataFrame()
 
-    def poll(self, paths: list[str], every: float = 60.0, start: Any = None) -> Iterator[pd.DataFrame]:
-        """Yield new raw values for ``paths`` every ``every`` seconds (simple streaming source).
+    def poll(self, paths: list[str], every: float = 60.0, start: Any = None, late_window: Any = "1h",
+             max_polls: int | None = None, clock: Any = None, sleep: Any = None) -> Iterator[pd.DataFrame]:
+        """Yield new raw values for ``paths`` every ``every`` seconds (a simple streaming source).
 
-        Pair with :class:`sigint.Monitor` which de-duplicates overlap, so it is
-        safe that each poll re-reads a little history.
+        Each poll re-reads from ``late_window`` before the *oldest* per-tag
+        high-water mark, so values that arrive late with their original
+        timestamps (PI interface buffering after a comms outage, slow
+        exception-reported tags next to fast ones) are not skipped. Values
+        already yielded are not yielded again. The frame's ``attrs["late"]``
+        counts values older than their tag's previous high-water mark; pair with
+        :class:`sigint.Monitor` (its ``settle`` option waits for late data
+        before scoring). Values later than ``late_window`` are lost: size it to
+        your longest expected outage.
         """
         import time
 
-        last = pd.Timestamp(start) if start is not None else pd.Timestamp.now(tz="UTC") - pd.Timedelta(seconds=every)
-        while True:
-            now = pd.Timestamp.now(tz="UTC")
-            df = self.recorded_frame(paths, start=last - pd.Timedelta(seconds=every), end=now)
-            if len(df):
-                yield df
-                last = df.index.max()
-            time.sleep(every)
+        clock = clock or (lambda: pd.Timestamp.now(tz="UTC"))
+        sleep = sleep or time.sleep
+        late = pd.Timedelta(late_window)
+        first = pd.Timestamp(start) if start is not None else clock() - pd.Timedelta(seconds=every)
+        if first.tzinfo is None:
+            first = first.tz_localize("UTC")
+        hw: dict[str, pd.Timestamp] = {p: first for p in paths}  # per-tag newest timestamp seen
+        seen: dict[str, set] = {p: set() for p in paths}  # timestamps already yielded inside the late window
+        n = 0
+        while max_polls is None or n < max_polls:
+            n += 1
+            now = clock()
+            read_from = min(hw.values()) - late
+            df = self.recorded_frame(paths, start=read_from, end=now)
+            parts, n_late = [], 0
+            for p in paths:
+                if p not in df:
+                    continue
+                col = df[p].dropna() if df[p].notna().any() else df[p].iloc[:0]
+                col = col[col.index >= first]  # nothing from before ``start``
+                col = col[[t not in seen[p] for t in col.index]] if len(col) else col
+                if not len(col):
+                    continue
+                n_late += int((col.index <= hw[p]).sum())
+                seen[p].update(col.index)
+                hw[p] = max(hw[p], col.index.max())
+                cutoff = hw[p] - late
+                seen[p] = {t for t in seen[p] if t >= cutoff}
+                parts.append(col.rename(p))
+            if parts:
+                out = pd.concat(parts, axis=1, sort=True)
+                out.attrs["late"] = n_late
+                yield out
+            if max_polls is None or n < max_polls:
+                sleep(every)
+
+
+def _transient(e: Exception) -> bool:
+    name = type(e).__name__
+    return name in ("ConnectionError", "Timeout", "ReadTimeout", "ConnectTimeout", "ChunkedEncodingError") or \
+        isinstance(e, (ConnectionError, TimeoutError))
+
+
+def _match_items(paths: list[str], wids: list[str], items: list[dict]) -> list[tuple[str, dict]]:
+    """Pair streamset items with the requested paths by WebId (falling back to order)."""
+    by_wid = {it.get("WebId"): it for it in items if it.get("WebId")}
+    if by_wid and all(w in by_wid for w in wids):
+        return [(p, by_wid[w]) for p, w in zip(paths, wids, strict=True)]
+    return list(zip(paths, items, strict=False))
 
 
 def _fmt(t: Any) -> str:

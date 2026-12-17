@@ -8,11 +8,39 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .base import BaseDetector, DetectionResult, resolve_threshold
+from .base import BaseDetector, DetectionResult, StreamingDetector, resolve_threshold
 from .preprocessing import clean_pi_values, operating_mask, resample
 from .registry import create_detector
-from .thresholds import make_threshold
+from .thresholds import AlertRateThreshold, make_threshold
 from .utils import as_frame
+
+#: default alert budget for a fitted pipeline: about one alert per week per monitor on normal data
+DEFAULT_ALERTS_PER_DAY = 1.0 / 7
+
+
+def fit_with_calibration_scores(detector: BaseDetector, X: pd.Series | pd.DataFrame, holdout: float = 0.3,
+                                min_holdout_rows: int = 200) -> pd.Series:
+    """Fit ``detector`` on ``X`` and return scores of ``X`` fit for calibrating a threshold.
+
+    Detectors that learn a model (``requires_fit``) score their own training data
+    too kindly, so a copy is fitted on the first ``1 - holdout`` of ``X`` and the
+    rest is scored out of sample; the detector itself is then fitted on all of
+    ``X``. Streaming detectors return the scores from their warm-up pass, and
+    causal rolling detectors score ``X`` directly.
+    """
+    if isinstance(detector, StreamingDetector):
+        detector.reset()
+        sc = detector.score(X)
+        detector._fitted = True
+    elif detector.requires_fit and len(X) * holdout >= min_holdout_rows:
+        cut = int(len(X) * (1 - holdout))
+        probe = detector.clone().fit(X.iloc[:cut])
+        sc = probe.score(X).iloc[cut:]
+        detector.fit(X)
+    else:
+        detector.fit(X)
+        sc = detector.score(X)
+    return sc.max(axis=1) if isinstance(sc, pd.DataFrame) else sc
 
 
 class Pipeline:
@@ -37,8 +65,11 @@ class Pipeline:
 
     def __init__(self, detector: Any, resample: dict | None = None, columns: list[str] | None = None,
                  operating: str | None = None, threshold: Any = None, events: dict | None = None,
-                 clean: bool = True, suppress: list[dict] | None = None, detrend: Any = None):
+                 clean: bool = True, suppress: list[dict] | None = None, detrend: Any = None,
+                 alerts_per_day: float | None = DEFAULT_ALERTS_PER_DAY):
         self.detector: BaseDetector = create_detector(detector)
+        self.alerts_per_day = alerts_per_day
+        self.calibrated_threshold: AlertRateThreshold | None = None
         self.resample = resample
         self.columns = columns
         self.operating = operating
@@ -49,7 +80,7 @@ class Pipeline:
         self.detrend = detrend
         self._config = {"detector": detector if isinstance(detector, (str, dict)) else None, "resample": resample,
                         "columns": columns, "operating": operating, "threshold": threshold, "events": events,
-                        "clean": clean, "suppress": suppress, "detrend": detrend}
+                        "clean": clean, "suppress": suppress, "detrend": detrend, "alerts_per_day": alerts_per_day}
 
     # ------------------------------------------------------------------ config
     @classmethod
@@ -80,19 +111,45 @@ class Pipeline:
         return sub
 
     def fit(self, X: pd.Series | pd.DataFrame) -> Pipeline:
+        """Fit the detector on known-good history and, unless a threshold was given, set the
+        threshold from the alert budget (``alerts_per_day``, default one a week) on that history.
+
+        The detector's ``default_threshold`` is the floor, so calibration only raises thresholds."""
         df = self.preprocess(X)
         mask = operating_mask(df, self.operating)
-        self.detector.fit(self._inputs(df[mask]))
+        inputs = self._inputs(df[mask])
+        auto = self.threshold is None and self.alerts_per_day
+        if not auto and not isinstance(self.threshold, AlertRateThreshold):
+            self.detector.fit(inputs)
+            return self
+        sc = fit_with_calibration_scores(self.detector, inputs)
+        thr = self.threshold if isinstance(self.threshold, AlertRateThreshold) else AlertRateThreshold(
+            per_day=float(self.alerts_per_day), merge_gap=self.events.get("merge_gap"),
+            min_duration=self.events.get("min_duration"), floor=float(self.detector.default_threshold))
+        if self.suppress:
+            sc = self._apply_suppress(sc)
+        try:
+            thr.calibrate(sc)
+            self.calibrated_threshold = thr
+        except ValueError:  # too little or no time-indexed history: keep the detector default
+            self.calibrated_threshold = None
         return self
 
-    def score_preprocessed(self, df: pd.DataFrame) -> pd.Series | pd.DataFrame:
-        scores = self.detector.score(self._inputs(df))
-        if self.operating:
-            mask = operating_mask(df, self.operating)
-            scores = scores.where(mask.reindex(scores.index).to_numpy() if isinstance(scores, pd.Series)
-                                  else mask.reindex(scores.index), 0.0)
+    @property
+    def current_threshold(self) -> Any:
+        """What ``detect`` will use: an explicit threshold, else the calibrated one, else the detector default."""
+        if self.threshold is not None and not isinstance(self.threshold, AlertRateThreshold):
+            return self.threshold
+        cal = getattr(self, "calibrated_threshold", None)
+        if cal is not None and cal.value_ is not None:
+            return cal.value_
+        return self.detector.default_threshold
+
+    def _apply_suppress(self, scores: pd.Series | pd.DataFrame) -> pd.Series | pd.DataFrame:
         for w in self.suppress or []:  # maintenance / known-outage windows
             idx = scores.index
+            if not isinstance(idx, pd.DatetimeIndex):
+                continue
             tz = getattr(idx, "tz", None)
             a, b = pd.Timestamp(w["start"]), pd.Timestamp(w["end"])
             if tz is not None:
@@ -104,10 +161,17 @@ class Pipeline:
                 scores.loc[m] = 0.0
         return scores
 
+    def score_preprocessed(self, df: pd.DataFrame) -> pd.Series | pd.DataFrame:
+        scores = self.detector.score(self._inputs(df))
+        if self.operating:
+            mask = operating_mask(df, self.operating)
+            scores = scores.where(mask.reindex(scores.index).to_numpy() if isinstance(scores, pd.Series)
+                                  else mask.reindex(scores.index), 0.0)
+        return self._apply_suppress(scores)
+
     def detect_preprocessed(self, df: pd.DataFrame) -> DetectionResult:
         scores = self.score_preprocessed(df)
-        thr_spec = self.threshold if self.threshold is not None else self.detector.default_threshold
-        thr = resolve_threshold(thr_spec, scores)
+        thr = resolve_threshold(self.current_threshold, scores)
         res = DetectionResult(scores=scores, flags=scores > thr, threshold=thr)
         last = getattr(self.detector, "_last_details", None)
         if last is not None:
@@ -142,7 +206,7 @@ class Pipeline:
 
     def _detector_lookback(self) -> Any:
         d = self.detector
-        for attr in ("window", "detrend_window"):
+        for attr in ("window", "window_", "detrend_window"):
             w = getattr(d, attr, None)
             if w is not None:
                 if isinstance(w, (int, np.integer)):

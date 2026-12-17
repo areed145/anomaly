@@ -18,6 +18,7 @@ from .detectors import __all__ as _det_all
 from .discovery import ProcessMap, discover, infer_running
 from .drift import DriftMonitor
 from .ensemble import Ensemble
+from .fleet import Fleet, FleetResult
 from .forecast import SetpointForecaster
 from .metadata_qc import qc_mapping
 from .pipeline import Pipeline
@@ -26,8 +27,8 @@ from .production import infer_on_status, virtual_well_tests
 from .regime import RegimeAware, RegimeModel
 from .registry import REGISTRY, create_detector, describe_detectors, register
 from .spectral import SpectralChange
-from .state import FileStore, MemoryStore, Monitor, RedisStore, SQLiteStore, StateStore, make_store
-from .thresholds import POTThreshold, QuantileThreshold, RobustThreshold, StaticThreshold, make_threshold
+from .state import FileStore, MemoryStore, Monitor, RedisStore, SQLiteStore, StateStore, make_store, migrate_store
+from .thresholds import AlertRateThreshold, POTThreshold, QuantileThreshold, RobustThreshold, StaticThreshold, make_threshold
 
 __version__ = "0.1.0"
 
@@ -39,5 +40,6 @@ __all__ = [
     "StateStore", "StaticThreshold", "StreamingDetector", "clean_pi_values", "create_detector",
     "describe_detectors", "find_gaps", "infer_sampling", "long_to_wide", "make_store", "make_threshold",
     "operating_mask", "register", "resample", "ProcessMap", "discover", "infer_running", "qc_mapping",
-    "infer_on_status", "virtual_well_tests", *_det_all,
+    "infer_on_status", "virtual_well_tests", "AlertRateThreshold", "Fleet", "FleetResult", "migrate_store",
+    *_det_all,
 ]

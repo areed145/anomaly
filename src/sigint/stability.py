@@ -1,0 +1,100 @@
+"""How far to trust each module: ``stable``, ``beta`` or ``experimental``.
+
+* **stable** - core detection path. Covered by unit tests and checked against
+  public benchmarks (TSB-AD, UCR, Tennessee Eastman, SKAB, NAB) in CI. The API
+  changes only with a deprecation.
+* **beta** - tested and used in the examples, but either validated only on
+  simulated data or its API may still change.
+* **experimental** - domain calculations checked only against the library's
+  own simulator, with lower test coverage, and physics assumptions not yet
+  confirmed on field data. Treat outputs as leads to investigate, not numbers
+  to report.
+
+``sigint stability`` (CLI) and :func:`stability_table` list them. A module
+moves up a tier when it gains public or field validation and the tests to
+match.
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+
+STABLE, BETA, EXPERIMENTAL = "stable", "beta", "experimental"
+
+#: module (relative to ``sigint``) -> (tier, why)
+STABILITY: dict[str, tuple[str, str]] = {
+    # core detection path
+    "base": (STABLE, "core API"),
+    "pipeline": (STABLE, "core API; alert-budget calibration checked on public benchmarks"),
+    "preprocessing": (STABLE, "PI cleaning and time-weighted resampling; unit tested"),
+    "state": (STABLE, "monitor persistence; unit tested"),
+    "serialization": (STABLE, "versioned state format; round-trip tested for every detector"),
+    "thresholds": (STABLE, "unit tested; alert-rate calibration checked on benchmarks"),
+    "metrics": (STABLE, "VUS matches the TSB-AD reference implementation exactly"),
+    "registry": (STABLE, "core API"),
+    "ensemble": (STABLE, "benchmarked"),
+    "alerts": (STABLE, "unit tested"),
+    "utils": (STABLE, "internal helpers"),
+    "stability": (STABLE, "this table"),
+    "detectors.univariate": (STABLE, "benchmarked on NAB / TSB-AD / UCR"),
+    "detectors.multivariate": (STABLE, "benchmarked on SKAB / TEP / TSB-AD-M"),
+    "detectors.streaming": (STABLE, "benchmarked; state round-trip tested"),
+    # tested, simulator-validated or API still moving
+    "detectors.subsequence": (BETA, "new; strong on NAB, full TSB-AD run pending"),
+    "detectors.kalman": (BETA, "benchmarked on NAB; sensor fusion simulator-only"),
+    "detectors.proxy": (BETA, "simulator-validated"),
+    "changepoint": (BETA, "BOCPD benchmarked; PELT unit tested"),
+    "drift": (BETA, "unit tested"),
+    "regime": (BETA, "simulator-validated"),
+    "forecast": (BETA, "simulator-validated"),
+    "spectral": (BETA, "simulator-validated"),
+    "discovery": (BETA, "simulator-validated; API may change"),
+    "metadata_qc": (BETA, "simulator-validated"),
+    "templates": (BETA, "simulator-validated; templates will grow"),
+    "alarms": (BETA, "ISA-18.2 KPIs unit tested"),
+    "alarm_floods": (BETA, "simulator-validated"),
+    "loops": (BETA, "simulator-validated"),
+    "diagnose": (BETA, "simulator-validated; narration needs an API key"),
+    "health": (BETA, "simulator-validated"),
+    "soft_sensors": (BETA, "simulator-validated"),
+    "equipment": (BETA, "standard correlations; simulator-validated"),
+    "fleet": (BETA, "new; scale-tested to 2,000 monitors"),
+    "connectors.pi_webapi": (BETA, "tested against a fake PI Web API; needs field confirmation"),
+    "connectors.kusto": (BETA, "tested against a fake Kusto client; needs field confirmation"),
+    "connectors.files": (BETA, "thin wrappers"),
+    "service.app": (BETA, "REST API may change"),
+    "service.core": (BETA, "REST/MCP shared layer"),
+    "service.mcp_server": (BETA, "MCP tool set may change"),
+    "cli": (BETA, "commands may change"),
+    "benchmarks.datasets": (BETA, "benchmark tooling"),
+    "benchmarks.run": (BETA, "benchmark tooling"),
+    "synthetic": (BETA, "test data generator"),
+    "scenarios": (BETA, "test data generator"),
+    # oil and gas calculations checked only against our own simulator
+    "production": (EXPERIMENTAL, "simulator-only; 57% coverage"),
+    "deferment": (EXPERIMENTAL, "simulator-only; 59% coverage"),
+    "leaks": (EXPERIMENTAL, "simulator-only; 54% coverage"),
+    "energy": (EXPERIMENTAL, "simulator-only; 68% coverage"),
+    "emissions": (EXPERIMENTAL, "simulator-only; 70% coverage; not for regulatory reporting"),
+    "flow_assurance": (EXPERIMENTAL, "simulator-only; correlations unconfirmed on field data"),
+    "air": (EXPERIMENTAL, "simulator-only"),
+    "batch": (EXPERIMENTAL, "simulator-only"),
+}
+
+
+def tier(module: str) -> str:
+    """Tier of ``module`` (``"leaks"``, ``"sigint.leaks"`` or a submodule such as ``"scenarios.wells"``)."""
+    name = module.removeprefix("sigint.")
+    while name:
+        if name in STABILITY:
+            return STABILITY[name][0]
+        name = name.rpartition(".")[0]
+    return BETA
+
+
+def stability_table() -> pd.DataFrame:
+    order = {STABLE: 0, BETA: 1, EXPERIMENTAL: 2}
+    rows = [{"module": f"sigint.{m}", "tier": t, "why": why} for m, (t, why) in STABILITY.items()]
+    df = pd.DataFrame(rows)
+    return df.sort_values(["tier", "module"], key=lambda c: c.map(order) if c.name == "tier" else c) \
+        .reset_index(drop=True)

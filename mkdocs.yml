@@ -114,6 +114,8 @@ nav:
       - Detectors: reference/detectors.md
       - REST endpoints: reference/rest.md
       - Asset templates: reference/templates.md
+      - Benchmarks: reference/benchmarks.md
+      - Module stability: reference/stability.md
 
 validation:
   anchors: warn

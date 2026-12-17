@@ -6,7 +6,7 @@ Every detector can be named in a pipeline config (`{"name": ..., "params": {...}
 |---|---|---|---|
 | `bocpd` | streaming | one | Online Bayesian change point detection (Gaussian with unknown mean and variance). |
 | `changepoint` | batch | one | Offline change points (PELT). Score is the size of each change at its first sample, 0 elsewhere. |
-| `correlation_break` | batch | multi | Detect when tags that normally move together stop doing so. |
+| `correlation_break` | batch | multi | Detect when tags that normally move together stop doing so (or start to). |
 | `cusum` | batch | one | Two-sided tabular CUSUM for small persistent shifts and drifts. |
 | `ensemble` | batch | multi | Run several detectors and combine their scores. |
 | `ewma` | batch | one | Time-aware EWMA control chart. |
@@ -31,6 +31,8 @@ Every detector can be named in a pipeline config (`{"name": ..., "params": {...}
 | `streaming_flatline` | streaming | one | Online stuck-sensor detector. Score = time (or samples) since the value last changed / min_duration. |
 | `streaming_mahalanobis` | streaming | multi | Online multivariate detector: exponentially weighted mean and covariance. |
 | `streaming_robust_z` | streaming | one | Online rolling median / IQR z-score over the last ``window`` samples (O(window) per update). |
+| `sub_iforest` | batch | one | Isolation forest on sliding windows (Sub-IForest). |
+| `sub_pca` | batch | one | PCA reconstruction error of sliding windows (Sub-PCA). |
 
 ## Parameters
 
@@ -48,9 +50,9 @@ Parameters: `penalty=None`, `model='meanvar'`, `min_size=10`
 
 ### `correlation_break`
 
-Detect when tags that normally move together stop doing so.
+Detect when tags that normally move together stop doing so (or start to).
 
-Parameters: `window=60`, `min_abs_corr=0.5`, `min_periods=None`, `pairs=None`, `min_rel_std=0.2`
+Parameters: `window=60`, `min_abs_corr=0.5`, `min_periods=None`, `pairs=None`, `min_rel_std=0.2`, `direction='both'`, `diff=False`, `combine='max'`, `top_frac=0.1`, `max_pairs=2000`
 
 ### `cusum`
 
@@ -195,4 +197,16 @@ Parameters: `halflife=200`, `warmup=50`, `columns=None`, `clip=6.0`, `ridge=1e-0
 Online rolling median / IQR z-score over the last ``window`` samples (O(window) per update).
 
 Parameters: `window=100`, `min_periods=20`, `direction='both'`, `scale_floor=1e-09`
+
+### `sub_iforest`
+
+Isolation forest on sliding windows (Sub-IForest).
+
+Parameters: `window=None`, `n_estimators=100`, `align='end'`, `limit_quantile=0.995`, `random_state=0`, `max_samples='auto'`
+
+### `sub_pca`
+
+PCA reconstruction error of sliding windows (Sub-PCA).
+
+Parameters: `window=None`, `n_components=0.95`, `align='end'`, `limit_quantile=0.995`
 

@@ -12,9 +12,9 @@ compressor_station: 30 tags, 8640 rows (2026-06-01 00:00:00 .. 2026-06-30 23:55:
 =============================================================================================
 1. Polytropic efficiency per unit (from P and T only; flow and power give overall efficiency)
 =============================================================================================
-U1: efficiency below its load-adjusted curve from 06-13 12:00
+U1: efficiency below its load-adjusted curve from 06-13 15:00
 U1: median eta_poly first week 0.797, last 3 days 0.798
-U2: efficiency below its load-adjusted curve from 06-17 07:00
+U2: efficiency below its load-adjusted curve from 06-17 11:00
 U2: median eta_poly first week 0.779, last 3 days 0.717
 U3: efficiency below its load-adjusted curve from 06-27 08:00
 U3: median eta_poly first week 0.737, last 3 days 0.735
@@ -48,7 +48,7 @@ Scorecard (equipment-health faults)
 ===================================
                  id        kind            type  detected    delay
             u1_trip       fault       unit_trip      True 00:02:00
-     u2_degradation       fault efficiency_loss      True 19:00:00
+     u2_degradation       fault efficiency_loss      True 23:00:00
 aftercooler_fouling       fault         fouling      True 00:00:00
     filter_plugging       fault        plugging      True 00:00:00
       filter_change operational     maintenance     False      NaN

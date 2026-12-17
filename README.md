@@ -35,8 +35,15 @@ It is a Python library first, with the same functions exposed as a REST service,
   - **Soft sensors:** trained on lab samples.
   - **Energy:** baselines and load sharing.
   - **Emissions:** flaring, unlit flares, tank venting, methane and CO2e.
-* **Tested.** Thirteen simulated oil and gas scenarios with ground truth, public benchmarks (NAB, SKAB, Tennessee Eastman)
-  and unit tests.
+* **Alert budgets, not magic numbers.** A fitted pipeline sets its threshold so normal history would give about one
+  alert a week per monitor (configurable), never below the detector's default.
+* **Fleet scale.** `Fleet` runs thousands of monitors across worker processes against one shared store.
+* **Safe, versioned state.** Monitor state is compressed JSON plus numpy arrays, not pickle, so a shared store can't
+  be used to run code and upgrades don't silently break saved models.
+* **Tested.** Public benchmarks, not our own simulators, decide defaults: Tennessee Eastman, SKAB and NAB today, with
+  loaders for TSB-AD and the UCR archive, all scored with VUS-PR. A fixed subset gates every pull request. Thirteen simulated oil and gas scenarios with ground truth are smoke
+  tests only, and unit tests cover the rest. Every module is marked
+  [stable, beta or experimental](docs/reference/stability.md).
 
 ## Install
 
@@ -91,9 +98,13 @@ Metadata is rarely clean, so check the mapping first with `qc_mapping` (see [Met
 
 | Module | What it does |
 |---|---|
-| `detectors` | Univariate, multivariate, Kalman, proxy / soft sensor, sensor fusion and streaming detectors. Run `sigint list` for the catalogue. |
+| `detectors` | Univariate, sub-sequence (Sub-PCA, Sub-IForest), multivariate, Kalman, proxy / soft sensor, sensor fusion and streaming detectors. Run `sigint list` for the catalogue. |
 | `pipeline.Pipeline` | Resampling (time-weighted for PI), cleaning, operating filter, detrend, detector, threshold and event grouping. Can be built from a config dict. |
 | `state.Monitor` | Resumable, persisted monitoring per series id. Also handles maintenance windows, labels, threshold tuning and drift reports. |
+| `fleet.Fleet` | Fits and runs many monitors across worker processes against one shared store; one failing monitor doesn't stop the run. |
+| `thresholds` | Static, quantile, robust, peaks-over-threshold and `AlertRateThreshold` (the alert budget a fitted pipeline uses by default). |
+| `serialization` | The versioned, pickle-free format for saved detectors and monitor state; `migrate_store` converts older pickled state. |
+| `stability` | Which modules are stable, beta or experimental. |
 | `templates.AssetMonitor` | Template plus tag map gives a set of monitors for one asset, with forecasts and diagnosis. |
 | `discovery` | `discover`, `classify_tags`, `find_loops`, `lead_lag`, `granger`, `cluster_tags`, `rank_key_variables`, `fit_fopdt`, `identify_loop` and `infer_running`. |
 | `production` | `infer_on_status`, `step_tests`, `virtual_well_tests`, `reallocate_lift_gas`, `facility_step_noise` and `plan_step_tests`. |
@@ -176,18 +187,18 @@ nothing. Planned changes (setpoint moves, workovers, shutdowns) should not alarm
 | Example | Scenario | Recall | False events | Notes |
 |---|---|---|---|---|
 | `01_quickstart` | 3-stage compressor | n/a | n/a | discovery, one detector, stateful monitor |
-| `10_three_stage_compressor` | 49 tags, 30 s | 100% (5/5) | 4 | discovery-suggested monitors + compressor template; planned changes not alarmed |
+| `10_three_stage_compressor` | 49 tags, 30 s | 100% (5/5) | 1 | discovery-suggested monitors + compressor template; planned changes not alarmed |
 | `11_well_decline` | 4 years daily, Arps decline | 100% | 1 | the workover is flagged (it is a real change) |
-| [`12_gas_lift_field`](examples/12_gas_lift_field.ipynb) 📓 | 24 wells, ~15 min polls, compression upset | 100% | 10 | spectral heading detection; virtual well tests ±12% vs ±14% for stale tests (7 of 24 wells informed) |
-| `13_pump_train` | vibration bands, impeller wear, cavitation | 100% | 3 | the coupling job is flagged as a change |
-| `14_esp_wells` | 8 ESPs, 15 min, daily runs | 100% | 54 | the template is noisy on healthy wells; the ESP-03 shut-in is alarmed |
+| [`12_gas_lift_field`](examples/12_gas_lift_field.ipynb) 📓 | 24 wells, ~15 min polls, compression upset | 100% | 0 | spectral heading detection; virtual well tests ±12% vs ±14% for stale tests (7 of 24 wells informed) |
+| `13_pump_train` | vibration bands, impeller wear, cavitation | 100% | 0 | the coupling job is flagged as a change |
+| `14_esp_wells` | 8 ESPs, 15 min, daily runs | 100% | 12 | the template is still noisy on healthy wells; the ESP-03 shut-in is alarmed |
 | `15_allocation` | 12-well battery, daily proration | 100% | 0 | virtual tests were worse than the tests here (21% vs 7%) |
 | `16_column_unit` | distillation column, 6 PID loops | 100% | 6 | coordinated setpoint moves not alarmed; the stiction oscillation is found but called "tuning" |
 | [`17_multi_facility`](examples/17_multi_facility.ipynb) 📓 | 3 CPFs, sales header, APC | 100% | 1 | header constraint recognised as one common cause |
 | `18_pipeline_linepack` | receipts, deliveries, line pack | 100% | 1 | the leak is separated from meter drift by the pressure profile; the meter drift is found 2 days late |
 | `19_metadata_qc` | ESP and gas-lift mappings with 6 injected problems each | 12/12 | 2 | both extra flags are the duplicate partner of a wrong-element tag |
 | `20_equipment_health` | 3-unit compressor station | 100% (5/5) | 2 | U2 efficiency loss flagged as it develops; 5 days ahead, filter remaining life predicted the 15 psi limit to within about a day |
-| `21_flow_assurance` | 10-well gas gathering network | 100% (6/6) | 8 | choke erosion vs a bean change, hydrate forming, slugging, Turner loading, flowline restriction |
+| `21_flow_assurance` | 10-well gas gathering network | 100% (6/6) | 4 | choke erosion vs a bean change, hydrate forming, slugging, Turner loading, flowline restriction |
 | `22_leak_detection` | same network, 1.2 MMscfd trunk leak | 100% | 0 | called a leak (not a meter) from the pressures; located at 4.6 mi vs the true 5.0 mi |
 | `23_alarm_floods` | month of alarm journal, 7 floods from 3 causes | 7/7 floods | n/a | root equipment ranked first in 6 of 7, in the top 3 in all; the stuck level valve (no alarm of its own) is found from process data |
 | `24_soft_sensor` | column RVP from lab every 4 h | n/a | n/a | cross-validated R² 0.33 (honest: small lab variance); the bad lab result and the unmeasured feed change both rejected/flagged |
@@ -204,32 +215,63 @@ Run any of them with `python examples/<name>.py`. Most run in under a minute.
 📓 also has a notebook with charts that renders on GitHub (`pip install -e .[notebooks]` to re-run it).
 
 These are simulations, written alongside the code. They show that the methods work and how to wire them, not how
-they will perform on your data. Expect to tune thresholds and event grouping per site.
+they will perform on your data, and they are never used to choose defaults. Expect to tune event grouping per
+site.
+
+Thresholds now come from the alert budget, which cut detections that overlap nothing across the examples from 93
+to 31 with no change in recall. The cost is that some slow faults are flagged later: the gas-lift choke freeze and
+valve failure about 45 minutes later, and the reciprocating compressor's rod-load rise 3.9 days in instead of 2.2.
 
 ## Benchmarks
 
-`sigint benchmark --datasets nab,skab,synthetic` downloads and scores the public sets. Results (mean over cases,
-full table in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)):
+Public benchmarks decide defaults. Our own simulators are smoke tests and are reported separately.
 
-| Dataset | Best detector | AUC-PR | Notes |
-|---|---|---|---|
-| Tennessee Eastman (21 faults) | mahalanobis | 0.973 | detection rate 0.81, false-alarm rate 0.02 |
-| SKAB (34 cases) | mahalanobis | 0.841 | PCA T²/SPE 0.814 |
-| Synthetic industrial | mahalanobis | 0.773 | |
-| NAB (52 univariate) | matrix profile / ensemble | ~0.20 | NAB labels are hard for any unsupervised method |
+```bash
+sigint benchmark --datasets tep,skab,nab            # downloads on first use
+sigint benchmark --datasets tsbad_u_tuning           # choose defaults on TSB-AD's tuning split...
+sigint benchmark --datasets tsbad_u,tsbad_m,ucr      # ...and report on its evaluation split and UCR
+```
+
+Scores are VUS-PR first (the range-based measure the TSB-AD benchmark recommends), then AUC-PR and AUC-ROC. Event
+recall, event precision and false alerts per day use a threshold calibrated on each case's training part to the
+default alert budget. A `random` row shows what each dataset gives for free. Point-adjusted F1 is no longer
+summarised, because it scores even random noise near 1. Full tables are in
+[`benchmarks/RESULTS.md`](benchmarks/RESULTS.md), and the method is described in the
+[benchmarks reference](docs/reference/benchmarks.md).
+
+| Dataset | Best detector | VUS-PR | Random | Notes |
+|---|---|---|---|---|
+| Tennessee Eastman (21 faults) | mahalanobis | 0.981 | 0.856 | detection rate 0.77, false-alarm rate 0.001 at the calibrated threshold |
+| SKAB (34 cases) | mahalanobis | 0.864 | 0.580 | runs are about 20 minutes long, so per-day alert rates are not meaningful |
+| NAB (52 univariate) | sub_iforest | 0.302 | 0.128 | new sub-sequence detectors; the best point detector reaches 0.22 |
+
+TSB-AD (350 univariate and 180 multivariate series, including 70 curated UCR series) and the full UCR archive have
+loaders but have not been run yet. Every pull request runs a fixed subset of Tennessee Eastman, SKAB and NAB and
+fails if VUS-PR or AUC-PR drops by more than 0.02, or false alerts per day rise by more than 25%, against
+[`benchmarks/ci_baseline.json`](benchmarks/ci_baseline.json).
 
 ## Performance
 
 The core is vectorised numpy and pandas. With hundreds of tags, multivariate detectors fit in seconds on a laptop.
 Incremental runs only process new rows plus each detector's lookback. Streaming detectors update per sample in O(1).
-`discover()` resamples to at most 20,000 rows and caps the number of models it fits.
+
+On a 4-core container ([`benchmarks/SCALE.md`](benchmarks/SCALE.md)), `discover()` on 1,000 tags of a week of
+1-minute data takes 28 seconds; the previous release took several minutes. `Fleet` processes a run of 2,000 monitors in about 5
+seconds on 4 workers.
+
+## Stability
+
+`sigint stability` lists every module as **stable** (core detection path, benchmark-checked), **beta** (tested,
+simulator-validated or API still moving) or **experimental** (oil and gas calculations checked only against our own
+simulator: `production`, `deferment`, `leaks`, `energy`, `emissions`, `flow_assurance`, `air`, `batch`). See
+[module stability](docs/reference/stability.md).
 
 ## Layout
 
 ```
 src/sigint/          library (service/ holds the REST app, MCP server and shared core)
 examples/             runnable scenarios with scorecards
-benchmarks/           benchmark results
+benchmarks/           benchmark results, CI baseline and the scale test
 docs/                 MkDocs site: use-case walkthroughs, how it works, screens, reference
 tools/                scripts that generate the docs figures, CLI screenshots and reference pages
 tests/                pytest suite

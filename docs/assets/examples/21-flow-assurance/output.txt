@@ -37,9 +37,8 @@ G09: below critical from 01-16 02:00; rate/critical now 0.47
 ===============================================================
 5. Flowline restrictions (wax / scale): dP / q^2 trend per well
 ===============================================================
-G05: flowline resistance up +50% (from 01-13 05:30)
-G08: flowline resistance up +15% (from 01-09 15:00)
-G09: flowline resistance up -15% (from 01-11 21:00)
+G05: flowline resistance up +50% (from 01-14 01:15)
+G09: flowline resistance up -15% (from 01-18 11:30)
 
 =====================
 6. Plant availability
@@ -59,4 +58,4 @@ Scorecard (flow-assurance events)
       g09_liquid_loading       fault liquid_loading      True 00:00:00
 g05_flowline_restriction       fault    restriction      True 00:00:00
        g03_choke_erosion       fault  choke_erosion      True 00:00:00
--> fault/data recall 100%; detections overlapping nothing: 8; planned changes alarmed: none
+-> fault/data recall 100%; detections overlapping nothing: 4; planned changes alarmed: none

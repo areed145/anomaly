@@ -15,28 +15,27 @@ esp_wells: 72 tags, 8640 rows (2026-01-01 00:00:00 .. 2026-03-31 23:45:00)
 ==================================================================
 2. Daily incremental runs (state persisted in SQLite between runs)
 ==================================================================
-ESP-01: first hint 2026-03-04 04:15 via process_pca: Motor cooling problem
-ESP-02: first hint 2026-01-26 03:45 via process_pca: Motor cooling problem
+ESP-01: first hint 2026-03-26 12:15 via amps_model: Wear or scale (more amps for same lift)
+ESP-02: first hint 2026-01-26 04:00 via process_pca: Wear or scale (more amps for same lift)
 ESP-03: first hint 2026-02-20 00:00 via stuck_sensors: Gas interference / gas lock (erratic, low amps with falling intake pressure)
-ESP-04: first hint 2026-01-28 01:30 via process_pca: Motor cooling problem
-ESP-05: first hint 2026-01-28 11:15 via process_pca: Tubing leak / hole (rate falls, discharge pressure falls)
-ESP-06: first hint 2026-01-26 07:45 via process_pca: Gas interference / gas lock (erratic, low amps with falling intake pressure)
-ESP-07: first hint 2026-01-27 15:45 via process_pca: Motor cooling problem
-ESP-08: first hint 2026-02-12 20:00 via process_pca: Motor cooling problem
+ESP-04: first hint 2026-02-03 10:30 via process_pca: Tubing leak / hole (rate falls, discharge pressure falls)
+ESP-06: first hint 2026-03-02 00:30 via process_pca: Tubing leak / hole (rate falls, discharge pressure falls)
+ESP-07: first hint 2026-03-07 07:30 via process_pca: Wear or scale (more amps for same lift)
+ESP-08: first hint 2026-02-25 00:00 via stuck_sensors: Motor cooling problem
 
 =========
 Scorecard
 =========
-                    id        kind             type  detected    delay
-esp02_gas_interference       fault gas_interference      True 00:00:00
-          esp03_shutin operational         shutdown      True 00:00:00
-       esp04_pump_wear       fault        pump_wear      True 22:45:00
-     esp06_tubing_leak       fault      tubing_leak      True 00:15:00
-   esp07_motor_cooling       fault    motor_cooling      True 02:00:00
-    esp08_frozen_gauge        data     stuck_sensor      True 00:00:00
--> fault/data recall 100%; detections overlapping nothing: 54; planned changes alarmed: ['esp03_shutin']
+                    id        kind             type  detected           delay
+esp02_gas_interference       fault gas_interference      True        00:00:00
+          esp03_shutin operational         shutdown      True        00:00:00
+       esp04_pump_wear       fault        pump_wear      True 3 days 10:30:00
+     esp06_tubing_leak       fault      tubing_leak      True        00:30:00
+   esp07_motor_cooling       fault    motor_cooling      True        02:15:00
+    esp08_frozen_gauge        data     stuck_sensor      True        00:00:00
+-> fault/data recall 100%; detections overlapping nothing: 12; planned changes alarmed: ['esp03_shutin']
 
 ===================================================
 3. Motor temperature forecast (ESP-07 cooling loss)
 ===================================================
-{'motor_t': {'status': 'watch', 'level': 265.3418794914241, 'slope_per_hour': 0.020309401318096384, 'as_of': '2026-03-31T23:45:00+00:00', 'horizon': '7D', 'setpoints': {'high': {'setpoint': 270.0, 'p_within_horizon': 0.4487520445768481, 'eta_seconds': 825688.2400532058, 'eta': '2026-04-10T13:06:28.240053177+00:00'}, 'high_high': {'setpoint': 290.0, 'p_within_horizon': 0.014037518645910943, 'eta_seconds': 4370844.439997194, 'eta': '2026-05-21T13:52:24.439997196+00:00'}}}}
+{'motor_t': {'status': 'watch', 'level': 265.34165901216073, 'slope_per_hour': 0.020308090490909057, 'as_of': '2026-03-31T23:45:00+00:00', 'horizon': '7D', 'setpoints': {'high': {'setpoint': 270.0, 'p_within_horizon': 0.44262259201875703, 'eta_seconds': 825780.6199814052, 'eta': '2026-04-10T13:08:00.619981289+00:00'}, 'high_high': {'setpoint': 290.0, 'p_within_horizon': 0.006950182121493563, 'eta_seconds': 4371165.649274577, 'eta': '2026-05-21T13:57:45.649274588+00:00'}}}}
