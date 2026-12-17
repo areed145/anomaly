@@ -47,6 +47,23 @@ the whole series, so numbers here are close to it but not identical.
 Point-adjusted F1 (`best_f1_pa`) is still in `results.csv` for comparison with older papers, but it is not
 summarised: it counts a whole event as found if any one point in it is flagged, which scores random noise above 0.9.
 
+## Running TSB-AD and UCR
+
+```bash
+python benchmarks/tune_tsbad.py --jobs 4                                  # tuning split only
+sigint benchmark --datasets tsbad_u,tsbad_m,ucr --tuned --jobs 4          # evaluation split and UCR
+python benchmarks/compare_tsbad.py benchmark_results/results.csv          # place on the published leaderboard
+```
+
+`--tuned` adds the settings chosen on the tuning split (rows ending `_tuned`); `--jobs` scores series in parallel
+processes. Two extra columns appear for these datasets. `vus_pr_full` scores the whole series, training prefix
+included, as TSB-AD's own leaderboard does, so it can be compared file by file with the published baselines.
+`ucr_hit` is UCR accuracy: 1 when the single highest score falls within 100 samples of the labelled anomaly. When a
+TSB-AD file has an anomaly inside its training prefix (63 of 598), detectors are fitted on the clean part before
+it, or, with under 100 clean samples, on the prefix with the whole series scored. The matrix profile is skipped
+above 200,000 samples when `stumpy` is installed and above 25,000 without it. The full run takes about two and a
+half hours on four cores. Results: [TSB-AD and UCR results](#tsb-ad-and-ucr-results).
+
 ## The CI gate
 
 The `benchmark-gate` job runs
@@ -62,3 +79,5 @@ with `--write-baseline benchmarks/ci_baseline.json` and say why in the pull requ
 ## Latest results
 
 --8<-- "benchmarks/RESULTS.md"
+
+--8<-- "benchmarks/PUBLIC_RESULTS.md"

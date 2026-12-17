@@ -228,8 +228,8 @@ Public benchmarks decide defaults. Our own simulators are smoke tests and are re
 
 ```bash
 sigint benchmark --datasets tep,skab,nab            # downloads on first use
-sigint benchmark --datasets tsbad_u_tuning           # choose defaults on TSB-AD's tuning split...
-sigint benchmark --datasets tsbad_u,tsbad_m,ucr      # ...and report on its evaluation split and UCR
+python benchmarks/tune_tsbad.py --jobs 4             # choose settings on TSB-AD's tuning split...
+sigint benchmark --datasets tsbad_u,tsbad_m,ucr --tuned --jobs 4   # ...and report on its evaluation split and UCR
 ```
 
 Scores are VUS-PR first (the range-based measure the TSB-AD benchmark recommends), then AUC-PR and AUC-ROC. Event
@@ -245,8 +245,17 @@ summarised, because it scores even random noise near 1. Full tables are in
 | SKAB (34 cases) | mahalanobis | 0.864 | 0.580 | runs are about 20 minutes long, so per-day alert rates are not meaningful |
 | NAB (52 univariate) | sub_iforest | 0.302 | 0.128 | new sub-sequence detectors; the best point detector reaches 0.22 |
 
-TSB-AD (350 univariate and 180 multivariate series, including 70 curated UCR series) and the full UCR archive have
-loaders but have not been run yet. Every pull request runs a fixed subset of Tennessee Eastman, SKAB and NAB and
+On TSB-AD and the UCR archive, with settings chosen on TSB-AD's tuning split only
+([`benchmarks/PUBLIC_RESULTS.md`](benchmarks/PUBLIC_RESULTS.md)):
+
+| Dataset | Best detector | Score | Published comparison |
+|---|---|---|---|
+| TSB-AD-U (350 univariate) | sub_pca, tuned | VUS-PR 0.440 | 1st of 32 published methods (TSB-AD's Sub-PCA 0.423) |
+| TSB-AD-M (180 multivariate) | mahalanobis | VUS-PR 0.307 | 4th of 23 (CNN 0.313, OmniAnomaly 0.312, PCA 0.310) |
+| UCR archive (250 univariate) | matrix_profile, period window | 60% located (±100 samples) | random 5%; Sigint's trained detectors 32% |
+
+Thresholds calibrated on short training prefixes overshoot the one-a-week alert budget, and several sources
+(OPPORTUNITY, Yahoo, ECG) remain weak; see the results page. Every pull request runs a fixed subset of Tennessee Eastman, SKAB and NAB and
 fails if VUS-PR or AUC-PR drops by more than 0.02, or false alerts per day rise by more than 25%, against
 [`benchmarks/ci_baseline.json`](benchmarks/ci_baseline.json).
 
