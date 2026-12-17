@@ -31,53 +31,40 @@ def detectors():
     (REF / "detectors.md").write_text("\n".join(out) + "\n")
 
 
-WHAT = {
-    "/health": "Service status (liveness).",
-    "/detectors": "List detectors with their parameters.",
-    "/profile": "Profile tags: sampling, gaps, ranges, stuck fractions.",
-    "/detect": "Run a pipeline over data in the request; returns scores and events.",
-    "/forecast": "Probability and time for a tag to cross its set points.",
-    "/loops/assess": "Control-loop performance: oscillation, stiction, saturation, tuning hints.",
-    "/discover": "Process discovery: running rule, units, key tags, loops, FOPDT models, suggested monitors.",
-    "/running": "Infer when an asset is running from its tags.",
-    "/metadata/qc": "Check an AF-style tag mapping against the data.",
-    "/production/virtual-well-tests": "Per-well rates from a facility meter, on/off status and drivers.",
-    "/equipment/remaining-life": "Time until a health index reaches its limit, with a band.",
-    "/alarms/floods": "Alarm floods, their root candidates and recurring families.",
-    "/production/deferment": "Deferment events, causes, Pareto and unexplained share.",
-    "/entities/health": "0-100 health scores with reasons, and roll-ups.",
-    "/alarms/kpis": "Alarm-system KPIs (ISA-18.2 / EEMUA 191).",
-    "/templates": "List asset templates.",
-    "/monitors": "List monitors (GET) or create one (POST).",
-    "/monitors/{series_id}/info": "A monitor's configuration and state summary.",
-    "/monitors/{series_id}/fit": "Fit a monitor on training data.",
-    "/monitors/{series_id}/process": "Score new rows incrementally and update state and alerts.",
-    "/monitors/{series_id}/drift": "Drift of recent data from the training data.",
-    "/monitors/{series_id}/labels": "Label an event as confirmed or rejected.",
-    "/monitors/{series_id}/tune": "Re-tune the threshold from labels.",
-    "/monitors/{series_id}/maintenance": "Add a maintenance window (no alerts, no learning).",
-    "/monitors/{series_id}": "Delete a monitor.",
-}
-
-
 def rest():
     import os
 
     os.environ.pop("SIGINT_NO_APP", None)
+    from sigint.service.api_docs import DATA_FORMATS, ENDPOINTS, TAGS
     from sigint.service.app import create_app
 
     spec = create_app().openapi()
     out = ["# REST endpoints", "", "The service is `sigint serve` (or the Docker image). Interactive documentation is at "
            "`/docs` on a running service; see [the API screen](../screens/api.md). If `SIGINT_API_KEY` is set, send it "
-           "as `X-API-Key`. Generated from the OpenAPI spec by `tools/docs_reference.py`.", "",
-           "| Method | Path | What it does |", "|---|---|---|"]
-    for path, ops in spec["paths"].items():
-        for method, op in ops.items():
-            key = path.replace("{series_id:path}", "{series_id}")
-            doc = WHAT.get(key) or (op.get("description") or op.get("summary") or "").strip().split("\n")[0]
-            path = key
-            out.append(f"| `{method.upper()}` | `{path}` | {_cell(doc)} |")
-    out += ["", "The websocket `/monitors/{series_id}/ws` streams samples in and scores out for streaming detectors.", ""]
+           "as `X-API-Key`. Each endpoint wraps a function of the `sigint` package, named below. Generated from the "
+           "OpenAPI spec by `tools/docs_reference.py`.", "", "## Data in requests", "", DATA_FORMATS.strip(), ""]
+    ops = []
+    for path, methods in spec["paths"].items():
+        for method, op in methods.items():
+            key = f"{method.upper()} {path.replace('{series_id:path}', '{series_id}')}"
+            ops.append((op["tags"][0], key, op))
+    for tag in TAGS:
+        rows = [o for o in ops if o[0] == tag["name"]]
+        if not rows:
+            continue
+        out += [f"## {tag['name']}", "", tag["description"], "", "| Method | Path | What it does | Wraps |", "|---|---|---|---|"]
+        for _, key, op in rows:
+            method, path = key.split(" ", 1)
+            wraps = ENDPOINTS[key]["wraps"]
+            out.append(f"| `{method}` | `{path}` | {_cell(op['summary'])} | {f'`{wraps}`' if wraps else ''} |")
+        out.append("")
+        for _, key, op in rows:
+            body = op["description"].split("\n\n", 1)[-1] if ENDPOINTS[key]["wraps"] else op["description"]
+            out += [f"### `{key}`", ""]
+            if ENDPOINTS[key]["wraps"]:
+                out += [f"Wraps `{ENDPOINTS[key]['wraps']}`.", ""]
+            out += [body.strip(), ""]
+    out += ["The websocket `/monitors/{series_id}/ws` streams samples in and scores out for streaming detectors.", ""]
     (REF / "rest.md").write_text("\n".join(out) + "\n")
 
 
