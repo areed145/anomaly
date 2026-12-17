@@ -27,7 +27,7 @@ C-301  performance              4
 R-101  discharge_temp_model    10
        packing                  2
        rod_load                 4
-       valve_caps               5
+       valve_caps               1
 S-201  amps_model               7
        oil_temp_model           2
        separator               13
@@ -43,7 +43,7 @@ C-301 surge_margin           from 04-16 00:15: Operating toward surge (margin sh
 R-101 discharge_temp_model   from 04-12 20:45: Discharge valve leaking (hot discharge valve cap, discharge temperature high for the ratio)
 R-101 packing                from 04-17 17:00: Piston ring wear (both caps warm, interstage pressure shifts)
 R-101 rod_load               from 04-23 21:45: Rod load approaching rating (pressures or ratio drifting)
-R-101 valve_caps             from 04-13 00:15: Discharge valve leaking (hot discharge valve cap, discharge temperature high for the ratio)
+R-101 valve_caps             from 04-18 00:00: Discharge valve leaking (hot discharge valve cap, discharge temperature high for the ratio)
 S-201 amps_model             from 04-23 07:45: Inlet restriction or inlet valve not opening (amps down at full load)
 S-201 oil_temp_model         from 04-22 12:45: Oil cooler fouling or thermal valve fault (oil and discharge temperatures up)
 S-201 separator              from 04-16 09:15: Oil separator element plugging (separator dP and amps up)
@@ -67,7 +67,7 @@ S-201 separator dP on 2026-04-22: 7.6 psi -> 15 psi in 6.9 d (band 6.7-7.2) [deg
 Scorecard
 =========
                   id        kind           type  detected           delay
-   r_rod_load_rising       fault       rod_load      True 2 days 03:45:00
+   r_rod_load_rising       fault       rod_load      True 3 days 21:45:00
    r_cyl2_valve_leak       fault     valve_leak      True        20:45:00
          r_valve_job operational    maintenance      True        00:00:00
 s_separator_plugging       fault       plugging      True 1 days 09:15:00

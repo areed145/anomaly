@@ -15,7 +15,8 @@ three-stage compressor, exported to CSV at 5-minute resolution.
 | `sigint detect FILE` | Runs a detector or a pipeline config and writes scores and flags |
 | `sigint serve` | Starts the REST service |
 | `sigint mcp` | Starts the MCP server for agents |
-| `sigint benchmark` | Scores the detectors on public benchmark data (NAB, SKAB) |
+| `sigint benchmark` | Scores the detectors on public benchmarks (TSB-AD, UCR, Tennessee Eastman, SKAB, NAB); `--check` compares with a baseline |
+| `sigint stability` | Lists every module as stable, beta or experimental |
 
 ## See what detectors exist
 

@@ -109,6 +109,9 @@ class SpectralChange(BaseDetector):
                          "amplitude": float(np.percentile(y, 95) - np.percentile(y, 5)) / 2,
                          "median_dt_s": med_dt, "aliasing_risk": bool(med_dt > per[k] / 2)})
             specs.append(p)
+        self._specs = specs
+        if not rows:  # series shorter than one window
+            return pd.DataFrame(index=s.index[:0])
         df = pd.DataFrame(rows)
         df.index = pd.to_datetime(df.pop("end"), unit="s", utc=s.index.tz is not None)
         if s.index.tz is not None:

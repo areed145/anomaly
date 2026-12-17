@@ -17,5 +17,28 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e ".[service,mcp,dev]"
-      - run: ruff check src tests examples
+      - run: ruff check src tests examples benchmarks
       - run: pytest
+
+  # Public-benchmark gate: a fixed subset of SKAB, Tennessee Eastman and NAB, compared with the committed
+  # baseline. Fails if VUS-PR or AUC-PR drops by more than 0.02, or false alerts per day rise by more than
+  # 25 % + 0.1, for any dataset/detector pair. After an intended change, refresh the baseline with
+  #   sigint benchmark --datasets skab,tep,nab --limit 8 --out bench --write-baseline benchmarks/ci_baseline.json
+  benchmark-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/sigint
+          key: sigint-bench-data-v1
+      - run: sigint benchmark --datasets skab,tep,nab --limit 8 --out bench --check benchmarks/ci_baseline.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-summary
+          path: bench/

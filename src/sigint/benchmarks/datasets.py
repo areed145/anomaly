@@ -10,7 +10,23 @@
   chemical process simulation with 21 fault types; the classic process-
   monitoring benchmark. Test runs have the fault introduced at sample 160.
   https://github.com/camaramm/tennessee-eastman-profBraatz
+* **TSB-AD-U / TSB-AD-M** - the curated TSB-AD benchmark (Liu & Paparrizos,
+  NeurIPS 2024): 350 + 180 evaluation series from 40 sources (UCR, Yahoo,
+  NAB, SMD, Exathlon, MSL/SMAP, SWaT, ...) with fixed train prefixes and a
+  separate *tuning* split. https://github.com/TheDatumOrg/TSB-AD (Apache-2.0
+  curation; each source keeps its own license). Use ``tsbad_u_tuning`` /
+  ``tsbad_m_tuning`` to choose defaults and ``tsbad_u`` / ``tsbad_m`` only to
+  report them.
+* **UCR** - the UCR Time Series Anomaly Archive (Wu & Keogh 2021): 250
+  univariate series with one anomaly each and an anomaly-free train prefix.
+  https://www.cs.ucr.edu/~eamonn/time_series_data_2018/
 * **synthetic** - the library's own compressor generator (oil & gas shaped).
+  A smoke test only: it is never used to choose defaults and is reported
+  separately from the public benchmarks.
+
+Priority: public benchmarks set defaults and gate CI; ``synthetic`` only checks
+that the oil and gas paths still run. Large archives can be read from a local
+copy (``SIGINT_TSBAD_DIR`` / ``SIGINT_UCR_ZIP``) instead of downloading.
 
 Each loader yields :class:`Case` objects: ``train`` (assumed normal),
 ``test``, boolean ``labels`` aligned to ``test``.
@@ -24,6 +40,7 @@ import os
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -31,6 +48,11 @@ import pandas as pd
 NAB_RAW = "https://raw.githubusercontent.com/numenta/NAB/master"
 SKAB_RAW = "https://raw.githubusercontent.com/waico/SKAB/master/data"
 TEP_RAW = "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master"
+TSBAD_RAW = "https://raw.githubusercontent.com/TheDatumOrg/TSB-AD/main/Datasets/File_List"
+TSBAD_ZIP = "https://www.thedatum.org/datasets/TSB-AD-{v}.zip"
+UCR_ZIP = "https://www.cs.ucr.edu/~eamonn/time_series_data_2018/UCR_TimeSeriesAnomalyDatasets2021.zip"
+#: nominal sampling for series without timestamps (only used to express false alerts per day)
+UNTIMED_FREQ = "1min"
 SKAB_FILES = [f"valve1/{i}" for i in range(16)] + [f"valve2/{i}" for i in range(4)] + \
              [f"other/{i}" for i in range(1, 15)]
 
@@ -128,4 +150,130 @@ def load_synthetic(limit: int | None = None) -> Iterator[Case]:
         yield Case("synthetic", f"compressor_seed{seed}", d.iloc[:n], d, lab, {"n_train": n})
 
 
-LOADERS = {"nab": load_nab, "skab": load_skab, "tep": load_tep, "synthetic": load_synthetic}
+def _untimed_index(n: int) -> pd.DatetimeIndex:
+    return pd.date_range("2000-01-01", periods=n, freq=UNTIMED_FREQ)
+
+
+def _tsbad_archive(variant: str, cache: str | None) -> Any:
+    """Path to the extracted TSB-AD-<variant> folder or its zip (downloaded once, ~GBs for M)."""
+    import zipfile
+
+    local = os.environ.get("SIGINT_TSBAD_DIR")
+    if local:
+        d = Path(local) / f"TSB-AD-{variant}"
+        if d.is_dir():
+            return d
+    root = cache_dir(cache) / "tsbad"
+    z = root / f"TSB-AD-{variant}.zip"
+    if not z.exists():
+        _download(TSBAD_ZIP.format(v=variant), z)
+    return zipfile.ZipFile(z)
+
+
+def _download(url: str, dest: Path) -> None:
+    import requests
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    with requests.get(url, stream=True, timeout=120) as r:
+        r.raise_for_status()
+        with open(tmp, "wb") as f:
+            for chunk in r.iter_content(1 << 20):
+                f.write(chunk)
+    tmp.replace(dest)
+
+
+def _archive_read(arc: Any, name: str) -> bytes:
+    if isinstance(arc, Path):
+        return (arc / name).read_bytes()
+    members = getattr(arc, "_sigint_members", None)
+    if members is None:
+        members = {Path(m).name: m for m in arc.namelist() if not m.endswith("/")}
+        arc._sigint_members = members
+    return arc.read(members[name])
+
+
+def parse_tsbad_name(name: str) -> dict[str, Any]:
+    """``001_NAB_id_1_Facility_tr_1007_1st_2014.csv`` -> source, train length, first anomaly."""
+    parts = Path(name).stem.split("_")
+    out: dict[str, Any] = {"source": parts[1] if len(parts) > 1 else "", "n_train": 0, "first_anomaly": None}
+    for key, field_ in (("tr", "n_train"), ("1st", "first_anomaly")):
+        if key in parts:
+            i = parts.index(key)
+            if i + 1 < len(parts) and parts[i + 1].isdigit():
+                out[field_] = int(parts[i + 1])
+    return out
+
+
+def tsbad_case(name: str, raw: bytes, dataset: str) -> Case:
+    df = pd.read_csv(io.BytesIO(raw))
+    lab = df.pop("Label").astype(int).astype(bool)
+    df = df.apply(pd.to_numeric, errors="coerce")
+    if df.shape[1] == 1:
+        df.columns = ["value"]
+    meta = parse_tsbad_name(name)
+    n_train = max(int(meta["n_train"]), 10)
+    df.index = lab.index = _untimed_index(len(df))
+    return Case(dataset, Path(name).stem, df.iloc[:n_train], df, lab, {**meta, "n_train": n_train,
+                                                                      "untimed": True})
+
+
+def load_tsbad(variant: str = "U", split: str = "Eva", cache: str | None = None, limit: int | None = None,
+               sources: list[str] | None = None) -> Iterator[Case]:
+    """TSB-AD-U or TSB-AD-M, ``split`` "Eva" (report) or "Tuning" (choose defaults).
+
+    Each file's train prefix (``_tr_N_``) is used for fitting and calibration;
+    metrics are computed after it.
+    """
+    variant = variant.upper()
+    lst = _fetch(f"{TSBAD_RAW}/TSB-AD-{variant}-{split}.csv", cache_dir(cache) / "tsbad" / f"{variant}-{split}.csv")
+    names = pd.read_csv(io.BytesIO(lst))["file_name"].tolist()
+    if sources:
+        names = [n for n in names if parse_tsbad_name(n)["source"] in set(sources)]
+    arc = _tsbad_archive(variant, cache)
+    ds = f"tsbad_{variant.lower()}" + ("_tuning" if split.lower().startswith("tun") else "")
+    for name in names[:limit]:
+        yield tsbad_case(name, _archive_read(arc, name), ds)
+
+
+def parse_ucr_name(name: str) -> dict[str, Any]:
+    """``001_UCR_Anomaly_DISTORTED1sddb40_35000_52000_52620.txt`` -> train end, anomaly start/end."""
+    parts = Path(name).stem.split("_")
+    tail = [int(p) for p in parts[-3:]]
+    return {"n_train": tail[0], "anomaly_start": tail[1], "anomaly_end": tail[2], "series": "_".join(parts[3:-3])}
+
+
+def ucr_case(name: str, raw: bytes) -> Case:
+    vals = np.array(raw.decode().split(), dtype=float)
+    meta = parse_ucr_name(name)
+    idx = _untimed_index(len(vals))
+    df = pd.DataFrame({"value": vals}, index=idx)
+    lab = pd.Series(False, index=idx)
+    lab.iloc[meta["anomaly_start"] - 1: meta["anomaly_end"]] = True  # 1-based, inclusive
+    return Case("ucr", Path(name).stem, df.iloc[: meta["n_train"]], df, lab, {**meta, "untimed": True})
+
+
+def load_ucr(cache: str | None = None, limit: int | None = None) -> Iterator[Case]:
+    """UCR Anomaly Archive 2021 (250 series, one anomaly each, train prefix in the file name)."""
+    import zipfile
+
+    z = Path(os.environ.get("SIGINT_UCR_ZIP") or cache_dir(cache) / "ucr" / "UCR_Anomaly_2021.zip")
+    if not z.exists():
+        _download(UCR_ZIP, z)
+    arc = zipfile.ZipFile(z)
+    names = sorted(m for m in arc.namelist() if "_UCR_Anomaly_" in m and m.endswith(".txt"))
+    for m in names[:limit]:
+        yield ucr_case(Path(m).name, arc.read(m))
+
+
+LOADERS = {
+    "nab": load_nab, "skab": load_skab, "tep": load_tep, "synthetic": load_synthetic,
+    "tsbad_u": lambda cache=None, limit=None: load_tsbad("U", "Eva", cache, limit),
+    "tsbad_u_tuning": lambda cache=None, limit=None: load_tsbad("U", "Tuning", cache, limit),
+    "tsbad_m": lambda cache=None, limit=None: load_tsbad("M", "Eva", cache, limit),
+    "tsbad_m_tuning": lambda cache=None, limit=None: load_tsbad("M", "Tuning", cache, limit),
+    "ucr": load_ucr,
+}
+
+#: public benchmarks, in reporting order; ``synthetic`` is a smoke test and always comes last
+PUBLIC_DATASETS = ["tsbad_u", "tsbad_m", "ucr", "tep", "skab", "nab"]

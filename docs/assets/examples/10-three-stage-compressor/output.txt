@@ -33,25 +33,22 @@ suggested monitors: ['pca_unit_1', 'pca_unit_2', 'proxy_s3_discharge_t', 'proxy_
 ===============================================================
 3. Discovery-suggested monitors, run every 6 h on new data only
 ===============================================================
-123 monitor events, 70 template findings
+74 monitor events, 25 template findings
                 id  kind         type  detected  delay
      s2_valve_leak fault   valve_leak      True 0 days
   cooler2_fan_trip fault   cooler_fan      True 0 days
  main_bearing_wear fault bearing_wear      True 0 days
 misfire_right_bank fault      misfire      True 0 days
  stuck_scrubber_lt  data stuck_sensor      True 0 days
--> fault/data recall 100%; detections overlapping nothing: 4; planned changes alarmed: none
+-> fault/data recall 100%; detections overlapping nothing: 1; planned changes alarmed: none
 
 ============================================================
 4. Root-cause hints from the template (most severe findings)
 ============================================================
-2026-03-06 01:50 vibration              first movers: vibration                                     signature: ['Mechanical degradation (bearing, misalignment, looseness)']
-2026-03-06 05:44 vibration              first movers: discharge_t, suction_t, vibration             signature: ['Aftercooler / interstage cooler fouling or fan failure']
-2026-03-07 08:37 flow_model             first movers: discharge_p, suction_t, discharge_t           signature: ['Aftercooler / interstage cooler fouling or fan failure']
-2026-03-07 12:00 flow_model             first movers:                                               signature: -
-2026-03-07 13:42 process_pca            first movers: vibration, suction_t                          signature: ['Aftercooler / interstage cooler fouling or fan failure']
-2026-03-07 18:32 process_pca            first movers: vibration, lube_oil_p, suction_t              signature: -
-2026-03-08 01:47 discharge_temp_model   first movers:                                               signature: ['Valve or ring leakage / recirculation (discharge temp high for the pressure ratio)']
+2026-03-07 17:11 flow_model             first movers: suction_p, vibration, ratio                   signature: -
+2026-03-07 20:49 flow_model             first movers: ratio, vibration, flow                        signature: ['Suction restriction (strainer/filter plugging)']
+2026-03-09 10:20 vibration              first movers: speed, vibration, ratio                       signature: ['Aftercooler / interstage cooler fouling or fan failure']
+2026-03-09 12:34 vibration              first movers:                                               signature: ['Mechanical degradation (bearing, misalignment, looseness)']
 
 ===========================================================
 5. Forecast: main-bearing vibration toward its 0.6 ips trip

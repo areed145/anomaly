@@ -155,8 +155,32 @@ def _prewhiten(x: np.ndarray, order: int = 2) -> np.ndarray:
     return e
 
 
+def _xcorr_block(F: np.ndarray, i: int, cols: np.ndarray, nfft: int, n: int, L: int):
+    """Best lag and value of the cross-correlation of column ``i`` with ``cols`` (both directions)."""
+    cc = np.fft.irfft(F[:, [i]].conj() * F[:, cols], nfft, axis=0) / n  # cc[k, j] = corr(z_i[t], z_j[t+k])
+    pos = cc[: L + 1]  # i leads j by k
+    r = np.arange(pos.shape[1])
+    kp = np.abs(pos).argmax(axis=0)
+    vp = pos[kp, r]
+    if L > 0:
+        neg = cc[-L:][::-1]  # j leads i by k (k=1..L)
+        kn = np.abs(neg).argmax(axis=0)
+        vn = neg[kn, r]
+    else:
+        kn, vn = np.zeros_like(kp), np.zeros_like(vp)
+    return kp, vp, kn, vn, pos[0]
+
+
+def _prep(X: np.ndarray, prewhiten: bool) -> tuple[np.ndarray, np.ndarray]:
+    Z = np.column_stack([_prewhiten(X[:, j]) if prewhiten else X[:, j] - X[:, j].mean() for j in range(X.shape[1])])
+    sd = Z.std(axis=0)
+    keep = sd > 1e-12
+    return Z[:, keep] / sd[keep], keep
+
+
 def lead_lag(df: pd.DataFrame, max_lag: int = 60, min_corr: float = 0.25, prewhiten: bool = True,
-             tags: list[str] | None = None, smooth: int | None = None) -> pd.DataFrame:
+             tags: list[str] | None = None, smooth: int | None = None, screen_above: int = 150,
+             screen_factor: float = 0.5) -> pd.DataFrame:
     """All-pairs lagged cross-correlation (FFT), one row per related pair.
 
     Columns: ``source, target, lag`` (samples, >= 0; ``source`` leads), ``corr`` (signed, at that lag),
@@ -164,43 +188,66 @@ def lead_lag(df: pd.DataFrame, max_lag: int = 60, min_corr: float = 0.25, prewhi
 
     Signals are lightly smoothed (``smooth`` samples, default ``max_lag // 20``) before prewhitening so
     that independent measurement noise does not swamp the process dynamics.
+
+    Scaling: the work grows with the square of the tag count. Above ``screen_above`` tags a coarse pass
+    on block-averaged data (about 2,000 rows) finds candidate pairs, keeping any whose coarse correlation
+    reaches ``screen_factor * min_corr``, and only those are computed at full resolution. Set
+    ``screen_above=None`` to always compute every pair at full resolution.
     """
     tags = list(df.columns) if tags is None else tags
     w = max(1, max_lag // 20) if smooth is None else max(int(smooth), 1)
     X = df[tags].interpolate(limit_direction="both").rolling(w, min_periods=1).mean().to_numpy(float)
     n = len(X)
-    Z = np.column_stack([_prewhiten(X[:, j]) if prewhiten else X[:, j] - X[:, j].mean() for j in range(X.shape[1])])
-    sd = Z.std(axis=0)
-    keep = sd > 1e-12
-    Z = Z[:, keep] / sd[keep]
+    Z, keep = _prep(X, prewhiten)
     names = [t for t, k in zip(tags, keep, strict=True) if k]
-    nfft = 1 << int(np.ceil(np.log2(2 * n)))
-    F = np.fft.rfft(Z, nfft, axis=0)
-    rows = []
+    K = len(names)
     L = min(max_lag, n // 4)
-    for i in range(len(names)):
-        # cross-correlation of i with all j at once
-        cc = np.fft.irfft(F[:, [i]].conj() * F, nfft, axis=0) / n  # cc[k, j] = corr(z_i[t], z_j[t+k])
-        pos = cc[: L + 1]  # i leads j by k
-        neg = cc[-L:][::-1] if L > 0 else cc[:0]  # j leads i by k (k=1..L)
-        for j in range(i + 1, len(names)):
-            kp = int(np.argmax(np.abs(pos[:, j])))
-            vp = pos[kp, j]
-            if L > 0:
-                kn = int(np.argmax(np.abs(neg[:, j])))
-                vn = neg[kn, j]
-            else:
-                kn, vn = 0, 0.0
-            if max(abs(vp), abs(vn)) < min_corr:
-                continue
-            if abs(vp) >= abs(vn):
-                src, tgt, lag_, v = names[i], names[j], kp, vp
-            else:
-                src, tgt, lag_, v = names[j], names[i], kn + 1, vn
-            rows.append({"source": src, "target": tgt, "lag": lag_, "corr": float(v), "corr0": float(pos[0, j]),
-                         "strength": float(abs(v))})
-    out = pd.DataFrame(rows, columns=["source", "target", "lag", "corr", "corr0", "strength"])
-    return out.sort_values("strength", ascending=False).reset_index(drop=True)
+    nfft = 1 << int(np.ceil(np.log2(n + L + 1)))  # enough padding for lags up to L without wrap-around
+    F = np.fft.rfft(Z, nfft, axis=0)
+
+    candidates: list[np.ndarray] | None = None
+    if screen_above is not None and K > screen_above and n > 4000:
+        d = int(np.ceil(n / 2000))
+        m = n // d
+        Xc = X[: m * d][:, keep]
+        Xc = Xc.reshape(m, d, -1).mean(axis=1)
+        Zc, keep_c = _prep(Xc, prewhiten)
+        Lc = max(1, int(np.ceil(L / d)))
+        nfc = 1 << int(np.ceil(np.log2(m + Lc + 1)))
+        Fc = np.zeros((nfc // 2 + 1, K), dtype=complex)
+        Fc[:, keep_c] = np.fft.rfft(Zc, nfc, axis=0)
+        candidates = []
+        for i in range(K - 1):
+            cols = np.arange(i + 1, K)
+            _, vp, _, vn, _ = _xcorr_block(Fc, i, cols, nfc, m, Lc)
+            best = np.maximum(np.abs(vp), np.abs(vn))
+            candidates.append(cols[(best >= screen_factor * min_corr) | ~keep_c[cols]])
+
+    src_l, tgt_l, lag_l, v_l, c0_l = [], [], [], [], []
+    names_a = np.array(names, dtype=object)
+    for i in range(K - 1):
+        cols = np.arange(i + 1, K) if candidates is None else candidates[i]
+        if not len(cols):
+            continue
+        kp, vp, kn, vn, c0 = _xcorr_block(F, i, cols, nfft, n, L)
+        hit = np.maximum(np.abs(vp), np.abs(vn)) >= min_corr
+        if not hit.any():
+            continue
+        cols, kp, vp, kn, vn, c0 = cols[hit], kp[hit], vp[hit], kn[hit], vn[hit], c0[hit]
+        fwd = np.abs(vp) >= np.abs(vn)
+        src_l.append(np.where(fwd, i, cols))
+        tgt_l.append(np.where(fwd, cols, i))
+        lag_l.append(np.where(fwd, kp, kn + 1))
+        v_l.append(np.where(fwd, vp, vn))
+        c0_l.append(c0)
+    if src_l:
+        v = np.concatenate(v_l)
+        out = pd.DataFrame({"source": names_a[np.concatenate(src_l)], "target": names_a[np.concatenate(tgt_l)],
+                            "lag": np.concatenate(lag_l).astype(int), "corr": v.astype(float),
+                            "corr0": np.concatenate(c0_l).astype(float), "strength": np.abs(v).astype(float)})
+    else:
+        out = pd.DataFrame(columns=["source", "target", "lag", "corr", "corr0", "strength"])
+    return out.sort_values("strength", ascending=False, kind="stable").reset_index(drop=True)
 
 
 def granger(x: pd.Series | np.ndarray, y: pd.Series | np.ndarray, lags: int = 5) -> dict[str, float]:
@@ -228,7 +275,13 @@ def cluster_tags(df: pd.DataFrame, threshold: float = 0.6, edges: pd.DataFrame |
     cols = list(df.columns)
     if len(cols) < 2:
         return {"unit_1": cols}
-    c = df.interpolate(limit_direction="both").corr().abs().fillna(0).to_numpy().copy()
+    filled = df.interpolate(limit_direction="both")
+    vals = filled.to_numpy(dtype=float)
+    if np.isfinite(vals).all():  # fast path: numpy correlation, no pairwise NaN handling needed
+        with np.errstate(invalid="ignore", divide="ignore"):
+            c = np.nan_to_num(np.abs(np.corrcoef(vals, rowvar=False)), nan=0.0)
+    else:
+        c = filled.corr().abs().fillna(0).to_numpy().copy()
     if edges is not None and len(edges):
         pos = {t: i for i, t in enumerate(cols)}
         for s, t, v in edges[["source", "target", "strength"]].itertuples(index=False):

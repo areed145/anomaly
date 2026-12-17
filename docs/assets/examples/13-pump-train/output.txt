@@ -16,10 +16,10 @@ motor_kw  residual alarms from 2026-05-05 18:50:00
 ================================================================
 2. Vibration bands vs their training baseline (speed-normalised)
 ================================================================
-vib_1x          3 event(s), first 2026-04-24 08:25:00
+vib_1x          4 event(s), first 2026-04-24 08:25:00
 vib_2x          1 event(s), first 2026-05-01 10:05:00
-vib_vane_pass   20 event(s), first 2026-04-21 05:45:00
-vib_bearing_hf  18 event(s), first 2026-04-21 08:50:00
+vib_vane_pass   2 event(s), first 2026-05-04 14:35:00
+vib_bearing_hf  6 event(s), first 2026-05-21 05:10:00
 
 ============================================================
 3. Cavitation: vane-pass energy up while suction head is low
@@ -32,14 +32,14 @@ vib_bearing_hf  18 event(s), first 2026-04-21 08:50:00
 =========
 Scorecard
 =========
-           id        kind           type  detected    delay
- coupling_job operational       shutdown      True 00:00:00
- cavitation_2       fault     cavitation      True 00:00:00
- cavitation_3       fault     cavitation      True 00:00:00
-impeller_wear       fault  impeller_wear      True 22:40:00
- misalignment       fault   misalignment      True 02:05:00
-  nde_bearing       fault bearing_defect      True 00:00:00
--> fault/data recall 100%; detections overlapping nothing: 3; planned changes alarmed: ['coupling_job']
+           id        kind           type  detected           delay
+ coupling_job operational       shutdown      True        00:00:00
+ cavitation_2       fault     cavitation      True        00:00:00
+ cavitation_3       fault     cavitation      True        00:00:00
+impeller_wear       fault  impeller_wear      True 1 days 08:25:00
+ misalignment       fault   misalignment      True        02:05:00
+  nde_bearing       fault bearing_defect      True        00:00:00
+-> fault/data recall 100%; detections overlapping nothing: 0; planned changes alarmed: ['coupling_job']
 
 ================================================================
 4. Forecasts toward alarm limits (status as each fault develops)

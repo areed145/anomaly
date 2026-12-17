@@ -7,7 +7,7 @@ from typing import Any
 
 from . import changepoint, forecast, regime, spectral
 from .base import BaseDetector, StreamingDetector
-from .detectors import kalman, multivariate, proxy, streaming, univariate
+from .detectors import kalman, multivariate, proxy, streaming, subsequence, univariate
 from .ensemble import Ensemble
 
 REGISTRY: dict[str, type[BaseDetector]] = {}
@@ -19,7 +19,7 @@ def register(cls: type[BaseDetector]) -> type[BaseDetector]:
     return cls
 
 
-for _mod in (univariate, multivariate, streaming, kalman, proxy, changepoint, forecast, regime, spectral):
+for _mod in (univariate, multivariate, streaming, subsequence, kalman, proxy, changepoint, forecast, regime, spectral):
     for _, _cls in inspect.getmembers(_mod, inspect.isclass):
         if issubclass(_cls, BaseDetector) and _cls.__module__ == _mod.__name__ and not _cls.__name__.startswith("_"):
             register(_cls)

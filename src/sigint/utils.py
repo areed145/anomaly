@@ -136,3 +136,40 @@ def sliding_mean_std(x: np.ndarray, m: int) -> tuple[np.ndarray, np.ndarray]:
     mu = (c1[m:] - c1[:-m]) / m
     var = (c2[m:] - c2[:-m]) / m - mu * mu
     return mu, np.sqrt(np.maximum(var, 0.0))
+
+
+def acf(x: np.ndarray, nlags: int) -> np.ndarray:
+    """Sample autocorrelation (FFT, same normalisation as statsmodels ``acf``)."""
+    x = np.asarray(x, dtype=float)
+    x = x[np.isfinite(x)]
+    n = len(x)
+    if n < 3:
+        return np.ones(1)
+    d = x - x.mean()
+    m = 1 << int(np.ceil(np.log2(2 * n - 1)))
+    f = np.fft.rfft(d, m)
+    r = np.fft.irfft(f * np.conj(f), m)[: nlags + 1]
+    return r / r[0] if r[0] > 0 else np.zeros(nlags + 1)
+
+
+def estimate_period(x: Any, default: int = 125, max_lag: int = 400) -> int:
+    """Dominant period in samples from the autocorrelation (TSB-AD ``find_length_rank``, rank 1).
+
+    The strongest ACF local maximum after lag 3; ``default`` when there is none
+    or it falls outside 3..300. Used to size sub-sequence windows and the VUS buffer.
+    """
+    v = np.asarray(x.to_numpy() if hasattr(x, "to_numpy") else x, dtype=float)
+    if v.ndim > 1:
+        v = v[:, 0]
+    v = v[:20000]
+    base = 3
+    r = acf(v, max_lag)[base:]
+    if len(r) < 3:
+        return default
+    peaks = np.flatnonzero((r[1:-1] > r[:-2]) & (r[1:-1] > r[2:])) + 1
+    if not len(peaks):
+        return default
+    best = peaks[np.argmax(r[peaks])]
+    if best < 3 or best > 300:
+        return default
+    return int(best + base)

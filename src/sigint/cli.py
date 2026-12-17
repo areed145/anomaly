@@ -33,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("file")
 
     sub.add_parser("list", help="list detectors")
+    sub.add_parser("stability", help="list modules as stable, beta or experimental")
 
     s = sub.add_parser("serve", help="run the REST service")
     s.add_argument("--host", default="0.0.0.0")
@@ -45,11 +46,15 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--port", type=int, default=8001)
 
     b = sub.add_parser("benchmark", help="run public benchmarks (downloads data on first use)")
-    b.add_argument("--datasets", default="nab,skab", help="comma list: nab, skab, synthetic")
+    b.add_argument("--datasets", default="nab,skab",
+                   help="comma list: tsbad_u, tsbad_m, tsbad_u_tuning, tsbad_m_tuning, ucr, tep, skab, nab, synthetic")
     b.add_argument("--detectors", default=None, help="comma list of suite names (default: all)")
     b.add_argument("--cache", default=None, help="data cache dir (default ~/.cache/sigint)")
     b.add_argument("--out", default="benchmark_results")
     b.add_argument("--limit", type=int, default=None, help="max series per dataset (quick runs)")
+    b.add_argument("--check", default=None, help="baseline JSON; exit 1 if any score drops more than --tolerance")
+    b.add_argument("--tolerance", type=float, default=0.02, help="allowed drop in a gated metric (default 0.02)")
+    b.add_argument("--write-baseline", default=None, help="write the gated metrics of this run to a JSON file")
 
     a = ap.parse_args(argv)
 
@@ -58,6 +63,13 @@ def main(argv: list[str] | None = None) -> int:
 
         for det in describe_detectors():
             print(f"{det['name']:24s} {det['kind']:9s} {'multi' if det['multivariate'] else 'uni  '}  {det['summary']}")
+        return 0
+
+    if a.cmd == "stability":
+        from .stability import stability_table
+
+        for r in stability_table().itertuples(index=False):
+            print(f"{r.tier:13s} {r.module:34s} {r.why}")
         return 0
 
     if a.cmd == "profile":

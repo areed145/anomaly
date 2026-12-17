@@ -1,10 +1,24 @@
-"""Benchmark runner: ``sigint benchmark --datasets nab,skab,tep,synthetic``.
+"""Benchmark runner: ``sigint benchmark --datasets tsbad_u,tsbad_m,tep,skab,nab``.
 
 Every detector is fitted on the case's ``train`` part and scores the whole
 ``test`` series; metrics are computed on the part after the training rows
 (so nothing is scored on data it was fitted on when train is a prefix).
 Univariate detectors on multivariate data score each channel and take the
 max. Outputs ``results.csv`` (per case x detector) and ``summary.md``.
+
+Headline numbers, in order: VUS-PR (TSB-AD's recommended measure, buffer =
+the series' dominant period), AUC-PR, AUC-ROC, and, at a threshold calibrated
+on the train part to the default alert budget (:class:`AlertRateThreshold`),
+event recall, event precision and false alerts per day. A ``random`` baseline
+row shows the floor each dataset gives for free. Point-adjusted F1 is kept in
+``results.csv`` for comparison with older papers but never summarised.
+Public datasets come first; ``synthetic`` is reported last as a smoke test.
+
+Untimed series (TSB-AD, UCR) are given a nominal one-minute index, so their
+false alerts per day mean "per 1,440 samples".
+
+Note: TSB-AD's own leaderboard scores the whole series, train prefix
+included. Scores here exclude the prefix, so they are not identical.
 """
 
 from __future__ import annotations
@@ -18,8 +32,11 @@ import numpy as np
 import pandas as pd
 
 from .. import metrics
+from ..pipeline import DEFAULT_ALERTS_PER_DAY, fit_with_calibration_scores
 from ..registry import create_detector
-from .datasets import LOADERS
+from ..thresholds import AlertRateThreshold
+from ..utils import estimate_period
+from .datasets import LOADERS, PUBLIC_DATASETS
 
 UNIVARIATE_SUITE: dict[str, Any] = {
     "robust_z": {"name": "robust_z", "params": {"window": 200}},
@@ -30,6 +47,8 @@ UNIVARIATE_SUITE: dict[str, Any] = {
     "bocpd": {"name": "bocpd", "params": {"hazard": 500}},
     "matrix_profile": {"name": "matrix_profile", "params": {"m": 50}},
     "streaming_ewma": {"name": "streaming_ewma", "params": {"halflife": 100}},
+    "sub_pca": {"name": "sub_pca"},
+    "sub_iforest": {"name": "sub_iforest"},
     "uni_ensemble": {"name": "ensemble", "detectors": [
         {"name": "robust_z", "params": {"window": 200}}, {"name": "kalman"}, {"name": "matrix_profile",
                                                                               "params": {"m": 50}}]},
@@ -44,37 +63,59 @@ MULTIVARIATE_SUITE: dict[str, Any] = {
     "streaming_mahalanobis": {"name": "streaming_mahalanobis", "params": {"halflife": 500}},
     "correlation_break": {"name": "correlation_break", "params": {"window": 60}},
     "robust_z_max": {"name": "robust_z", "params": {"window": 200}},
+    "sub_pca_max": {"name": "sub_pca"},
     "multi_ensemble": {"name": "ensemble", "detectors": [
         {"name": "pca", "params": {"statistic": "spe"}}, {"name": "mahalanobis"},
         {"name": "robust_z", "params": {"window": 200}}]},
 }
 
 
-def run_case(case, spec: Any) -> dict[str, Any]:
-    det = create_detector(spec)
-    t0 = time.perf_counter()
-    X_train = case.train if (det.multivariate or case.train.shape[1] > 1) else case.train.iloc[:, 0]
-    X_test = case.test if (det.multivariate or case.test.shape[1] > 1) else case.test.iloc[:, 0]
-    try:
-        det.fit(X_train)
-    except Exception:
-        if det.requires_fit:
-            raise
-    if hasattr(det, "update") and hasattr(det, "reset"):
-        det.reset()  # streaming: warm over the test prefix like a live deployment
-    s = det.score(X_test)
-    if isinstance(s, pd.DataFrame):
-        s = s.max(axis=1)
-    secs = time.perf_counter() - t0
-    s = s.reindex(case.labels.index)
+RANDOM = "random"  # baseline: uniform noise scores
+
+
+def run_case(case, spec: Any, alerts_per_day: float = DEFAULT_ALERTS_PER_DAY, seed: int = 0) -> dict[str, Any]:
     n_train = case.meta.get("n_train", 0) if case.dataset != "tep" else 0
+    t0 = time.perf_counter()
+    thr_obj = AlertRateThreshold(per_day=alerts_per_day)  # floor set below, as in Pipeline.fit
+    if spec == RANDOM:
+        rng = np.random.default_rng(seed)
+        s = pd.Series(rng.random(len(case.test)), index=case.test.index)
+        cal = pd.Series(rng.random(len(case.train)), index=case.train.index)
+        default_thr = 1.0
+    else:
+        det = create_detector(spec)
+        X_train = case.train if (det.multivariate or case.train.shape[1] > 1) else case.train.iloc[:, 0]
+        X_test = case.test if (det.multivariate or case.test.shape[1] > 1) else case.test.iloc[:, 0]
+        try:
+            cal = fit_with_calibration_scores(det, X_train)
+        except Exception:
+            if det.requires_fit:
+                raise
+            cal = None
+        if hasattr(det, "update") and hasattr(det, "reset"):
+            det.reset()  # streaming: warm over the test prefix like a live deployment
+        s = det.score(X_test)
+        if isinstance(s, pd.DataFrame):
+            s = s.max(axis=1)
+        default_thr = float(det.default_threshold)
+    secs = time.perf_counter() - t0
+    thr_obj.floor = default_thr if spec != RANDOM else None
+    try:
+        thr = thr_obj.calibrate(cal) if cal is not None else default_thr
+    except ValueError:
+        thr = default_thr
+    s = s.reindex(case.labels.index)
     y = case.labels.iloc[n_train:].to_numpy()
     sc = s.iloc[n_train:].to_numpy(dtype=float)
-    out = metrics.evaluate(y, sc, threshold=det.default_threshold)
+    window = estimate_period(case.train.iloc[:, 0].to_numpy(dtype=float))
+    out = metrics.evaluate(y, sc, threshold=thr, window=window, index=case.labels.index[n_train:])
+    out["threshold"] = thr
+    out["default_threshold"] = default_thr
+    out["vus_window"] = window
     out["seconds"] = secs
     out["points"] = len(case.test)
-    if case.dataset == "tep":  # classic TEP: detection rate & false-alarm rate at the default threshold
-        flags = np.nan_to_num(sc, nan=-np.inf) > det.default_threshold
+    if case.dataset == "tep":  # classic TEP: detection rate & false-alarm rate at the calibrated threshold
+        flags = np.nan_to_num(sc, nan=-np.inf) > thr
         out["tep_detection_rate"] = float(flags[y].mean())
         out["tep_false_alarm_rate"] = float(flags[~y].mean())
     return out
@@ -88,8 +129,10 @@ def run(datasets: list[str], detectors: list[str] | None = None, cache: str | No
         kwargs = {"limit": limit} if ds == "synthetic" else {"cache": cache, "limit": limit}
         for case in loader(**kwargs):
             suite = MULTIVARIATE_SUITE if case.multivariate else UNIVARIATE_SUITE
-            for name, spec in suite.items():
+            for name, spec in [*suite.items(), (RANDOM, RANDOM)]:
                 if detectors and name not in detectors:
+                    continue
+                if name == "sub_pca_max" and not case.multivariate:
                     continue
                 if name == "matrix_profile" or name == "uni_ensemble":
                     if len(case.test) > 25000:
@@ -103,8 +146,9 @@ def run(datasets: list[str], detectors: list[str] | None = None, cache: str | No
                         traceback.print_exc()
                 rows.append(r)
                 if verbose and "error" not in r:
-                    print(f"{ds:9s} {case.name[:40]:40s} {name:22s} auc_pr={r['auc_pr']:.3f} "
-                          f"f1={r['best_f1']:.3f} pa_f1={r['best_f1_pa']:.3f} {r['seconds']:.2f}s", flush=True)
+                    print(f"{ds:9s} {case.name[:40]:40s} {name:22s} vus_pr={r['vus_pr']:.3f} "
+                          f"auc_pr={r['auc_pr']:.3f} fa/day={r['false_alerts_per_day']:.2f} {r['seconds']:.2f}s",
+                          flush=True)
     df = pd.DataFrame(rows)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -113,25 +157,83 @@ def run(datasets: list[str], detectors: list[str] | None = None, cache: str | No
     return df
 
 
+HEADLINE = ["vus_pr", "auc_pr", "auc_roc", "event_recall", "event_precision", "false_alerts_per_day", "seconds"]
+
+
 def summarize(df: pd.DataFrame) -> str:
-    ok = df[df.get("error").isna()] if "error" in df else df
+    ok = df[df["error"].isna()] if "error" in df else df
     lines = ["# Benchmark summary", "",
-             "Mean over cases. AUC-PR is threshold-free; best F1 sweeps the threshold (upper bound); "
-             "PA-F1 is point-adjusted (optimistic, reported for comparability with literature); "
-             "event recall/precision use each detector's default threshold.", ""]
-    cols = ["auc_pr", "auc_roc", "best_f1", "best_f1_pa", "event_recall", "event_precision", "seconds"]
-    for ds, g in ok.groupby("dataset"):
-        agg = g.groupby("detector")[[c for c in cols if c in g]].mean().sort_values("auc_pr", ascending=False)
+             "Mean over cases, sorted by VUS-PR (TSB-AD's recommended measure; range-based, so it credits alarms "
+             "just before or after an event and is not inflated like point-adjusted F1). Event recall, event "
+             "precision and false alerts per day use a threshold calibrated on each case's train part to the "
+             f"default alert budget ({DEFAULT_ALERTS_PER_DAY * 7:.0f} per week). `random` is uniform noise: the "
+             "floor a dataset gives for free. Public benchmarks set defaults; `synthetic` is a smoke test only.", ""]
+    order = [d for d in PUBLIC_DATASETS if d in set(ok["dataset"])]
+    order += sorted(d for d in set(ok["dataset"]) if d not in order and d != "synthetic")
+    order += ["synthetic"] if "synthetic" in set(ok["dataset"]) else []
+    for ds in order:
+        g = ok[ok["dataset"] == ds]
+        agg = g.groupby("detector")[[c for c in HEADLINE if c in g]].mean().sort_values("vus_pr", ascending=False)
         if ds == "tep":
             agg = agg.join(g.groupby("detector")[["tep_detection_rate", "tep_false_alarm_rate"]].mean())
         n = g["case"].nunique()
-        lines += [f"## {ds} ({n} cases)", "", agg.round(3).to_markdown(), ""]
+        title = f"## {ds} ({n} cases)" + (" - smoke test, not used for defaults" if ds == "synthetic" else "")
+        lines += [title, "", agg.round(3).to_markdown(), ""]
     return "\n".join(lines)
 
 
+GATED = {"vus_pr": "higher", "auc_pr": "higher", "false_alerts_per_day": "lower"}
+
+
+def gated_metrics(df: pd.DataFrame) -> dict[str, dict[str, float]]:
+    ok = df[df["error"].isna()] if "error" in df else df
+    agg = ok.groupby(["dataset", "detector"])[[c for c in GATED if c in ok]].mean()
+    return {f"{d}/{k}": {m: round(float(v), 4) for m, v in row.items() if np.isfinite(v)}
+            for (d, k), row in agg.iterrows()}
+
+
+def check_against(current: dict, baseline: dict, tolerance: float = 0.02) -> list[str]:
+    """Regressions of ``current`` against ``baseline`` (both from :func:`gated_metrics`).
+
+    A higher-is-better score may drop by ``tolerance``; false alerts per day may
+    rise by 25 % plus 0.1. A detector or dataset missing from the run fails too.
+    """
+    problems = []
+    for key, base in baseline.items():
+        cur = current.get(key)
+        if cur is None:
+            problems.append(f"{key}: missing from this run")
+            continue
+        for m, b in base.items():
+            c = cur.get(m)
+            if c is None:
+                problems.append(f"{key} {m}: missing (baseline {b:.3f})")
+            elif GATED.get(m) == "higher" and c < b - tolerance:
+                problems.append(f"{key} {m}: {c:.3f} < baseline {b:.3f} - {tolerance}")
+            elif GATED.get(m) == "lower" and c > b * 1.25 + 0.1:
+                problems.append(f"{key} {m}: {c:.3f} > baseline {b:.3f} x 1.25 + 0.1")
+    return problems
+
+
 def run_cli(a) -> int:
+    import json
+
     ds = [d.strip() for d in a.datasets.split(",") if d.strip()]
     dets = [d.strip() for d in a.detectors.split(",")] if a.detectors else None
-    df = run(ds, dets, a.cache, a.limit, a.out)
+    df = run(ds, dets, a.cache, a.limit, a.out, verbose=not getattr(a, "check", None))
     print((Path(a.out) / "summary.md").read_text())
-    return 0 if len(df) else 1
+    if not len(df):
+        return 1
+    cur = gated_metrics(df)
+    if getattr(a, "write_baseline", None):
+        Path(a.write_baseline).write_text(json.dumps({"datasets": ds, "detectors": dets, "limit": a.limit,
+                                                      "metrics": cur}, indent=1, sort_keys=True) + "\n")
+        print(f"wrote {a.write_baseline}")
+    if getattr(a, "check", None):
+        base = json.loads(Path(a.check).read_text())["metrics"]
+        problems = check_against(cur, base, a.tolerance)
+        if problems:
+            print("Benchmark regressions:\n  " + "\n  ".join(problems))
+            return 1
+        print(f"Benchmark gate passed: {len(base)} dataset/detector pairs within tolerance.")
+    return 0
