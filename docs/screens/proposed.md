@@ -66,6 +66,30 @@ can be applied in one click; the rest go back to whoever owns AF.
 | Apply | Writes the fix into the pipeline config, not into AF |
 | Export for AF | The issue table as CSV for the AF owner |
 
+## Asset registry
+
+What `sigint onboard` found, how each asset is watched, and what is waiting for a person. Unlike the other mockups,
+every number here comes from a real onboarding run on two simulated sites: the ESP pad with its AF hierarchy, and the
+compressor station with tag names only. Only the scan times are illustrative.
+
+=== "Dark"
+
+    ![Asset registry, dark](../assets/screens/proposed-assets-dark.png?v=1)
+
+=== "Light"
+
+    ![Asset registry, light](../assets/screens/proposed-assets-light.png?v=1)
+
+| Part | Comes from |
+|---|---|
+| Asset table | `AssetRegistry.table()`: template or generic, monitors fitted, methods ready, QC issues, events in the last run |
+| Review queue | `Asset.reasons` and the asset's first QC issue. STN's template was guessed from names; TANK has a dead tag |
+| Monitor inventory | `Asset.monitors`: source (template or discovered), detector, kind, inputs, fitted threshold |
+| Analysis methods | `Asset.methods`: what else the tags support, ready or missing a role |
+| Approve, Pause, Refit | `sigint assets approve / pause`, `sigint onboard --refit`; REST routes to come |
+
+Regenerate it with `python tools/mockup_assets.py`. How it will be built is in [Building the screens](ui-plan.md).
+
 ## Other screens worth building
 
 - **Deferment board**: the Pareto and timeline from [Deferment](../use-cases/27-deferment.md), with a box to

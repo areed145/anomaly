@@ -84,6 +84,14 @@ mon.process(new_batch)               # state (models, lookback, open alerts) is 
 
 See [`examples/01_quickstart.py`](examples/01_quickstart.py) for a runnable version.
 
+Or point it at a whole site and let it work out the rest:
+
+```bash
+sigint onboard history.csv --hierarchy af.csv    # find assets, check, discover, choose and fit monitors
+sigint assets list                               # what is monitored, and how
+sigint assets run latest.csv                     # every cycle
+```
+
 ## How much configuration does it need?
 
 | Level | You provide | You get |
@@ -101,6 +109,7 @@ Metadata is rarely clean, so check the mapping first with `qc_mapping` (see [Met
 | `detectors` | Univariate, sub-sequence (Sub-PCA, Sub-IForest), multivariate, Kalman, proxy / soft sensor, sensor fusion and streaming detectors. Run `sigint list` for the catalogue. |
 | `pipeline.Pipeline` | Resampling (time-weighted for PI), cleaning, operating filter, detrend, detector, threshold and event grouping. Can be built from a config dict. |
 | `state.Monitor` | Resumable, persisted monitoring per series id. Also handles maintenance windows, labels, threshold tuning and drift reports. |
+| `assets` | Asset registry and onboarding: `onboard` finds assets in an extract or AF hierarchy, checks the mapping, discovers each one, picks template or discovered monitors and fits them; `run_assets` feeds new data. CLI: `sigint onboard`, `sigint assets`. |
 | `fleet.Fleet` | Fits and runs many monitors across worker processes against one shared store; one failing monitor doesn't stop the run. |
 | `thresholds` | Static, quantile, robust, peaks-over-threshold and `AlertRateThreshold` (the alert budget a fitted pipeline uses by default). |
 | `serialization` | The versioned, pickle-free format for saved detectors and monitor state; `migrate_store` converts older pickled state. |

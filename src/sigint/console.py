@@ -241,5 +241,124 @@ def detect_view(res, events, threshold: Any) -> Group:
     return Group(*parts)
 
 
+# ---------------------------------------------------------------------------- assets
+_STATUS_STYLE = {"active": "sig.ok", "review": "sig.warn", "paused": "sig.dim", "fitted": "sig.ok", "error": "sig.bad",
+                 "unfitted": "sig.dim", "added": "sig.ok", "refitted": "sig.ok", "planned": "sig.accent"}
+
+
+def _status(s: str) -> Text:
+    return Text(str(s), _STATUS_STYLE.get(str(s).split(" ")[0], ""))
+
+
+def onboard_view(rows: list[dict], dry_run: bool = False) -> Group:
+    """Result of ``sigint onboard``: one row per asset found."""
+    t = Table(title=f"{len(rows)} asset{'s' if len(rows) != 1 else ''} found" + ("  ·  dry run" if dry_run else ""),
+              title_style="sig.title", header_style="sig.key", border_style=DIM)
+    for c in ("asset", "action", "status", "template", "tags", "monitors", "why review"):
+        t.add_column(c, style="sig.accent" if c == "asset" else "", justify="right" if c in ("tags", "monitors") else
+                     "left", overflow="fold", no_wrap=c in ("asset", "action"))
+    for r in rows:
+        mon = str(r["monitors"]) if "fitted" not in r or dry_run else f"{r['fitted']}/{r['monitors']}"
+        t.add_row(r["asset"], _status(r["action"]), _status(r["status"]), r["template"] or Text("generic", "sig.dim"),
+                  str(r["tags"]), mon, "; ".join(r.get("reasons") or []))
+    t.caption = "monitors: fitted / planned  ·  generic = monitors chosen by discovery, no asset template"
+    t.caption_style = "sig.dim"
+    parts: list[Any] = [t]
+    n_rev = sum(r["status"] == "review" for r in rows)
+    if n_rev and not dry_run:
+        parts.append(Text.assemble(("  ➜ ", "sig.accent"), f"{n_rev} asset(s) wait for review: ",
+                                   ("sigint assets show <asset>", "sig.key"), " then ",
+                                   ("sigint assets approve <asset>", "sig.key")))
+    return Group(*parts)
+
+
+def assets_table(df) -> Table:
+    t = Table(title=f"Asset registry  ·  {len(df)} assets", title_style="sig.title", header_style="sig.key",
+              border_style=DIM)
+    for c in ("asset", "status", "template", "tags", "monitors", "methods", "qc issues", "last run", "events"):
+        t.add_column(c, style="sig.accent" if c == "asset" else "", no_wrap=c in ("asset", "status"),
+                     overflow="fold",
+                     justify="right" if c in ("tags", "monitors", "methods", "qc issues", "events") else "left")
+    for r in df.itertuples(index=False):
+        mon = Text(f"{r.fitted}/{r.monitors}", "sig.bad" if r.errors else "")
+        t.add_row(r.asset, _status(r.status), r.template, str(r.tags), mon, str(r.methods),
+                  Text(str(r.qc_issues), "sig.warn" if r.qc_issues else ""), _when(r.last_run or "")[:16],
+                  Text(str(r.open_events), "sig.alert" if r.open_events else ""))
+    t.caption = "monitors: fitted / total (red when any failed)  ·  events: from the last run"
+    t.caption_style = "sig.dim"
+    return t
+
+
+def asset_view(a) -> Group:
+    """One asset: header, monitor inventory, methods, discovery and QC."""
+    head = Text.assemble((a.id, "sig.title"), "  ", _status(a.status), ("  ·  template ", "sig.dim"),
+                         (a.template or "generic", "sig.key"))
+    if a.template and a.coverage is not None:
+        head.append(f" ({a.coverage:.0%} of tags)", "sig.dim")
+    head.append(f"  ·  {len(a.tags)} tags", "sig.dim")
+    parts: list[Any] = [head]
+    for r in a.reasons:
+        parts.append(Text.assemble(("  ! ", "sig.warn"), r))
+    m = Table(title="Monitors", title_style="sig.title", header_style="sig.key", border_style=DIM)
+    for c in ("monitor", "source", "detector", "kind", "inputs", "threshold", "status"):
+        m.add_column(c, style="sig.accent" if c == "monitor" else "", overflow="fold",
+                     justify="right" if c == "threshold" else "left")
+    for e in a.monitors:
+        cols = e.columns or []
+        inputs = ", ".join(c.split(".", 1)[-1] for c in cols[:4]) + (f" +{len(cols) - 4}" if len(cols) > 4 else "")
+        st = _status(e.status)
+        if e.error:
+            st.append(f" {e.error[:60]}", "sig.dim")
+        m.add_row(e.name, e.source, e.detector, e.kind, inputs or "all", _fmt(e.threshold), st)
+    parts.append(m)
+    if a.methods:
+        t = Table(title="Analysis methods", title_style="sig.title", header_style="sig.key", border_style=DIM)
+        for c in ("method", "gives", "ready"):
+            t.add_column(c, style="sig.accent" if c == "method" else "", overflow="fold")
+        for x in a.methods:
+            t.add_row(x["method"], x["gives"], Text("yes", "sig.ok") if x["ready"] else
+                      Text("needs " + ", ".join(x["missing"]), "sig.dim"))
+        parts.append(t)
+    d = a.discovery or {}
+    if d.get("error"):
+        parts.append(Text.assemble(("  discovery: ", "sig.dim"), (d["error"], "sig.warn")))
+    elif d:
+        kinds = ", ".join(f"{v} {k}" for k, v in (d.get("kinds") or {}).items())
+        parts.append(Text.assemble(("  discovery: ", "sig.dim"), f"{kinds} @ {d.get('freq')}",
+                                   ("  ·  running when ", "sig.dim"), str(d.get("running_rule") or "always"),
+                                   ("  ·  loops ", "sig.dim"), str(len(d.get("loops") or {}))))
+    q = a.qc or {}
+    if q.get("n_issues"):
+        t = Table(title=f"Mapping QC  ·  {q['n_issues']} issue(s)", title_style="sig.title", header_style="sig.key",
+                  border_style=DIM)
+        for c in ("attribute", "check", "severity", "detail", "suggestion"):
+            t.add_column(c, overflow="fold")
+        for i in q.get("issues", []):
+            t.add_row(str(i.get("attribute")), str(i.get("check")),
+                      Text(str(i.get("severity")), {"high": "sig.bad", "medium": "sig.warn"}.get(i.get("severity"), "")),
+                      str(i.get("detail")), str(i.get("suggestion")))
+        parts.append(t)
+    if a.last_run:
+        lr = a.last_run
+        parts.append(Text.assemble(("  last run ", "sig.dim"), _when(lr.get("at")), ("  ·  data through ", "sig.dim"),
+                                   _when(lr.get("through")), ("  ·  ", "sig.dim"),
+                                   (f"{lr.get('events', 0)} events", "sig.alert" if lr.get("events") else "sig.ok")))
+    return Group(*parts)
+
+
+def run_view(rows: list[dict]) -> Table:
+    n_ev = sum(r["events"] for r in rows)
+    t = Table(title=f"Run  ·  {len(rows)} assets  ·  {n_ev} events", title_style="sig.title", header_style="sig.key",
+              border_style=DIM)
+    for c in ("asset", "status", "monitors run", "events", "alerts", "errors", "note"):
+        t.add_column(c, style="sig.accent" if c == "asset" else "",
+                     justify="right" if c in ("monitors run", "events", "alerts", "errors") else "left")
+    for r in rows:
+        t.add_row(r["asset"], _status(r["status"]), str(r["ran"]),
+                  Text(str(r["events"]), "sig.alert" if r["events"] else ""), str(r["alerts"]),
+                  Text(str(r["errors"]), "sig.bad" if r["errors"] else ""), Text(r.get("note") or "", "sig.dim"))
+    return t
+
+
 def markdown(text: str) -> Markdown:
     return Markdown(text)

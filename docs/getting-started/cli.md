@@ -21,6 +21,8 @@ extra, because stdout is the MCP protocol channel.
 | `sigint list` | Lists the detectors and whether each handles one tag or many |
 | `sigint profile FILE` | Summarises each tag: sampling, gaps, flat-lines, range |
 | `sigint detect FILE` | Runs a detector or a pipeline config and writes scores and flags |
+| `sigint onboard FILE` | Finds the assets in a file, checks the mapping, picks and fits monitors, registers them |
+| `sigint assets list / show / run` | The asset registry: what is monitored and how; feeds new data to every active asset |
 | `sigint serve` | Starts the REST service |
 | `sigint mcp` | Starts the MCP server for agents |
 | `sigint benchmark` | Scores the detectors on public benchmarks (TSB-AD, UCR, Tennessee Eastman, SKAB, NAB); `--check` compares with a baseline |
@@ -62,6 +64,15 @@ new rows. This is how a cron job every 30 minutes or 6 hours avoids re-reading m
 [Live runs and state](../how-it-works/live-runs.md).
 
 State stores: `sqlite:///file.db`, `file:///dir`, `redis://host:6379/0`, `memory://`.
+
+## Onboard a whole site
+
+![sigint onboard](../assets/cli/onboard.svg)
+
+`sigint onboard` takes a history extract (and an AF hierarchy if there is one), finds the assets, and fits a set of
+monitors for each: an asset template where the tags fit one, otherwise the monitors discovery suggests. `sigint assets
+run` then feeds each new extract to all of them. Run `onboard` again on a newer extract to pick up new assets. See
+[Assets and onboarding](../how-it-works/assets.md).
 
 ## Run an example
 

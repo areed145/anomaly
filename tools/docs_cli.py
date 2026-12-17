@@ -1,6 +1,7 @@
 """Capture real command-line runs as terminal screenshots (SVG) for the docs.
 
-Run from the repository root:  python tools/docs_cli.py
+Run from the repository root:  python tools/docs_cli.py   (or  python tools/docs_cli.py assets  for the
+onboarding and registry captures only)
 Writes docs/assets/cli/*.svg. Commands run in a scratch directory on a CSV exported from a scenario.
 """
 
@@ -56,9 +57,32 @@ def shot(name: str, title: str, commands: list[str], cwd: Path, max_lines: int =
     print("wrote", name)
 
 
+def assets(work: Path):
+    """Onboarding and the asset registry, on the ESP pad (with its AF hierarchy) and the compressor station."""
+    from sigint.scenarios import compressor_station, esp_wells
+
+    e = esp_wells()
+    d = e.data
+    d.index.name = "timestamp"
+    d.loc[:"2026-01-26"].to_csv(work / "esp_history.csv")
+    d.loc["2026-01-26":].to_csv(work / "esp_new.csv")
+    e.hierarchy().to_csv(work / "esp_af.csv", index=False)
+    c = compressor_station().data
+    c.index.name = "timestamp"
+    c.iloc[: len(c) // 2].to_csv(work / "station.csv")
+    shot("onboard", "sigint onboard",
+         ["sigint onboard esp_history.csv --hierarchy esp_af.csv", "sigint onboard station.csv"], work, max_lines=60)
+    shot("assets", "sigint assets",
+         ["sigint assets run esp_new.csv", "sigint assets list"], work, max_lines=60)
+    shot("asset-show", "sigint assets show", ["sigint assets show U1"], work, max_lines=60)
+
+
 def main():
     work = Path(tempfile.mkdtemp(prefix="sigint-cli-"))
     sys.path.insert(0, str(ROOT / "src"))
+    if sys.argv[1:] == ["assets"]:
+        assets(work)
+        return
     from sigint.scenarios import three_stage_compressor
 
     d = three_stage_compressor().data.iloc[:, :12].resample("5min").mean()

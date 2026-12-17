@@ -31,6 +31,76 @@ def _formatter():
     return RichHelpFormatter
 
 
+def _state_url(url: str | None) -> str:
+    import os
+
+    return url or os.environ.get("SIGINT_STATE_URL", "sqlite:///sigint_state.db")
+
+
+def _assets_cmd(a) -> int:
+    from .assets import AssetRegistry, onboard, run_assets
+    from .console import asset_view, assets_table, console, onboard_view, run_view
+    from .state import make_store
+
+    url = _state_url(a.state)
+    reg, store = AssetRegistry.from_url(url), make_store(url)
+
+    def dump(obj) -> None:
+        print(json.dumps(obj, indent=2, default=str))
+
+    if a.cmd == "onboard":
+        import pandas as pd
+
+        from .connectors.files import read_timeseries
+
+        df = read_timeseries(a.file)
+        hier = pd.read_csv(a.hierarchy) if a.hierarchy else None
+        rows = onboard(df, reg, store, hierarchy=hier, sep=a.sep, asset_id=a.asset, template=a.template,
+                       train_until=a.train_until, refit=a.refit, dry_run=a.dry_run,
+                       source={"kind": "file", "ref": a.file})
+        if a.json:
+            dump(rows)
+        else:
+            console.print(onboard_view(rows, dry_run=a.dry_run))
+        return 0
+    cmd = a.assets_cmd
+    if cmd == "list":
+        t = reg.table()
+        if a.json:
+            print(t.to_json(orient="records", indent=2))
+        else:
+            console.print(assets_table(t))
+        return 0
+    if cmd in ("show", "approve", "pause", "remove") and a.asset not in reg:
+        console.print(f"[sig.bad]no asset named[/] {a.asset!r}. Run `sigint assets list` to see them.")
+        return 1
+    if cmd == "show":
+        asset = reg.get(a.asset)
+        if a.json:
+            dump(asset.to_dict())
+        else:
+            console.print(asset_view(asset))
+        return 0
+    if cmd == "run":
+        from .connectors.files import read_timeseries
+
+        rows = run_assets(read_timeseries(a.file), reg, store, ids=a.asset, include_review=a.include_review)
+        if a.json:
+            dump(rows)
+        else:
+            console.print(run_view(rows))
+        return 0 if not any(r["errors"] for r in rows) else 2
+    if cmd in ("approve", "pause"):
+        asset = reg.set_status(a.asset, "active" if cmd == "approve" else "paused")
+        console.print(f"{asset.id}: [sig.key]{asset.status}[/]")
+        return 0
+    if cmd == "remove":
+        reg.delete(a.asset, monitor_store=store)
+        console.print(f"removed {a.asset} and its monitors")
+        return 0
+    return 1
+
+
 def _wants_banner(argv: list[str]) -> bool:
     return not argv or argv[0] in ("-h", "--help", "help")
 
@@ -73,6 +143,40 @@ def build_parser() -> argparse.ArgumentParser:
     st = sub.add_parser("stability", help="list modules as stable, beta or experimental")
     st.add_argument("--json", action="store_true", help="print as JSON")
     sub.add_parser("about", help="show the banner and version")
+
+    state_help = "state store URL (default env SIGINT_STATE_URL, else sqlite:///sigint_state.db)"
+    o = sub.add_parser("onboard", help="find assets in a file, choose and fit their monitors, and register them",
+                       epilog="Run it again on a newer extract to pick up new assets: registered ones are skipped.")
+    o.add_argument("file", help="CSV/Parquet history, one column per tag")
+    o.add_argument("--hierarchy", help="AF-style mapping CSV with element, attribute, tag[, template] columns")
+    o.add_argument("--sep", help="tag-name separator between asset and attribute (default: detected)")
+    o.add_argument("--asset", help="treat the whole file as this one asset")
+    o.add_argument("--template", help="with --asset: use this template instead of matching one")
+    o.add_argument("--train-until", help="fit on history up to this time (default: all of it)")
+    o.add_argument("--refit", action="store_true", help="rebuild assets that are already registered")
+    o.add_argument("--dry-run", action="store_true", help="show the plan without fitting or saving")
+    o.add_argument("--state", default=None, help=state_help)
+    o.add_argument("--json", action="store_true", help="print the result as JSON")
+
+    a_ = sub.add_parser("assets", help="list, inspect, run and manage registered assets")
+    a_.add_argument("--state", default=None, help=state_help)
+    asub = a_.add_subparsers(dest="assets_cmd", required=True, metavar="<action>", title="actions")
+    al = asub.add_parser("list", help="every registered asset with its status and monitor counts",
+                         formatter_class=fmt)
+    al.add_argument("--json", action="store_true")
+    ash = asub.add_parser("show", help="one asset: tags, monitors, methods, discovery and QC", formatter_class=fmt)
+    ash.add_argument("asset")
+    ash.add_argument("--json", action="store_true")
+    ar = asub.add_parser("run", help="feed new data to every active asset", formatter_class=fmt)
+    ar.add_argument("file")
+    ar.add_argument("--asset", action="append", help="only this asset (repeatable)")
+    ar.add_argument("--include-review", action="store_true", help="also run assets waiting for review")
+    ar.add_argument("--json", action="store_true")
+    for verb, what in (("approve", "mark an asset active after review"), ("pause", "stop running an asset")):
+        x = asub.add_parser(verb, help=what, formatter_class=fmt)
+        x.add_argument("asset")
+    rm = asub.add_parser("remove", help="delete an asset and its monitors' state", formatter_class=fmt)
+    rm.add_argument("asset")
 
     s = sub.add_parser("serve", help="run the REST service")
     s.add_argument("--host", default="0.0.0.0")
@@ -177,6 +281,9 @@ def main(argv: list[str] | None = None) -> int:
             res.to_frame().to_csv(a.out)
             console.print(f"[sig.dim]scores and flags written to[/] {a.out}")
         return 0
+
+    if a.cmd in ("onboard", "assets"):
+        return _assets_cmd(a)
 
     if a.cmd == "serve":
         import os
