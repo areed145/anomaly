@@ -11,11 +11,11 @@ a chart to decide what to look at next.
 
 === "Dark"
 
-    ![Asset health board, dark](../assets/screens/proposed-health-dark.png)
+    ![Asset health board, dark](../assets/screens/proposed-health-dark.png?v=2)
 
 === "Light"
 
-    ![Asset health board, light](../assets/screens/proposed-health-light.png)
+    ![Asset health board, light](../assets/screens/proposed-health-light.png?v=2)
 
 | Part | Comes from |
 |---|---|
@@ -33,11 +33,11 @@ long until it matters, and buttons that feed back into threshold tuning.
 
 === "Light"
 
-    ![Alert detail, light](../assets/screens/proposed-alert-light.png)
+    ![Alert detail, light](../assets/screens/proposed-alert-light.png?v=2)
 
 === "Dark"
 
-    ![Alert detail, dark](../assets/screens/proposed-alert-dark.png)
+    ![Alert detail, dark](../assets/screens/proposed-alert-dark.png?v=2)
 
 | Part | Comes from |
 |---|---|
@@ -54,11 +54,11 @@ can be applied in one click; the rest go back to whoever owns AF.
 
 === "Dark"
 
-    ![Data-quality onboarding, dark](../assets/screens/proposed-data-quality-dark.png)
+    ![Data-quality onboarding, dark](../assets/screens/proposed-data-quality-dark.png?v=2)
 
 === "Light"
 
-    ![Data-quality onboarding, light](../assets/screens/proposed-data-quality-light.png)
+    ![Data-quality onboarding, light](../assets/screens/proposed-data-quality-light.png?v=2)
 
 | Part | Comes from |
 |---|---|
