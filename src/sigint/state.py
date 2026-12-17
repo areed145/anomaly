@@ -105,10 +105,13 @@ class FileStore(StateStore):
 
 
 class SQLiteStore(StateStore):
-    def __init__(self, path: str | Path = "sigint_state.db"):
+    def __init__(self, path: str | Path = "sigint_state.db", table: str = "state"):
+        if not table.isidentifier():
+            raise ValueError(f"invalid table name {table!r}")
         self.path = str(path)
+        self.table = table
         with self._conn() as c:
-            c.execute("CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value BLOB, updated REAL)")
+            c.execute(f"CREATE TABLE IF NOT EXISTS {table} (key TEXT PRIMARY KEY, value BLOB, updated REAL)")
 
     def _conn(self):
         c = sqlite3.connect(self.path, timeout=30)
@@ -117,20 +120,20 @@ class SQLiteStore(StateStore):
 
     def get(self, key):
         with self._conn() as c:
-            row = c.execute("SELECT value FROM state WHERE key=?", (key,)).fetchone()
+            row = c.execute(f"SELECT value FROM {self.table} WHERE key=?", (key,)).fetchone()
         return row[0] if row else None
 
     def put(self, key, value):
         with self._conn() as c:
-            c.execute("INSERT OR REPLACE INTO state VALUES (?,?,?)", (key, value, time.time()))
+            c.execute(f"INSERT OR REPLACE INTO {self.table} VALUES (?,?,?)", (key, value, time.time()))
 
     def delete(self, key):
         with self._conn() as c:
-            c.execute("DELETE FROM state WHERE key=?", (key,))
+            c.execute(f"DELETE FROM {self.table} WHERE key=?", (key,))
 
     def keys(self):
         with self._conn() as c:
-            return [r[0] for r in c.execute("SELECT key FROM state ORDER BY key")]
+            return [r[0] for r in c.execute(f"SELECT key FROM {self.table} ORDER BY key")]
 
 
 class RedisStore(StateStore):  # pragma: no cover - needs a server
@@ -153,17 +156,23 @@ class RedisStore(StateStore):  # pragma: no cover - needs a server
         return [k.decode()[len(self.prefix):] for k in self.r.scan_iter(self.prefix + "*")]
 
 
-def make_store(url: str | None) -> StateStore:
-    """``memory://``, ``file:///path/dir``, ``sqlite:///path.db`` or ``redis://host:6379/0``."""
+def make_store(url: str | None, namespace: str | None = None) -> StateStore:
+    """``memory://``, ``file:///path/dir``, ``sqlite:///path.db`` or ``redis://host:6379/0``.
+
+    ``namespace`` keeps a second kind of record (for example the asset registry) apart from monitor
+    state at the same URL: its own SQLite table, sub-directory or Redis key prefix, so
+    ``store.keys()`` on the monitor store never lists it.
+    """
+    if namespace is not None and not namespace.isidentifier():
+        raise ValueError(f"invalid namespace {namespace!r}")
     if not url or url.startswith("memory"):
         return MemoryStore()
     if url.startswith("sqlite:///"):
-        return SQLiteStore(url[len("sqlite:///"):])
-    if url.startswith("file://"):
-        return FileStore(url[len("file://"):])
+        return SQLiteStore(url[len("sqlite:///"):], table=namespace or "state")
     if url.startswith("redis://") or url.startswith("rediss://"):
-        return RedisStore(url)
-    return FileStore(url)
+        return RedisStore(url, prefix=f"sigint-{namespace}:" if namespace else "sigint:")
+    path = url[len("file://"):] if url.startswith("file://") else url
+    return FileStore(Path(path) / f"_{namespace}" if namespace else path)
 
 
 def migrate_store(store: StateStore) -> dict[str, str]:

@@ -1,6 +1,6 @@
 # Screens
 
-`sigint` is a library and a service first. It has two screens today, and three more are proposed here so the
+`sigint` is a library and a service first. It has two screens today, and four more are proposed here so the
 outputs can be designed against before anyone builds a front end.
 
 | Screen | Status | Who it's for |
@@ -10,6 +10,11 @@ outputs can be designed against before anyone builds a front end.
 | [Asset health board](proposed.md#asset-health-board) | Proposed | Operations, reliability engineers |
 | [Alert detail](proposed.md#alert-detail) | Proposed | Whoever answers the alert |
 | [Data-quality onboarding](proposed.md#data-quality-onboarding) | Proposed | Whoever sets up a new asset |
+| [Asset registry](proposed.md#asset-registry) | Proposed | Whoever looks after what is monitored |
+
+The proposed screens are a diagnostics console served by the service itself; results are forwarded to other
+services, where people act on them. See [Building the screens](ui-plan.md) for the stack, the components and what is
+still missing for production.
 
 ```mermaid
 flowchart LR

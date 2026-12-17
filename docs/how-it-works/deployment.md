@@ -2,8 +2,8 @@
 
 ## Library in a scheduled job
 
-Run a job every 30 minutes or every 6 hours. Each run pulls the new window, then calls
-`Monitor.process` / `AssetMonitor.process` per asset. State goes in Redis or SQLite. This is the simplest and most
+Run a job every 30 minutes or every 6 hours. Each run pulls the new window, then calls `sigint assets run` (or
+`Monitor.process` / `AssetMonitor.process` per asset). State goes in Redis or SQLite. This is the simplest and most
 robust option.
 
 ## REST service
@@ -20,6 +20,12 @@ docker compose up --build        # service on :8000 with Redis state
 
 Monitors are locked per series id, so concurrent requests for different assets run in parallel. Scale out
 horizontally with Redis as the shared store.
+
+## How many instances
+
+One shared instance per site or network: the service and MCP server over one Redis store, holding every asset and
+use case. Split only for separate owners or data access, very different cadence, or to limit the blast radius. See
+[Assets and onboarding](assets.md#one-instance-or-many).
 
 ## MCP server for agents
 

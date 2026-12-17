@@ -100,6 +100,7 @@ nav:
           - Emissions and flaring: use-cases/26-emissions.md
   - How it works:
       - how-it-works/index.md
+      - Assets and onboarding: how-it-works/assets.md
       - Live runs and state: how-it-works/live-runs.md
       - Alerts and hand-off: how-it-works/alerts.md
       - Data sources: how-it-works/data-sources.md
@@ -109,6 +110,7 @@ nav:
       - screens/index.md
       - REST API: screens/api.md
       - Proposed monitoring screens: screens/proposed.md
+      - Building the screens: screens/ui-plan.md
   - Reference:
       - reference/index.md
       - Detectors: reference/detectors.md
