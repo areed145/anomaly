@@ -128,6 +128,9 @@ class Asset:
     created: float = field(default_factory=time.time)
     updated: float = field(default_factory=time.time)
     last_run: dict[str, Any] | None = None
+    tz: str | None = None  # time zone of the onboarding data's index (None: naive timestamps, taken as UTC)
+    cursor: str | None = None  # newest timestamp read from a historian source (see sigint.runner)
+    last_data: str | None = None  # when the source last returned data for this asset
 
     @property
     def tag_map(self) -> dict[str, str]:
@@ -144,7 +147,10 @@ class Asset:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> Asset:
-        d = dict(d)
+        from dataclasses import fields
+
+        known = {f.name for f in fields(cls)}
+        d = {k: v for k, v in d.items() if k in known}  # records from a newer version keep loading
         d["monitors"] = [MonitorEntry(**m) for m in d.get("monitors", [])]
         return cls(**d)
 
@@ -359,7 +365,8 @@ def onboard_asset(asset_id: str, data: pd.DataFrame, tags: dict[str, str], monit
         if template not in TEMPLATES:
             raise ValueError(f"unknown template {template!r}; known: {sorted(TEMPLATES)}")
         coverage = round(len(set(tags) & set(TEMPLATES[template]["roles"])) / max(len(tags), 1), 3)
-    asset = Asset(id=asset_id, tags=tags, template=template, template_hint=template_hint, coverage=coverage,
+    tz = str(data.index.tz) if isinstance(data.index, pd.DatetimeIndex) and data.index.tz is not None else None
+    asset = Asset(id=asset_id, tags=tags, template=template, template_hint=template_hint, coverage=coverage, tz=tz,
                   setpoints=setpoints or {}, params=params or {}, qc=qc or {}, source=source or {})
     raw = data[list(tags.values())]
     asset.discovery, suggested = _discover(raw)
@@ -494,48 +501,74 @@ def run_assets(data: pd.DataFrame, registry: AssetRegistry, monitor_store: State
     Each monitor only scores rows newer than what it has already seen, so the same extract can be
     passed twice safely. Returns one row per asset with events, open alerts and failures.
     """
-    from .templates import AssetMonitor
-
     rows = []
     for a in registry.all():
         if ids is not None and a.id not in ids:
             continue
-        if a.status == "paused" or (a.status == "review" and not include_review):
-            rows.append({"asset": a.id, "status": a.status, "ran": 0, "events": 0, "alerts": 0, "errors": 0,
-                         "note": "skipped"})
+        if not runnable(a, include_review):
+            rows.append(_row(a, note="skipped"))
             continue
-        present = [t for t in a.tags.values() if t in data.columns]
-        if not present:
-            rows.append({"asset": a.id, "status": a.status, "ran": 0, "events": 0, "alerts": 0, "errors": 0,
-                         "note": "no tags in this data"})
-            continue
-        raw = data[present]
-        ran = events = alerts = errors = 0
-        per: dict[str, Any] = {}
-        frame = None
-        if a.template and any(m.source != "discovered" for m in a.monitors):
-            am = AssetMonitor(a.id, a.template, a.tag_map, setpoints=a.setpoints, params=a.params, store=monitor_store)
-            frame = am.frame(raw)
-        for m in a.monitors:
-            if m.status != "fitted":
-                continue
-            X = raw if (frame is None or m.source == "discovered") else frame
-            try:
-                res = Monitor(m.monitor_id, store=monitor_store).process(X)
-                ev = res.details.get("events")
-                n_ev = 0 if ev is None else len(ev)
-                n_al = len(res.details.get("alerts", []))
-                per[m.name] = {"points": int(len(res.scores)), "events": n_ev}
-                ran, events, alerts = ran + 1, events + n_ev, alerts + n_al
-            except Exception as e:  # one failing monitor must not stop the asset
-                errors += 1
-                per[m.name] = {"error": f"{type(e).__name__}: {e}"[:300]}
-        a.last_run = {"at": pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds"), "through": str(raw.index.max()),
-                      "monitors": per, "events": events, "alerts": alerts, "errors": errors}
-        registry.put(a)
-        rows.append({"asset": a.id, "status": a.status, "ran": ran, "events": events, "alerts": alerts,
-                     "errors": errors, "note": ""})
+        rows.append(run_asset(a, data, monitor_store, registry))
     return rows
+
+
+def runnable(asset: Asset, include_review: bool = False) -> bool:
+    return asset.status == "active" or (asset.status == "review" and include_review)
+
+
+def _row(a: Asset, ran: int = 0, events: int = 0, alerts: int = 0, errors: int = 0, note: str = "") -> dict:
+    return {"asset": a.id, "status": a.status, "ran": ran, "events": events, "alerts": alerts, "errors": errors,
+            "note": note}
+
+
+def align_tz(data: pd.DataFrame, tz: str | None) -> pd.DataFrame:
+    """Put ``data``'s index in the time zone the asset was onboarded with (``None`` = naive UTC)."""
+    idx = data.index
+    if not isinstance(idx, pd.DatetimeIndex):
+        return data
+    if tz is None and idx.tz is not None:
+        return data.set_axis(idx.tz_convert("UTC").tz_localize(None))
+    if tz is not None and idx.tz is None:
+        return data.set_axis(idx.tz_localize("UTC").tz_convert(tz))
+    if tz is not None and str(idx.tz) != tz:
+        return data.set_axis(idx.tz_convert(tz))
+    return data
+
+
+def run_asset(a: Asset, data: pd.DataFrame, monitor_store: StateStore,
+              registry: AssetRegistry | None = None) -> dict[str, Any]:
+    """Feed ``data`` to one asset's fitted monitors, record the run on the asset and return a summary row."""
+    from .templates import AssetMonitor
+
+    present = [t for t in a.tags.values() if t in data.columns]
+    if not present or data.empty:
+        return _row(a, note="no tags in this data" if not present else "no new data")
+    raw = align_tz(data[present], a.tz)
+    ran = events = alerts = errors = 0
+    per: dict[str, Any] = {}
+    frame = None
+    if a.template and any(m.source != "discovered" for m in a.monitors):
+        am = AssetMonitor(a.id, a.template, a.tag_map, setpoints=a.setpoints, params=a.params, store=monitor_store)
+        frame = am.frame(raw)
+    for m in a.monitors:
+        if m.status != "fitted":
+            continue
+        X = raw if (frame is None or m.source == "discovered") else frame
+        try:
+            res = Monitor(m.monitor_id, store=monitor_store).process(X)
+            ev = res.details.get("events")
+            n_ev = 0 if ev is None else len(ev)
+            n_al = len(res.details.get("alerts", []))
+            per[m.name] = {"points": int(len(res.scores)), "events": n_ev}
+            ran, events, alerts = ran + 1, events + n_ev, alerts + n_al
+        except Exception as e:  # one failing monitor must not stop the asset
+            errors += 1
+            per[m.name] = {"error": f"{type(e).__name__}: {e}"[:300]}
+    a.last_run = {"at": pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds"), "through": str(raw.index.max()),
+                  "monitors": per, "events": events, "alerts": alerts, "errors": errors}
+    if registry is not None:
+        registry.put(a)
+    return _row(a, ran, events, alerts, errors)
 
 
 # ---------------------------------------------------------------------------- helpers

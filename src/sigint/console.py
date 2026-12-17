@@ -346,17 +346,51 @@ def asset_view(a) -> Group:
     return Group(*parts)
 
 
-def run_view(rows: list[dict]) -> Table:
+def run_view(rows: list[dict], summary: dict | None = None) -> Table:
     n_ev = sum(r["events"] for r in rows)
-    t = Table(title=f"Run  ·  {len(rows)} assets  ·  {n_ev} events", title_style="sig.title", header_style="sig.key",
-              border_style=DIM)
-    for c in ("asset", "status", "monitors run", "events", "alerts", "errors", "note"):
-        t.add_column(c, style="sig.accent" if c == "asset" else "",
-                     justify="right" if c in ("monitors run", "events", "alerts", "errors") else "left")
+    title = f"Run  ·  {len(rows)} assets  ·  {n_ev} events"
+    if summary:
+        title += f"  ·  {summary['seconds']}s  ·  {summary['source']}"
+    t = Table(title=title, title_style="sig.title", header_style="sig.key", border_style=DIM)
+    hist = any("rows_read" in r for r in rows)
+    cols = ["asset", "status", "monitors run"] + (["rows read"] if hist else []) + ["events", "alerts", "errors", "note"]
+    for c in cols:
+        t.add_column(c, style="sig.accent" if c == "asset" else "", overflow="fold",
+                     justify="right" if c in ("monitors run", "rows read", "events", "alerts", "errors") else "left")
     for r in rows:
-        t.add_row(r["asset"], _status(r["status"]), str(r["ran"]),
-                  Text(str(r["events"]), "sig.alert" if r["events"] else ""), str(r["alerts"]),
-                  Text(str(r["errors"]), "sig.bad" if r["errors"] else ""), Text(r.get("note") or "", "sig.dim"))
+        note = Text(r.get("note") or "", "sig.dim")
+        if r.get("stale"):
+            note = Text.assemble(("stale ", "sig.warn"), note)
+        if r.get("read_error"):
+            note = Text(r["read_error"][:80], "sig.bad")
+        cells = [r["asset"], _status(r["status"]), str(r["ran"])] + ([str(r.get("rows_read", 0))] if hist else [])
+        cells += [Text(str(r["events"]), "sig.alert" if r["events"] else ""), str(r["alerts"]),
+                  Text(str(r["errors"]), "sig.bad" if r["errors"] else ""), note]
+        t.add_row(*cells)
+    return t
+
+
+def run_line(rep) -> Text:
+    """One line per scheduled run."""
+    s = rep.summary()
+    out = Text.assemble((_when(s["started"]), "sig.key"), f"  {s['ran']}/{s['assets']} assets  ",
+                        (f"{s['events']} events", "sig.alert" if s["events"] else "sig.ok"), f"  {s['seconds']}s")
+    if s["failed"]:
+        out.append(f"  failed: {', '.join(s['failed'][:6])}", "sig.bad")
+    if s["stale"]:
+        out.append(f"  stale: {', '.join(s['stale'][:6])}", "sig.warn")
+    return out
+
+
+def runs_table(runs: list[dict]) -> Table:
+    t = Table(title=f"Last {len(runs)} runs", title_style="sig.title", header_style="sig.key", border_style=DIM)
+    for c in ("started", "seconds", "assets", "ran", "events", "failed", "stale", "source"):
+        t.add_column(c, overflow="fold", justify="right" if c in ("seconds", "assets", "ran", "events") else "left")
+    for r in runs:
+        t.add_row(_when(r["started"]), str(r["seconds"]), str(r["assets"]), str(r["ran"]),
+                  Text(str(r["events"]), "sig.alert" if r["events"] else ""),
+                  Text(", ".join(r["failed"]) or "–", "sig.bad" if r["failed"] else "sig.dim"),
+                  Text(", ".join(r["stale"]) or "–", "sig.warn" if r["stale"] else "sig.dim"), r["source"])
     return t
 
 

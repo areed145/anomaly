@@ -100,14 +100,15 @@ What Sigint still needs before it can run unattended for a site, roughly in prio
 
 **Getting data in and running on time**
 
-1. **Scheduled runner with historian sources.** `sigint onboard` and `sigint assets run` read files today. They need to
-   read each asset's tags from PI Web API or ADX (both connectors exist) on a schedule, with a per-asset high-water
-   mark, retries and catch-up after an outage. Either an in-service scheduler or a cron job / Kubernetes CronJob
-   calling `sigint assets run --source ...`.
+1. **Scheduled runner with historian sources.** *Done:* `sigint assets schedule --source` and
+   `sigint assets run --source` read PI Web API, ADX or dropped files with a per-asset cursor, overlap for late data,
+   retries and catch-up ([Scheduled runs](../how-it-works/assets.md#scheduled-runs-against-a-historian)). Still to
+   do: running it inside the service process, so one deployment does both.
 2. **Registry over REST and MCP.** `/assets` list, detail, approve, pause, remove and onboard (as a background job),
    and the same as MCP tools, so the UI and agents can use it.
-3. **Monitor the monitors.** Alert when a run is missed or late, when an asset's data stops arriving or lags, and when
-   a monitor keeps failing. Today a silent runner looks the same as a healthy plant.
+3. **Monitor the monitors.** *Partly done:* every run is logged and stale assets are reported (`sigint assets runs`).
+   Still to do: send an alert through the sinks when a run is missed, an asset goes stale or a monitor keeps
+   failing.
 
 **Forwarding results to other services**
 
@@ -140,9 +141,9 @@ What Sigint still needs before it can run unattended for a site, roughly in prio
 
 **Found while building onboarding**
 
-15. **Centrifugal pump template.** Its `pump_curve` monitor uses a gradient-boosting proxy whose fitted model can't be
-    saved in the pickle-free state format, so that monitor fails to fit on every pump. The registry shows it as an
-    error rather than hiding it.
+15. **Gradient-boosting proxies.** *Fixed:* the pump curve, heat exchanger dP and separator level-valve monitors use
+    a gradient-boosting proxy whose fitted model couldn't be saved in the pickle-free state format, so those
+    monitors failed to fit. The state format now saves these models.
 16. **Template matching from names is a guess.** It is right when tag names use the role names. With an AF hierarchy,
     the AF template is used instead. A station header with suction, discharge and flow can look like a pump, which is
     why name-only matches under 80 % go to review.
