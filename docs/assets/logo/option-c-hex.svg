@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Anomaly logo: a hexagon with a trace leaving its band">
-  <path d="M32 4 L56 18 V46 L32 60 L8 46 V18 Z" fill="#181b1f" stroke="#36e8ff" stroke-width="3" stroke-linejoin="round"/>
-  <rect x="13" y="28" width="38" height="12" rx="3" fill="#163237"/>
-  <path d="M14 35 L20 33 L25 36 L30 33 L34 35" fill="none" stroke="#36e8ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M34 35 L40 19 L45 34 L50 34" fill="none" stroke="#f17aa6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="40" cy="19" r="3.2" fill="#f17aa6"/>
-</svg>
