@@ -1,4 +1,10 @@
+<div class="hero" markdown>
+
+![Sigint logo](assets/logo/logo.svg){ .hero-logo }
+
 # Sigint
+
+</div>
 
 Sigint watches process data from PI and ADX (Fusion Data Hub, Fabric Eventhouse) and tells operations what is
 going wrong, where, and how long until it matters. It goes beyond alarm set points: it learns what normal looks like
