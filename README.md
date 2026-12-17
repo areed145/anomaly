@@ -47,8 +47,8 @@ It is a Python library first, with the same functions exposed as a REST service,
 
 ## The boundary
 
-**Sigint owns judgment about behavior over time: what is normal, what changed, why, and what comes next. It owns
-nothing about what things are, how they connect, or what anyone does about it.** It reads measurements and context
+**Sigint owns behavior over time (what's normal, what changed, why, and what comes next), and nothing about what
+things are or what anyone does about it.** It reads measurements and context
 and writes findings. See [The boundary](docs/how-it-works/boundary.md) for how to decide where a new capability goes.
 
 ## Install

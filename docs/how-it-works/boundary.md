@@ -1,8 +1,8 @@
 # The boundary
 
 !!! abstract "Guiding principle"
-    **Sigint owns judgment about behavior over time: what is normal, what changed, why, and what comes next.
-    It owns nothing about what things are, how they connect, or what anyone does about it.**
+    **Sigint owns behavior over time (what's normal, what changed, why, and what comes next), and nothing
+    about what things are or what anyone does about it.**
 
 Sigint reads measurements and context, and writes findings. Everything it builds should respect that line.
 
