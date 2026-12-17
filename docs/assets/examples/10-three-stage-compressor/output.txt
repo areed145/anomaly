@@ -1,0 +1,61 @@
+three_stage_compressor: 49 tags, 28800 rows (2026-03-01 00:00:00 .. 2026-03-10 23:59:30)
+  [operational] planned_shutdown       03-04 14:24 -> 03-04 20:24  Planned 6 h shutdown for a valve PM.
+  [operational] planned_load_change    03-03 04:48 -> 03-03 06:00  Operator raises speed setpoint 960 -> 1040 rpm for more gathering volume.
+  [fault      ] s2_valve_leak          03-07 00:00 -> 03-11 00:00  Stage-2 discharge valve leaking (progressive); recirculation heats the cylinder.
+  [fault      ] cooler2_fan_trip       03-09 04:47 -> 03-09 10:47  Stage-2 aftercooler fan tripped for 6 h.
+  [fault      ] main_bearing_wear      03-08 00:00 -> 03-11 00:00  Main bearing wear: frame vibration trending up toward the 0.6 ips trip.
+  [fault      ] misfire_right_bank     03-10 02:23 -> 03-10 04:24  Right-bank misfire (ignition) for 2 h.
+  [data       ] stuck_scrubber_lt      03-06 07:11 -> 03-06 19:11  Stage-1 scrubber level transmitter frozen for 12 h; dump valve still cycling.
+
+=================================================================
+1. Process identification on the training week (no configuration)
+=================================================================
+49 tags @ 30s: {'continuous': 43, 'oscillating': 3, 'status': 3}
+0 control loops: 
+3 units: unit_1 (31); unit_2 (10); independent (5)
+running condition: engine_load > 62.8 (down 6.2 % of the time)
+66 lead/lag links; top key variables:
+  s3_discharge_t               score=0.70 role=hub
+  s3_dvc_t                     score=0.67 role=hub
+  s2_suction_p                 score=0.63 role=hub
+  s2_discharge_p               score=0.62 role=hub
+  s1_discharge_t               score=0.61 role=hub
+  s2_suction_t                 score=0.59 role=hub
+  cooler1_out_t                score=0.59 role=hub
+  s2_discharge_t               score=0.56 role=hub
+note: no control loops found by name or behaviour
+suggested monitors: ['pca_unit_1', 'pca_unit_2', 'proxy_s3_discharge_t', 'proxy_s3_dvc_t', 'proxy_s2_suction_p', 'proxy_s2_discharge_p', 'fusion_s3_discharge_t', 'fusion_s2_suction_p', 'fusion_s2_discharge_p', 'fusion_s1_discharge_t', 'fusion_s2_suction_t', 'fusion_engine_load', 'fusion_s2_svc_t', 'fusion_s1_rod_load', 'fusion_s3_rod_load', 'fusion_frame_vib_1', 'fusion_frame_vib_2', 'stuck_sensors']
+
+==========================================================================
+2. Asset template: compressor roles -> physics monitors + fault signatures
+==========================================================================
+
+===============================================================
+3. Discovery-suggested monitors, run every 6 h on new data only
+===============================================================
+123 monitor events, 70 template findings
+                id  kind         type  detected  delay
+     s2_valve_leak fault   valve_leak      True 0 days
+  cooler2_fan_trip fault   cooler_fan      True 0 days
+ main_bearing_wear fault bearing_wear      True 0 days
+misfire_right_bank fault      misfire      True 0 days
+ stuck_scrubber_lt  data stuck_sensor      True 0 days
+-> fault/data recall 100%; detections overlapping nothing: 4; planned changes alarmed: none
+
+============================================================
+4. Root-cause hints from the template (most severe findings)
+============================================================
+2026-03-06 01:50 vibration              first movers: vibration                                     signature: ['Mechanical degradation (bearing, misalignment, looseness)']
+2026-03-06 05:44 vibration              first movers: discharge_t, suction_t, vibration             signature: ['Aftercooler / interstage cooler fouling or fan failure']
+2026-03-07 08:37 flow_model             first movers: discharge_p, suction_t, discharge_t           signature: ['Aftercooler / interstage cooler fouling or fan failure']
+2026-03-07 12:00 flow_model             first movers:                                               signature: -
+2026-03-07 13:42 process_pca            first movers: vibration, suction_t                          signature: ['Aftercooler / interstage cooler fouling or fan failure']
+2026-03-07 18:32 process_pca            first movers: vibration, lube_oil_p, suction_t              signature: -
+2026-03-08 01:47 discharge_temp_model   first movers:                                               signature: ['Valve or ring leakage / recirculation (discharge temp high for the pressure ratio)']
+
+===========================================================
+5. Forecast: main-bearing vibration toward its 0.6 ips trip
+===========================================================
+first warning at 2026-03-09 00:00:00 (fault began 2026-03-08 00:00:00):
+{'status': 'watch', 'level': 0.3005, 'slope_per_hour': 0.0014053554685574548, 'setpoints': {'high': {'setpoint': 0.5, 'p_within_horizon': 0.1295760523048446, 'eta_seconds': 511045.08152460936, 'eta': '2026-03-15T03:47:25.081524611+00:00'}, 'high_high': {'setpoint': 0.6, 'p_within_horizon': 0.023685612406247822, 'eta_seconds': 767208.0296572455, 'eta': '2026-03-18T02:56:48.029657364+00:00'}}}
+now: {'status': 'in_alarm', 'level': 0.5446500000000001, 'slope_per_hour': 0.004073591419650537}

@@ -149,6 +149,14 @@ def build_server(service: core.MonitorService | None = None):
         return core.deferment(data, rate, causes=causes, potential=potential, window=window)
 
     @mcp.tool()
+    def entity_health(entities: list[dict[str, Any]], rollups: dict[str, list[str]] | None = None,
+                      weights: dict[str, float] | None = None, horizon_days: float = 30.0) -> dict[str, Any]:
+        """0-100 health score per entity (equipment, well, facility) with the reasons behind it, from open alerts,
+        health indices ({"value","good","bad"}), remaining-life forecasts, data quality and trips/uptime; plus
+        roll-ups (parent -> children) that never hide the worst child. Scores are triage aids, not probabilities."""
+        return core.entity_health(entities, rollups=rollups, weights=weights, horizon_days=horizon_days)
+
+    @mcp.tool()
     def alarm_system_kpis(records: list[dict[str, Any]], operators: int = 1) -> dict[str, Any]:
         """ISA-18.2 alarm KPIs from alarm journal records [{timestamp, tag, end?, priority?}]."""
         return core.alarm_kpis(records, operators=operators)

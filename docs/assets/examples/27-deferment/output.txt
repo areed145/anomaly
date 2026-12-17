@@ -1,0 +1,58 @@
+
+==========================
+1. Cause signals from tags
+==========================
+causes: ['plant down', 'planned maintenance', 'hydrate', 'choked back', 'liquid loading', '<well> shut in']
+
+=================================================================================================
+2. Deferment events per well (potential = rolling 90th percentile of the well's own rate, 3 days)
+=================================================================================================
+well               start                 end  lost_volume  mean_loss_pct               cause
+ G01 2026-01-19 09:00:00 2026-01-19 14:00:00         1.11          84.20          plant down
+ G02 2026-01-19 09:00:00 2026-01-19 14:00:00         0.80          84.04          plant down
+ G03 2026-01-19 09:00:00 2026-01-19 14:00:00         0.63          83.83          plant down
+ G04 2026-01-14 00:00:00 2026-01-14 11:00:00         2.69         100.00 planned maintenance
+ G04 2026-01-19 09:00:00 2026-01-19 14:00:00         1.12          83.92          plant down
+ G05 2026-01-19 09:00:00 2026-01-19 14:00:00         0.87          83.78          plant down
+ G06 2026-01-19 09:00:00 2026-01-19 14:00:00         1.04          83.92          plant down
+ G06 2026-01-20 20:00:00 2026-01-22 15:00:00         2.49          27.44         choked back
+ G07 2026-01-17 01:00:00 2026-01-17 07:00:00         0.35          48.37             hydrate
+ G07 2026-01-19 09:00:00 2026-01-19 14:00:00         0.52          83.66          plant down
+ G07 2026-01-20 20:00:00 2026-01-22 15:00:00         1.20          26.20         choked back
+ G08 2026-01-19 09:00:00 2026-01-19 14:00:00         0.71          84.41          plant down
+ G08 2026-01-20 20:00:00 2026-01-22 15:00:00         1.59          25.71         choked back
+ G09 2026-01-09 12:00:00 2026-01-09 14:00:00         0.04          10.65         unexplained
+ G09 2026-01-09 17:00:00 2026-01-09 23:00:00         0.09          10.67         unexplained
+ G09 2026-01-10 18:00:00 2026-01-10 22:00:00         0.07          11.36         unexplained
+ G09 2026-01-11 11:00:00 2026-01-11 14:00:00         0.05          10.50         unexplained
+ G09 2026-01-12 09:00:00 2026-01-12 23:00:00         0.19          11.69         unexplained
+ G09 2026-01-14 06:00:00 2026-01-14 09:00:00         0.04          10.34         unexplained
+ G09 2026-01-15 13:00:00 2026-01-23 11:00:00         4.39          29.33      liquid loading
+ G09 2026-01-23 14:00:00 2026-01-23 17:00:00         0.04          18.03      liquid loading
+ G09 2026-01-23 20:00:00 2026-01-23 23:00:00         0.04          18.49      liquid loading
+ G09 2026-01-24 02:00:00 2026-01-24 20:00:00         0.22          19.31      liquid loading
+ G09 2026-01-24 23:00:00 2026-01-29 23:00:00         1.46          21.33      liquid loading
+ G10 2026-01-19 09:00:00 2026-01-19 14:00:00         0.80          84.09          plant down
+ G10 2026-01-20 20:00:00 2026-01-22 15:00:00         1.85          26.78         choked back
+
+======================
+3. Pareto (MMscf lost)
+======================
+                     lost_volume  events  hours  share_pct  cum_pct
+cause                                                              
+plant down                  7.62       9   45.0      31.21    31.21
+choked back                 7.13       4  172.0      29.20    60.41
+liquid loading              6.15       5  334.0      25.18    85.59
+planned maintenance         2.69       1   11.0      11.01    96.60
+unexplained                 0.48       6   32.0       1.95    98.56
+hydrate                     0.35       1    6.0       1.44   100.00
+
+total 24.4 MMscf; planned 2.7, unplanned 21.7; unexplained 2%
+
+====================================
+4. Check against the injected events
+====================================
+plant_trip           -> attributed to 'plant down' (7.62 MMscf, 9 well(s))
+g04_planned_shutin   -> attributed to 'planned maintenance' (2.69 MMscf, 1 well(s))
+g07_hydrate          -> attributed to 'hydrate' (0.35 MMscf, 1 well(s))
+g09_liquid_loading   -> attributed to 'liquid loading' (6.15 MMscf, 1 well(s))

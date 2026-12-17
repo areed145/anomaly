@@ -1,0 +1,116 @@
+site_name: Anomaly
+site_description: "Anomaly detection, diagnosis and forecasting for PI and ADX process data from oil and gas operations."
+site_url: https://areed145.github.io/anomaly/
+repo_url: https://github.com/areed145/anomaly
+repo_name: areed145/anomaly
+edit_uri: edit/main/docs/
+docs_dir: docs
+
+theme:
+  name: material
+  custom_dir: overrides
+  logo: assets/logo/logo.svg
+  favicon: assets/logo/logo.svg
+  font:
+    text: DM Sans
+    code: JetBrains Mono
+  palette:
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-sunny, name: Light mode }
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-night, name: Dark mode }
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - navigation.footer
+    - content.code.copy
+    - content.tabs.link
+    - search.highlight
+
+extra_javascript:
+  - javascripts/vendor/svg-pan-zoom.min.js
+  - javascripts/diagrams.js
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - footnotes
+  - toc: { permalink: true }
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - pymdownx.tabbed: { alternate_style: true }
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: diagram
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - getting-started/index.md
+      - Command line: getting-started/cli.md
+      - Your first monitor: use-cases/01-quickstart.md
+  - Use cases:
+      - use-cases/index.md
+      - Compressors and rotating equipment:
+          - Three-stage compressor: use-cases/10-three-stage-compressor.md
+          - Pump train: use-cases/13-pump-train.md
+          - Equipment health and remaining life: use-cases/20-equipment-health.md
+          - Energy: use-cases/25-energy.md
+          - Health scores: use-cases/28-health-scores.md
+      - Wells and production:
+          - Well decline: use-cases/11-well-decline.md
+          - Gas-lift field: use-cases/12-gas-lift-field.md
+          - ESP wells: use-cases/14-esp-wells.md
+          - Allocation and virtual well tests: use-cases/15-allocation.md
+          - Deferment: use-cases/27-deferment.md
+      - Flow assurance and pipelines:
+          - Flow assurance: use-cases/21-flow-assurance.md
+          - Leak detection: use-cases/22-leak-detection.md
+          - Pipeline line pack: use-cases/18-pipeline-linepack.md
+      - Facilities and control:
+          - Column and control loops: use-cases/16-column-unit.md
+          - Multi-facility balance of plant: use-cases/17-multi-facility.md
+          - Soft sensors: use-cases/24-soft-sensor.md
+      - Alarms, data and emissions:
+          - Alarm floods: use-cases/23-alarm-floods.md
+          - Metadata QC: use-cases/19-metadata-qc.md
+          - Emissions and flaring: use-cases/26-emissions.md
+  - How it works:
+      - how-it-works/index.md
+      - Live runs and state: how-it-works/live-runs.md
+      - Alerts and hand-off: how-it-works/alerts.md
+      - Data sources: how-it-works/data-sources.md
+      - Deployment: how-it-works/deployment.md
+      - Agents: how-it-works/agents.md
+  - Screens:
+      - screens/index.md
+      - REST API: screens/api.md
+      - Proposed monitoring screens: screens/proposed.md
+  - Reference:
+      - reference/index.md
+      - Detectors: reference/detectors.md
+      - REST endpoints: reference/rest.md
+      - Asset templates: reference/templates.md
+
+validation:
+  anchors: warn

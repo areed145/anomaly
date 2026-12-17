@@ -117,6 +117,13 @@ class DefermentRequest(BaseModel):
     min_duration: str = "2h"
 
 
+class HealthRequest(BaseModel):
+    entities: list[dict[str, Any]]
+    rollups: dict[str, list[str]] | None = None
+    weights: dict[str, float] | None = None
+    horizon_days: float = 30.0
+
+
 class LabelRequest(BaseModel):
     start: str
     end: str
@@ -217,6 +224,10 @@ def create_app(service: core.MonitorService | None = None) -> FastAPI:
     def deferment(req: DefermentRequest):
         return guard(core.deferment, req.data, req.rate, req.causes, req.potential, req.window, req.min_loss,
                      req.min_duration)
+
+    @app.post("/entities/health", dependencies=deps)
+    def entity_health(req: HealthRequest):
+        return guard(core.entity_health, req.entities, req.rollups, req.weights, req.horizon_days)
 
     @app.post("/alarms/kpis", dependencies=deps)
     def alarms_kpis(req: AlarmLogRequest):

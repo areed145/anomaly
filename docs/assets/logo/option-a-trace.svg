@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Anomaly logo: a trace with one flagged peak">
+  <rect width="64" height="64" rx="14" fill="#181b1f"/>
+  <path d="M9 40 L17 37 L23 41 L29 36 L34 39 L39 15 L44 38 L49 35 L55 38" fill="none" stroke="#36e8ff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="39" cy="15" r="7.5" fill="none" stroke="#f17aa6" stroke-width="2.6"/>
+  <path d="M9 50 H55" stroke="#2c2f35" stroke-width="2" stroke-linecap="round"/>
+</svg>

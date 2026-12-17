@@ -1,0 +1,51 @@
+========================================
+1. What is this data? (no configuration)
+========================================
+49 tags @ 30s: {'continuous': 43, 'oscillating': 3, 'status': 3}
+0 control loops: 
+3 units: unit_1 (31); unit_2 (10); independent (5)
+running condition: engine_load > 62.8 (down 6.2 % of the time)
+66 lead/lag links; top key variables:
+  s3_discharge_t               score=0.70 role=hub
+  s3_dvc_t                     score=0.67 role=hub
+  s2_suction_p                 score=0.63 role=hub
+  s2_discharge_p               score=0.62 role=hub
+  s1_discharge_t               score=0.61 role=hub
+note: no control loops found by name or behaviour
+
+==========================
+2. One detector on one tag
+==========================
+                start                 end  ...           peak_time        duration
+0 2026-03-04 14:27:00 2026-03-04 15:02:30  ... 2026-03-04 14:46:30 0 days 00:35:30
+1 2026-03-04 20:37:00 2026-03-04 21:04:00  ... 2026-03-04 20:58:00 0 days 00:27:00
+2 2026-03-07 13:49:30 2026-03-07 14:04:00  ... 2026-03-07 14:03:00 0 days 00:14:30
+
+[3 rows x 6 columns]
+
+==========================================================================================
+3. A stateful multivariate monitor, fed every 6 hours (state survives restarts via SQLite)
+==========================================================================================
+03-08 06:00 run: 1 event(s), first at 03-08 11:35
+03-08 12:00 run: 1 event(s), first at 03-08 12:00
+03-08 18:00 run: 1 event(s), first at 03-08 18:00
+03-09 00:00 run: 1 event(s), first at 03-09 00:00
+03-09 06:00 run: 2 event(s), first at 03-09 06:00
+03-09 12:00 run: 1 event(s), first at 03-09 12:00
+03-09 18:00 run: 1 event(s), first at 03-09 18:00
+03-10 00:00 run: 1 event(s), first at 03-10 00:00
+03-10 06:00 run: 1 event(s), first at 03-10 06:00
+03-10 12:00 run: 2 event(s), first at 03-10 12:00
+03-10 18:00 run: 1 event(s), first at 03-10 18:00
+
+==============================
+4. Ground truth for comparison
+==============================
+three_stage_compressor: 49 tags, 28800 rows (2026-03-01 00:00:00 .. 2026-03-10 23:59:30)
+  [operational] planned_shutdown       03-04 14:24 -> 03-04 20:24  Planned 6 h shutdown for a valve PM.
+  [operational] planned_load_change    03-03 04:48 -> 03-03 06:00  Operator raises speed setpoint 960 -> 1040 rpm for more gathering volume.
+  [fault      ] s2_valve_leak          03-07 00:00 -> 03-11 00:00  Stage-2 discharge valve leaking (progressive); recirculation heats the cylinder.
+  [fault      ] cooler2_fan_trip       03-09 04:47 -> 03-09 10:47  Stage-2 aftercooler fan tripped for 6 h.
+  [fault      ] main_bearing_wear      03-08 00:00 -> 03-11 00:00  Main bearing wear: frame vibration trending up toward the 0.6 ips trip.
+  [fault      ] misfire_right_bank     03-10 02:23 -> 03-10 04:24  Right-bank misfire (ignition) for 2 h.
+  [data       ] stuck_scrubber_lt      03-06 07:11 -> 03-06 19:11  Stage-1 scrubber level transmitter frozen for 12 h; dump valve still cycling.

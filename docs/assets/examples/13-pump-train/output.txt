@@ -1,0 +1,55 @@
+pump_train: 19 tags, 86400 rows (2026-04-01 00:00:00 .. 2026-05-30 23:59:00)
+  [operational] coupling_job           05-01 00:00 -> 05-01 08:00  8 h outage: coupling replaced.
+  [fault      ] cavitation_1           04-13 07:12 -> 04-13 08:42  Tank level dip -> low suction head -> cavitation.
+  [fault      ] cavitation_2           05-04 14:24 -> 05-04 16:24  Tank level dip -> low suction head -> cavitation.
+  [fault      ] cavitation_3           05-21 04:48 -> 05-21 06:00  Tank level dip -> low suction head -> cavitation.
+  [fault      ] impeller_wear          04-23 00:00 -> 05-31 00:00  Impeller / wear-ring wear: head -9 % at duty point, efficiency down, 1x vibration rising.
+  [fault      ] misalignment           05-01 08:00 -> 05-31 00:00  Coupling re-installed with angular misalignment: 2x vibration steps up after restart.
+  [fault      ] nde_bearing            05-15 00:00 -> 05-31 00:00  Outboard (NDE) bearing outer-race defect: HF envelope first, temperature later.
+
+========================================================================
+1. Pump-curve proxies: head and motor power expected from speed and flow
+========================================================================
+head      residual alarms from 2026-04-30 14:45:00
+motor_kw  residual alarms from 2026-05-05 18:50:00
+
+================================================================
+2. Vibration bands vs their training baseline (speed-normalised)
+================================================================
+vib_1x          3 event(s), first 2026-04-24 08:25:00
+vib_2x          1 event(s), first 2026-05-01 10:05:00
+vib_vane_pass   20 event(s), first 2026-04-21 05:45:00
+vib_bearing_hf  18 event(s), first 2026-04-21 08:50:00
+
+============================================================
+3. Cavitation: vane-pass energy up while suction head is low
+============================================================
+              start                 end  peak_score
+2026-04-13 07:20:00 2026-04-13 08:30:00        25.0
+2026-05-04 14:25:00 2026-05-04 16:15:00        24.7
+2026-05-21 04:50:00 2026-05-21 05:50:00        23.7
+
+=========
+Scorecard
+=========
+           id        kind           type  detected    delay
+ coupling_job operational       shutdown      True 00:00:00
+ cavitation_2       fault     cavitation      True 00:00:00
+ cavitation_3       fault     cavitation      True 00:00:00
+impeller_wear       fault  impeller_wear      True 22:40:00
+ misalignment       fault   misalignment      True 02:05:00
+  nde_bearing       fault bearing_defect      True 00:00:00
+-> fault/data recall 100%; detections overlapping nothing: 3; planned changes alarmed: ['coupling_job']
+
+================================================================
+4. Forecasts toward alarm limits (status as each fault develops)
+================================================================
+vib_de_overall  2026-05-10: watch      level=0.158  P(reach high in 14 d)=0.28  ETA 2026-08-13T13:14
+vib_de_overall  2026-05-20: watch      level=0.185  P(reach high in 14 d)=0.35  ETA 2026-07-02T05:26
+vib_de_overall  2026-05-30: watch      level=0.170  P(reach high in 14 d)=0.31  ETA 2026-08-04T14:56
+vib_1x          2026-05-10: watch      level=0.095  P(reach high in 14 d)=0.32  ETA 2026-08-30T09:33
+vib_1x          2026-05-20: developing level=0.126  P(reach high in 14 d)=0.59  ETA 2026-05-28T02:26
+vib_1x          2026-05-30: watch      level=0.125  P(reach high in 14 d)=0.41  ETA 2026-10-30T00:03
+bearing_nde_t   2026-05-10: ok         level=125.980  P(reach high in 14 d)=0.07  ETA 2026-08-05T15:20
+bearing_nde_t   2026-05-20: ok         level=128.579  P(reach high in 14 d)=0.08  ETA 2026-08-31T02:10
+bearing_nde_t   2026-05-30: watch      level=135.957  P(reach high in 14 d)=0.11  ETA 2026-08-29T15:38

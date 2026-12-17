@@ -1,0 +1,56 @@
+compressor_station: 30 tags, 8640 rows (2026-06-01 00:00:00 .. 2026-06-30 23:55:00)
+  [fault      ] u1_trip                06-11 04:47 -> 06-11 07:47  U1 trips on high vibration for 3 h; station blows down to flare, remaining units take the load.
+  [fault      ] u3_recycle_passing     06-09 00:00 -> 06-14 00:00  U3 anti-surge recycle valve passing (18 % of unit flow): power wasted recompressing gas.
+  [fault      ] u2_degradation         06-16 12:00 -> 07-01 00:00  U2 polytropic efficiency falls 7 points (impeller fouling / labyrinth wear).
+  [fault      ] aftercooler_fouling    06-22 00:00 -> 07-01 00:00  Aftercooler air-side fouling: UA falls 35 %, outlet temperature approach to ambient rises.
+  [fault      ] filter_plugging        06-12 00:00 -> 06-18 12:00  Inlet filter-separator elements plugging: flow-normalised dP rising toward the 15 psi change-out.
+  [operational] filter_change          06-18 12:00 -> 06-18 14:24  Filter elements changed (dP resets).
+  [fault      ] filter_plugging_2      06-25 00:00 -> 07-01 00:00  New elements loading up again (faster than design: upstream solids carry-over).
+  [fault      ] unlit_flare            06-23 00:00 -> 06-23 06:00  Flare pilot out for 6 h; routine flare gas is vented unburnt.
+  [fault      ] vru_down_tank_venting  06-26 07:12 -> 06-26 21:12  Vapour recovery unit down: condensate tank pressure at the 16 oz hatch set - venting.
+
+=============================================================================================
+1. Polytropic efficiency per unit (from P and T only; flow and power give overall efficiency)
+=============================================================================================
+U1: efficiency below its load-adjusted curve from 06-13 12:00
+U1: median eta_poly first week 0.797, last 3 days 0.798
+U2: efficiency below its load-adjusted curve from 06-17 07:00
+U2: median eta_poly first week 0.779, last 3 days 0.717
+U3: efficiency below its load-adjusted curve from 06-27 08:00
+U3: median eta_poly first week 0.737, last 3 days 0.735
+
+U2 to eta 0.7: degrading, 1.8 days (80% band 1.0-2.7), rate -0.0045/day
+
+==================================================================================
+2. Inlet filter: flow-normalised dP (raw dP rises with rate; K only with plugging)
+==================================================================================
+              start                 end
+2026-06-10 00:00:00 2026-06-18 11:00:00
+2026-06-24 12:00:00 2026-06-30 23:00:00
+2026-06-12: dP at design flow 8.4 psi -> 15.0 psi in 5.2 d (band 5.2-5.2)  [degrading]
+2026-06-15: dP at design flow 11.6 psi -> 15.0 psi in 2.2 d (band 2.2-2.2)  [degrading]
+2026-06-17: dP at design flow 14.4 psi -> 15.0 psi in 0.2 d (band 0.2-0.2)  [degrading]
+
+===================================================================================
+3. Aftercooler: effectiveness (fouling) - independent of ambient temperature swings
+===================================================================================
+approach (t_out - ambient) first week 20.2 F, last 3 days 40.0 F; effectiveness 0.887 -> 0.780
+              start                 end
+2026-06-20 08:00:00 2026-06-30 23:00:00
+
+=================================
+4. Unit trips from running status
+=================================
+U1 down: 06-11 04:50->07:45
+
+===================================
+Scorecard (equipment-health faults)
+===================================
+                 id        kind            type  detected              delay
+            u1_trip       fault       unit_trip      True 00:02:00.000000001
+     u2_degradation       fault efficiency_loss      True           19:00:00
+aftercooler_fouling       fault         fouling      True           00:00:00
+    filter_plugging       fault        plugging      True           00:00:00
+      filter_change operational     maintenance     False                NaN
+  filter_plugging_2       fault        plugging      True           00:00:00
+-> fault/data recall 100%; detections overlapping nothing: 2; planned changes alarmed: none

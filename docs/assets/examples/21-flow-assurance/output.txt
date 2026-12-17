@@ -1,0 +1,62 @@
+gathering_network: 58 tags, 34560 rows (2026-01-06 00:00:00 .. 2026-01-29 23:59:00)
+  [fault      ] plant_trip             01-19 09:36 -> 01-19 14:36  Plant inlet compressor trips for 5 h: field backs out; wells shut in on high pressure.
+  [fault      ] m2_slugging            01-21 00:00 -> 01-22 12:00  Severe slugging in the M2 line at turndown: ~25-minute pressure and slug-catcher cycles.
+  [fault      ] trunk_leak             01-25 00:00 -> 01-30 00:00  1.2 MMscfd leak on the M1 -> J trunk, 5 miles downstream of M1.
+  [operational] g01_bean_up            01-10 00:00 -> 01-10 01:11  G01 choke opened 4/64 to increase rate.
+  [operational] g04_planned_shutin     01-14 00:00 -> 01-14 12:00  G04 shut in 12 h for planned wellhead maintenance.
+  [fault      ] g07_hydrate            01-17 00:00 -> 01-17 08:00  Hydrate forming in G07 flowline on a cold night: restriction builds, rate falls 60 %.
+  [fault      ] g09_liquid_loading     01-17 00:00 -> 01-30 00:00  G09 below its Turner critical rate: liquid loading, heading rate and rising tubing pressure.
+  [fault      ] g05_flowline_restriction 01-15 00:00 -> 01-30 00:00  G05 flowline restriction (wax / scale): flow-normalised dP up 60 % over two weeks.
+  [fault      ] g03_choke_erosion      01-16 00:00 -> 01-30 00:00  G03 choke trim eroding: effective bean grows, choke coefficient +20 %.
+
+=================================================================================
+1. Choke coefficient (rate / choke equation): erosion vs a deliberate bean change
+=================================================================================
+G02: C/C0 = 1.00 (from 01-26 14:30) -> restriction in the choke
+G03: C/C0 = 1.09 (from 01-12 05:30) -> erosion / bigger effective bean
+G09: C/C0 = 0.35 (from 01-09 01:00) -> restriction in the choke
+G01 C/C0 after its bean-up: 0.97 (size change explained, no alarm)
+
+==================================================================================
+2. Hydrates: margin to the hydrate curve, and restriction building while inside it
+==================================================================================
+G07: inside the hydrate region 1 time(s), e.g. 01-17 01:05 (min margin -8.9 F)
+   -> G07: HYDRATE FORMING (restriction rising inside the region) from 01-17 01:43
+
+=============================================================================
+3. Slugging: rolling spectrum of the junction pressure and slug-catcher level
+=============================================================================
+SC.level: slugging 01-21 00:29 -> 01-22 15:29, period ~24 min, amplitude 29.9
+
+=================================================================
+4. Liquid loading: rate vs Turner critical rate (2.441 in tubing)
+=================================================================
+G07: below critical from 01-21 02:00; rate/critical now 1.19
+G09: below critical from 01-16 02:00; rate/critical now 0.47
+
+===============================================================
+5. Flowline restrictions (wax / scale): dP / q^2 trend per well
+===============================================================
+G05: flowline resistance up +50% (from 01-13 05:30)
+G08: flowline resistance up +15% (from 01-09 15:00)
+G09: flowline resistance up -15% (from 01-11 21:00)
+
+=====================
+6. Plant availability
+=====================
+              start                 end
+2026-01-19 09:36:00 2026-01-19 14:36:00
+
+=================================
+Scorecard (flow-assurance events)
+=================================
+                      id        kind           type  detected    delay
+              plant_trip       fault     plant_trip      True 00:00:00
+             m2_slugging       fault       slugging      True 00:29:00
+             g01_bean_up operational   choke_change     False      NaN
+      g04_planned_shutin operational planned_shutin     False      NaN
+             g07_hydrate       fault        hydrate      True 01:43:00
+      g09_liquid_loading       fault liquid_loading      True 00:00:00
+g05_flowline_restriction       fault    restriction      True 00:00:00
+       g03_choke_erosion       fault  choke_erosion      True 00:00:00
+-> fault/data recall 100%; detections overlapping nothing: 8; planned changes alarmed: none

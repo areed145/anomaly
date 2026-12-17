@@ -1,0 +1,81 @@
+alarm_journal: 5 tags, 40320 rows (2026-09-01 00:00:00 .. 2026-09-28 23:59:00)
+  [fault      ] flood_1_K101_trip      09-04 13:53 -> 09-04 14:05  K101 trip: root K-101.TRIP
+  [fault      ] flood_2_power_dip      09-07 20:32 -> 09-07 20:44  power dip: root MCC-2.UNDERVOLT
+  [fault      ] flood_3_lv100_stuck    09-10 17:00 -> 09-10 17:24  lv100 stuck: root LV-100.op
+  [fault      ] flood_4_K101_trip      09-14 03:04 -> 09-14 03:16  K101 trip: root K-101.TRIP
+  [fault      ] flood_5_power_dip      09-19 01:01 -> 09-19 01:13  power dip: root MCC-2.UNDERVOLT
+  [fault      ] flood_6_lv100_stuck    09-22 08:36 -> 09-22 09:00  lv100 stuck: root LV-100.op
+  [fault      ] flood_7_K101_trip      09-26 22:58 -> 09-26 23:10  K101 trip: root K-101.TRIP
+
+===============================
+1. Alarm-system KPIs (ISA-18.2)
+===============================
+4660 alarms, 1.16 per 10 min, peak 24, 0.3% of 10-min periods in flood (raw count, chatter included)
+top bad actors: AI-901.H2S.HI (666), FI-430.LO (657), TI-502.HI (649), ZSO-120.MISMATCH (647), TI-501.HI (266)
+chattering: AI-901.H2S.HI, FI-430.LO, LI-650.HI, PI-777.LO, TI-501.HI, TI-502.HI, ZSO-120.MISMATCH
+
+=================================================================================
+2. Floods (chatter removed: re-activations of a tag within 2 min are not counted)
+=================================================================================
+15 floods counting chatter, 7 without - the rest were bad actors flapping
+                        start                           end  n_alarms  n_tags  peak_per_window
+2026-09-04 13:51:26.245740608 2026-09-04 14:01:22.002720775        19      19               19
+2026-09-07 20:27:55.494086459 2026-09-07 20:38:06.882107637        15      15               14
+2026-09-10 17:12:01.330478629 2026-09-10 17:21:56.936591740        15      15               15
+2026-09-14 03:04:01.006290683 2026-09-14 03:11:16.858878920        13      13               13
+2026-09-19 01:01:00.461960627 2026-09-19 01:09:11.393140687        14      14               14
+2026-09-22 08:48:02.986228529 2026-09-22 09:02:51.213228044        16      16               13
+2026-09-26 22:52:26.008390617 2026-09-26 23:07:21.983795085        19      19               17
+
+==================================================================
+3. Root-cause candidates per flood (alarm evidence + process data)
+==================================================================
+flood 0 09-04 13:51: top alarm K-101.TRIP; process: K-101.speed moved 805 sigma (from 13:54:00); 0 min before the first specific alarm; V-100.press moved 4 sigma (from 13:56:00); 2 min after the first specific alarm
+flood 1 09-07 20:27: top alarm P-201A.TRIP
+flood 2 09-10 17:12: top alarm K-101.SCRUBBER.LEVEL.HI; process: LV-100.op stopped moving (from 17:01:00) - stuck valve / frozen output?; 11 min before the first specific alarm; V-100.level moved 26 sigma (from 17:03:00); 9 min before the first specific alarm
+flood 3 09-14 03:04: top alarm K-101.TRIP; process: K-101.speed moved 410 sigma (from 03:04:00); 0 min before the first specific alarm
+flood 4 09-19 01:01: top alarm MCC-2.UNDERVOLT
+flood 5 09-22 08:48: top alarm V-100.LEVEL.HIHI; process: LV-100.op stopped moving (from 08:37:00) - stuck valve / frozen output?; 11 min before the first specific alarm; V-100.level moved 23 sigma (from 08:39:00); 9 min before the first specific alarm
+flood 6 09-26 22:52: top alarm K-101.TRIP; process: K-101.speed moved 1661 sigma (from 22:58:00); 0 min before the first specific alarm
+
+==========================================
+4. Recurring floods (same alarm signature)
+==========================================
+                        start      first_alarm  n_alarms  family  family_size
+2026-09-04 13:51:26.245740608        TI-502.HI        19       0            3
+2026-09-07 20:27:55.494086459 ZSO-120.MISMATCH        15       1            2
+2026-09-10 17:12:01.330478629   V-100.LEVEL.HI        15       2            2
+2026-09-14 03:04:01.006290683       K-101.TRIP        13       0            3
+2026-09-19 01:01:00.461960627  MCC-2.UNDERVOLT        14       1            2
+2026-09-22 08:48:02.986228529   V-100.LEVEL.HI        16       2            2
+2026-09-26 22:52:26.008390617        LI-650.HI        19       0            3
+
+=================================================================
+5. Consequential alarm pairs (suppression / first-out candidates)
+=================================================================
+                 a                   b  support  confidence   lift  median_lag_s
+        K-101.TRIP  WELLS.HDR.PRESS.HI       13         1.0 1007.5         211.0
+     FLARE.FLOW.HI K-102.SUCT.PRESS.HI       10         1.0  575.7          37.5
+     FLARE.FLOW.HI  WELLS.HDR.PRESS.HI       10         1.0 1007.5         134.0
+WELLS.HDR.PRESS.HI       SALES.FLOW.LO        8         1.0 1343.3          90.5
+    K-101.SPEED.LO  WELLS.HDR.PRESS.HI        7         1.0 1007.5         215.0
+     K-102.LOAD.HI       SALES.FLOW.LO        7         1.0 1343.3          97.0
+  V-100.PRESS.HIHI       K-102.LOAD.HI        7         1.0 1151.4          23.0
+  V-100.PRESS.HIHI K-102.SUCT.PRESS.HI        7         1.0  575.7          27.0
+       FIC-300.DEV K-102.DISCH.TEMP.HI        6         1.0 1343.3         106.0
+        P-305.TRIP    AIRCOMP.PRESS.LO        6         1.0 1612.0          67.5
+  AIRCOMP.PRESS.LO      T-400.LEVEL.HI        5         1.0 2686.7         172.0
+ FLARE.KO.LEVEL.HI       SALES.FLOW.LO        5         1.0 1343.3         138.0
+
+=========
+Scorecard
+=========
+                 id  flood_found  root_rank1  root_top3   top_candidate
+  flood_1_K101_trip         True        True       True     K-101.speed
+  flood_2_power_dip         True       False       True     P-201A.TRIP
+flood_3_lv100_stuck         True        True       True       LV-100.op
+  flood_4_K101_trip         True        True       True     K-101.speed
+  flood_5_power_dip         True        True       True MCC-2.UNDERVOLT
+flood_6_lv100_stuck         True        True       True       LV-100.op
+  flood_7_K101_trip         True        True       True     K-101.speed
+-> floods found 100%; root equipment ranked first 86%, in top 3 100%

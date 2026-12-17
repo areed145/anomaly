@@ -135,3 +135,20 @@ def test_deferment_attribution():
     assert abs(ev["lost_volume"].iloc[0] - 100 * 10 / 24) < 1
     s = deferment_summary(ev)
     assert 0 < s["unexplained_pct"] < 100
+
+
+def test_health_score_and_rollup():
+    from anomaly.health import combine, health_score, rollup_health
+
+    assert combine([]) == 0 and abs(combine([50, 50]) - 75) < 1e-9
+    clean = health_score("U1", indices={"eff": {"value": 0.0, "good": 0.01, "bad": 0.06}})
+    assert clean.score == 100 and clean.grade == "good"
+    bad = health_score("U2", indices={"eff": {"value": 0.06, "good": 0.01, "bad": 0.06}},
+                       forecasts={"eff limit": {"status": "degrading", "rul_days": 3.0}},
+                       alerts=[{"severity": "high", "transition": "open", "message": "efficiency"}],
+                       availability={"trips": 1, "uptime": 0.97}, data_quality={"bad": 1, "total": 10})
+    assert bad.score < 40 and bad.grade == "critical" and len(bad.factors) >= 4
+    assert "open high alert" in " ".join(f.detail for f in bad.factors)
+    st = rollup_health({"U1": clean, "U2": bad}, "Station")
+    assert st.score <= bad.score + 25 + 1e-9 and "U2" in st.top_reason
+    assert health_score("X").confidence < 0.5  # nothing known is not "healthy with confidence"

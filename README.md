@@ -1,4 +1,8 @@
+<p align="center"><img src="docs/assets/logo/logo.svg" width="96" alt="anomaly logo"></p>
+
 # anomaly
+
+**Docs: [areed145.github.io/anomaly](https://areed145.github.io/anomaly/)**, with a walkthrough of every example.
 
 Time series anomaly detection, process discovery and monitoring for industrial historian data (OSIsoft/AVEVA PI,
 ADX / Fabric Eventhouse): wells, compressors, pumps, ESPs, gas lift, facilities, pipelines and process units.
@@ -190,6 +194,7 @@ nothing. Planned changes (setpoint moves, workovers, shutdowns) should not alarm
 | `25_energy` | compressor station | 100% (2/2) | 0 | recycle valve passing (72 MWh) and efficiency loss as excess energy; load re-sharing worth only 0.3% here |
 | `26_emissions` | station + 3 CPFs | 100% (3/3) | 0 | blowdown, unlit flare, tank venting; PSV passing at one CPF; CH4 and CO2e estimates |
 | [`27_deferment`](examples/27_deferment.ipynb) 📓 | gathering network | 4/4 causes | n/a | 98% of lost volume attributed (plant down, choked back, loading, planned, hydrate) |
+| `28_health_scores` | 3-unit compressor station | 5/6 faults below good | n/a | 0-100 scores with reasons and a station roll-up; a single trip only costs 9 points |
 
 Run any of them with `python examples/<name>.py`. Most run in under a minute.
 
@@ -222,7 +227,8 @@ Incremental runs only process new rows plus each detector's lookback. Streaming 
 src/anomaly/          library (service/ holds the REST app, MCP server and shared core)
 examples/             runnable scenarios with scorecards
 benchmarks/           benchmark results
-docs/                 architecture, deployment, data sources, agents
+docs/                 MkDocs site: use-case walkthroughs, how it works, screens, reference
+tools/                scripts that generate the docs figures, CLI screenshots and reference pages
 tests/                pytest suite
 ```
 

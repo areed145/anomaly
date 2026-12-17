@@ -432,3 +432,20 @@ def deferment(data: dict, rate: str, causes: dict[str, str] | None = None, poten
                           rate_per=rate_per)
     summ = deferment_summary(ev)
     return _jsonable({"events": ev, **summ})
+
+
+def entity_health(entities: list[dict[str, Any]], rollups: dict[str, list[str]] | None = None,
+                  weights: dict[str, float] | None = None, horizon_days: float = 30.0) -> dict[str, Any]:
+    """Health scores (0-100, with reasons) for entities, and optional roll-ups.
+
+    Each entity is ``{"entity", "alerts", "indices", "forecasts", "data_quality", "availability", "as_of"}`` (all
+    but ``entity`` optional; see :func:`anomaly.health.health_score`). ``rollups`` maps a parent to its children,
+    in order, so parents can roll up other parents (``{"PAD-1": ["GL-01", ...], "FIELD": ["PAD-1", "PAD-2"]}``)."""
+    from ..health import health_score, health_table, rollup_health
+
+    keys = ("alerts", "indices", "forecasts", "data_quality", "availability", "as_of")
+    scores = {e["entity"]: health_score(e["entity"], horizon_days=horizon_days, **{k: e.get(k) for k in keys})
+              for e in entities}
+    for parent, kids in (rollups or {}).items():
+        scores[parent] = rollup_health({k: scores[k] for k in kids if k in scores}, parent, weights=weights)
+    return _jsonable({"table": health_table(scores.values()), "entities": {k: v.to_dict() for k, v in scores.items()}})

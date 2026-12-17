@@ -13,3 +13,4 @@ htmlcov/
 *.sqlite
 benchmark_results/
 .env
+site/

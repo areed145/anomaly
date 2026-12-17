@@ -114,3 +114,15 @@ def test_operations_endpoints(client):
     recs = log.assign(timestamp=log["timestamp"].astype(str), end=log["end"].astype(str)).to_dict("records")
     r = client.post("/alarms/floods", json={"records": recs}).json()
     assert len(r["floods"]) >= 3 and len(r["roots"]) > 0
+
+
+def test_entity_health_endpoint():
+    from anomaly.service import core
+
+    out = core.entity_health(
+        [{"entity": "GL-01", "indices": {"casing drop": {"value": 80, "good": 10, "bad": 90}}},
+         {"entity": "GL-02", "availability": {"trips": 0, "uptime": 1.0}}],
+        rollups={"PAD-1": ["GL-01", "GL-02"]})
+    assert set(out["entities"]) == {"GL-01", "GL-02", "PAD-1"}
+    assert out["entities"]["GL-01"]["score"] < out["entities"]["GL-02"]["score"]
+    assert out["table"][0]["entity"] == "GL-01"

@@ -1,0 +1,72 @@
+allocation: 65 tags, 365 rows (2026-01-01 00:00:00 .. 2026-12-31 00:00:00)
+  [operational] W11_workover           06-30 00:00 -> 07-05 00:00  W11 workover: 5 days down, back at +60 % with a fresh well test.
+  [data       ] W09_downtime_missed    08-09 00:00 -> 08-24 00:00  W09 shut in (tubing pressure built) but hours_on not entered; still allocated.
+  [data       ] W03_bad_test           11-06 00:00 -> 12-05 00:00  W03 well test keyed at 2x; W03 over-allocated until the next test.
+  [data       ] W05_stale_test         06-30 00:00 -> 12-31 00:00  W05 not re-tested after day 150 while declining fast; over-allocated, proration factor drifts.
+  [data       ] oil_meter_drift        07-20 00:00 -> 10-18 00:00  Facility oil meter drifts high (+6 % by day 260), recalibrated day 290.
+  [data       ] water_meter_outage     11-07 00:00 -> 11-12 00:00  Facility water meter reads zero for 6 days.
+
+======================================================================
+1. Proration factor (meter / sum of theoretical) - should hover near 1
+======================================================================
+     start        end
+2026-08-10 2026-08-24
+2026-09-04 2026-09-04
+2026-09-11 2026-09-11
+2026-09-18 2026-09-18
+2026-09-28 2026-09-28
+2026-10-05 2026-10-05
+2026-10-12 2026-10-12
+2026-10-23 2026-10-23
+2026-10-29 2026-10-29
+2026-11-06 2026-12-05
+2026-12-18 2026-12-18
+2026-12-26 2026-12-26
+
+=================================================================================
+2. Allocated while shut in: hours_on says producing, tubing pressure says shut in
+=================================================================================
+W09: 1 stretch(es) allocated while shut in, e.g. 2026-08-09 -> 2026-08-24
+
+=========================================
+3. Facility meters: dead / zero stretches
+=========================================
+FAC.water_meter: zero from 2026-11-07 to 2026-11-12
+
+===========================================================
+4. Well-test jumps that the well's pressure doesn't support
+===========================================================
+W03 test 2026-11-06: rate x1.73 vs previous test, tubing pressure x0.96 -> suspect test
+W03 test 2026-12-06: rate x0.52 vs previous test, tubing pressure x0.99 -> suspect test
+
+=========
+Scorecard
+=========
+                 id        kind            type  detected   delay
+       W11_workover operational        workover     False     NaN
+W09_downtime_missed        data downtime_missed      True  0 days
+       W03_bad_test        data        bad_test      True 30 days
+     W05_stale_test        data      stale_test      True 41 days
+    oil_meter_drift        data     meter_drift      True 21 days
+ water_meter_outage        data    meter_outage      True  0 days
+-> fault/data recall 100%; detections overlapping nothing: 0; planned changes alarmed: none
+
+=====================================================================================
+5. Virtual well tests vs the well tests (last 70 days, after the meter recalibration)
+=====================================================================================
+       rate  rate_std   test_rate  informed                                                    flag  true_oil  est_err  test_err
+W04  176.80     24.54  175.146857      True                                    consistent with test    160.13     0.10      0.09
+W10  127.41     33.33  126.100334     False  not identifiable from this data - rely on/refresh test    128.78    -0.01     -0.02
+W08  103.07     30.29    87.71151     False  not identifiable from this data - rely on/refresh test     88.59     0.16     -0.01
+W12  100.05     21.91   79.821832     False  not identifiable from this data - rely on/refresh test     78.15     0.28      0.02
+W01   99.37     23.97   97.619877     False  not identifiable from this data - rely on/refresh test     99.63    -0.00     -0.02
+W11   96.49     16.54   93.564763      True                                    consistent with test     89.44     0.08      0.05
+W07   94.05     16.21  115.259113      True                                    consistent with test    120.61    -0.22     -0.04
+W09   89.35     16.62  108.896734      True                                    consistent with test    105.76    -0.16      0.03
+W03   86.94     21.86    93.78993     False  not identifiable from this data - rely on/refresh test     90.10    -0.04      0.04
+W02   74.91     22.78   64.074927     False  not identifiable from this data - rely on/refresh test     61.07     0.23      0.05
+W06   70.95     16.47   95.896149     False  not identifiable from this data - rely on/refresh test     95.18    -0.25      0.01
+W05   22.84     20.62   16.363153     False  not identifiable from this data - rely on/refresh test     11.43     1.00      0.43
+fit R2 0.95; mean |error| estimate 21% vs tests 7%
+Takeaway: with monthly, accurate tests the tests win - virtual tests are for when tests are stale,
+non-standard or missing; with daily data and few shut-ins most wells aren't separable (flagged).

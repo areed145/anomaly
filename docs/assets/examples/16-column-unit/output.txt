@@ -1,0 +1,58 @@
+column_unit: 35 tags, 11520 rows (2026-05-01 00:00:00 .. 2026-05-08 23:59:00)
+  [operational] rate_increase          05-03 00:00 -> 05-03 00:20  Planned 15 % rate increase with coordinated temperature and reflux setpoint moves.
+  [operational] spec_change            05-04 12:00 -> 05-04 12:10  Product spec change: tray temperature +4 F and reflux +5 %.
+  [operational] tc_manual              05-02 04:47 -> 05-02 06:47  Tray temperature controller in manual for 2 h (instrument tech check).
+  [fault      ] feed_composition       05-06 12:00 -> 05-07 01:11  Unannounced lighter feed for 12 h.
+  [fault      ] reflux_meter_drift     05-07 07:12 -> 05-09 00:00  Reflux meter drifts to read 14 % high; real reflux falls while PV = SP.
+  [fault      ] lc_bot_stiction        05-05 04:48 -> 05-06 09:36  Bottoms level valve stiction (packing tightened) until the valve is stroked/lubricated on day 5.4.
+
+===========================================================================
+1. Discovery: loops, units, key variables and process models (whole record)
+===========================================================================
+34 tags @ 1min: {'continuous': 20, 'constant': 8, 'setpoint': 4, 'oscillating': 2}
+6 control loops: FC_feed, TC_tray, FC_reflux, PC_col, LC_bot, LC_drum
+4 units: unit_1 (16); unit_2 (2); unit_3 (2); independent (2)
+running condition: None (down 0.0 % of the time)
+34 lead/lag links; top key variables:
+  TC_tray.op                   score=0.69 role=manipulated (TC_tray)
+  TC_tray.pv                   score=0.65 role=controlled (TC_tray)
+  steam_flow                   score=0.64 role=hub
+  T_tray6                      score=0.59 role=hub
+  T_tray5                      score=0.58 role=hub
+  T_tray4                      score=0.54 role=hub
+note: 8 constant/dead tags ignored
+      source       target           kind    ok   gain             tau        deadtime  r2_sim                                           method
+  FC_feed.op   FC_feed.pv   loop FC_feed  True  2.054 0 days 00:02:18 0 days 00:00:00   0.955                    setpoint/manual-step episodes
+  TC_tray.op   TC_tray.pv   loop TC_tray  True  1.294 0 days 00:14:30 0 days 00:20:00   0.955                    setpoint/manual-step episodes
+FC_reflux.op FC_reflux.pv loop FC_reflux  True  0.889 0 days 00:00:47 0 days 00:01:00   0.971                    setpoint/manual-step episodes
+   PC_col.op    PC_col.pv    loop PC_col False -0.022 0 days 03:56:39 0 days 01:00:00   0.143 whole record (closed loop - treat as indicative)
+   LC_bot.op    LC_bot.pv    loop LC_bot False -0.033 0 days 00:01:07 0 days 00:59:00   0.046 whole record (closed loop - treat as indicative)
+  LC_drum.op   LC_drum.pv   loop LC_drum False -0.075 0 days 00:19:26 0 days 01:00:00   0.109 whole record (closed loop - treat as indicative)
+
+=======================================
+2. Control-loop performance, day by day
+=======================================
+2026-05-05 LC_bot     ['Regular oscillation (period 12200s) without a stiction signature - likely aggressive tuning (reduce gain / lengthen integral time) or an external oscillating disturbance (check interacting loops with the same period).', 'Only 65% of time within tolerance of setpoint.']
+2026-05-06 TC_tray    ['Harris index 0.03: variance well above the minimum achievable - tuning improvement likely possible (check for sluggish response).']
+2026-05-06 LC_bot     ['Regular oscillation (period 9013s) without a stiction signature - likely aggressive tuning (reduce gain / lengthen integral time) or an external oscillating disturbance (check interacting loops with the same period).', 'Only 75% of time within tolerance of setpoint.']
+
+==============================================================================================
+3. Unexplained behaviour: models driven by the setpoints (coordinated SP moves are 'expected')
+==============================================================================================
+T_tray1     2 event(s): 05-06 12:45, 05-07 17:50
+T_tray2     2 event(s): 05-06 12:45, 05-07 16:00
+T_tray5     3 event(s): 05-03 00:20, 05-04 12:05, 05-06 14:00
+TC_tray.op  3 event(s): 05-03 00:05, 05-04 12:00, 05-06 12:15
+LC_drum.op  1 event(s): 05-04 12:00
+dp_col      1 event(s): 05-07 15:30
+
+=========
+Scorecard
+=========
+                id        kind                  type  detected  delay
+     rate_increase operational coordinated_setpoints     False    NaN
+       spec_change operational coordinated_setpoints     False    NaN
+  feed_composition       fault           disturbance      True 0 days
+reflux_meter_drift       fault           meter_drift      True 0 days
+   lc_bot_stiction       fault        valve_stiction      True 0 days
+-> fault/data recall 100%; detections overlapping nothing: 6; planned changes alarmed: none
