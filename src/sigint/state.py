@@ -27,6 +27,7 @@ Stores: :class:`MemoryStore`, :class:`FileStore` (directory of files),
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import threading
 import time
@@ -221,6 +222,14 @@ class Monitor:
                 buffering after a comms outage, slow tags beside fast ones) are scored
                 with the rest. Raw values older than what was already scored are only
                 used as context and counted in ``details["late_points"]``.
+    max_wait:   how long to hold back new rows while one of the monitor's tags is behind the
+                others (default ``"1h"``, the runner's re-read overlap; ``None`` turns it off).
+                A tag is behind when its newest value is older than the newest value of any
+                watched tag by more than 1.5 times that tag's own usual update interval, so a
+                slow-polled tag (hourly, daily) never holds anything back, but a fast tag whose
+                interface is buffering does. Rows are scored once every tag has caught up, or
+                once they are ``max_wait`` old, whichever comes first. ``details["waiting_on"]``
+                names the tags being waited for.
 
     Also: :meth:`drift_report` (is the model still valid?), :meth:`add_maintenance`
     (suppress scoring in a window), :meth:`label` + :meth:`tune_threshold`
@@ -230,7 +239,7 @@ class Monitor:
     def __init__(self, series_id: str, pipeline: Any = None, store: StateStore | None = None,
                  lookback: Any = None, fit_on_first: bool = True, reset: bool = False,
                  alerts: dict | None = None, sinks: list | None = None, keep_recent: int = 5000,
-                 allow_pickle: bool | None = None, settle: Any = None):
+                 allow_pickle: bool | None = None, settle: Any = None, max_wait: Any = "1h"):
         self.series_id = series_id
         self.store = store or MemoryStore()
         self.fit_on_first = fit_on_first
@@ -262,6 +271,8 @@ class Monitor:
         if settle is not None:
             self.state["settle"] = settle
         self.state.setdefault("settle", None)
+        if "max_wait" not in self.state or max_wait != "1h":
+            self.state["max_wait"] = max_wait
         if alerts is not None and self.state.get("alert_cfg") != alerts:
             self.state["alert_cfg"] = alerts
             self.state.setdefault("alert_state", {})
@@ -398,6 +409,10 @@ class Monitor:
             else:
                 last_raw = raw.dropna(how="all").index.max()
                 emit = emit & (df.index <= last_raw - pd.Timedelta(settle))
+        cut, waiting = self._tags_cutoff(raw)
+        if cut is not None and len(df):
+            step = pd.Timedelta(p.resample["freq"]) if p.resample else pd.Timedelta(0)
+            emit = emit & (df.index + step <= cut)
         emit_idx = df.index[emit]
 
         det = p.detector
@@ -441,9 +456,47 @@ class Monitor:
                 res.details["alerts"] = [a.to_dict() for a in am.update(self.series_id, res, details=details)]
                 st["alert_state"] = am.get_state()
         res.details["late_points"] = n_late
+        res.details["waiting_on"] = waiting
         st["tail"] = self._trim(raw, st["watermark"])
         self.save()
         return res
+
+    def _watched_columns(self, raw: pd.DataFrame) -> list[str]:
+        p = self.pipeline
+        cols = [c for c in (p.columns or list(raw.columns)) if c in raw.columns]
+        if p.operating:  # tags named in the operating expression gate scoring too
+            names = set(re.findall(r"[A-Za-z_][A-Za-z0-9_.]*|`[^`]+`", str(p.operating)))
+            cols += [c for c in raw.columns if (c in names or f"`{c}`" in names) and c not in cols]
+        return cols
+
+    def _tags_cutoff(self, raw: pd.DataFrame) -> tuple[Any, list[str]]:
+        """Latest time every watched tag has reported up to, floored at ``max_wait`` before the newest value.
+
+        Returns ``(None, [])`` when no tag is behind (or the check does not apply)."""
+        wait = self.state.get("max_wait")
+        if not wait or not isinstance(raw.index, pd.DatetimeIndex) or raw.shape[1] < 2 or not len(raw):
+            return None, []
+        cols = self._watched_columns(raw)
+        if len(cols) < 2:
+            return None, []
+        sub = raw[cols]
+        seen = sub.notna()
+        if not seen.any().any():
+            return None, []
+        newest = sub.index[seen.any(axis=1).to_numpy()].max()
+        cut, behind = newest, []
+        for c in cols:
+            ts = sub.index[seen[c].to_numpy()]
+            if not len(ts):
+                continue
+            last = ts[-1]
+            usual = pd.Series(ts[1:] - ts[:-1]).median() if len(ts) > 3 else pd.Timedelta(0)
+            if newest - last > usual * 1.5:
+                behind.append(str(c))
+                cut = min(cut, last)
+        if not behind:
+            return None, []
+        return max(cut, newest - pd.Timedelta(wait)), behind
 
     def _carry_events(self, res: DetectionResult, emit_idx: pd.Index, max_carry: int = 20000) -> None:
         """Group events across batch edges, so ``min_duration`` and ``merge_gap`` mean the same at any cadence.
