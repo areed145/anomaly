@@ -7,12 +7,12 @@ multivariate check, and the link to end-of-batch quality.
 """
 
 import pandas as pd
-from _util import header, score
+from _util import connect, header, score
 
 from sigint.batch import align, batch_features, batch_mspc, batches_from_tag, feature_drift, golden_envelope, score_batches
 from sigint.scenarios import batch_reactor
 
-scn = batch_reactor()
+scn = connect(batch_reactor())
 print(scn.summary())
 d, m = scn.data, scn.meta
 TAGS = ["R.temp", "R.pressure", "R.level", "J.temp", "J.valve", "A.power"]

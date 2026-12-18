@@ -6,13 +6,13 @@ two from the flow-assurance indices), planned vs unplanned, a Pareto, and the un
 """
 
 import pandas as pd
-from _util import header
+from _util import connect, header
 
 from sigint.deferment import deferment_summary, potential_rate, well_deferment
 from sigint.flow_assurance import hydrate_margin, liquid_loading
 from sigint.scenarios import gathering_network
 
-scn = gathering_network()
+scn = connect(gathering_network())
 d, wells = scn.data, scn.meta["wells"]
 h = d.resample("1h").mean()
 rates = h[[f"{w}.rate" for w in wells]].set_axis(wells, axis=1)

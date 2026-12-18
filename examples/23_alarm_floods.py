@@ -7,13 +7,13 @@ data is available for the separator and compressor.
 """
 
 import pandas as pd
-from _util import header
+from _util import connect, header
 
 from sigint.alarm_floods import consequential_alarms, find_floods, flood_roots, similar_floods
 from sigint.alarms import alarm_kpis
 from sigint.scenarios import alarm_journal
 
-scn = alarm_journal()
+scn = connect(alarm_journal())
 log = scn.meta["log"]
 print(scn.summary())
 

@@ -37,6 +37,23 @@ shape so they are easy to compare:
 | Use checks made for reciprocating, screw or centrifugal compressors | [Compressors by type](30-compressor-types.md) |
 | Compare batches with a golden batch and catch slow batch-to-batch drift | [Batch processes](31-batch-process.md) |
 
+## Where the data comes from
+
+Each example simulates its asset, then by default hands the frame straight to the monitors. Add `--source pi` or
+`--source adx` (or set `SIGINT_DEMO_SOURCE`) and the same data is first loaded into a simulated PI Web API (an AF
+database and a PI data archive) or a simulated ADX (time-series and AF tables), then read back through Sigint's own
+connectors, as it would be on site:
+
+```bash
+python examples/10_three_stage_compressor.py --source pi
+python examples/14_esp_wells.py --source adx
+```
+
+The first line of output says where the data came from and how long the read took. The scorecards don't change:
+every example gives the same results from the frame, from PI and from ADX. Only the batch reactor's text batch id is
+kept from the frame, as a historian would store it as a digital state. [Live from PI, set up in the
+console](32-live-pi-console.md) runs both simulators as servers for the console and the scheduler.
+
 ## Reading the scorecards
 
 - **Recall** counts injected faults and data problems that at least one detection overlapped.

@@ -8,13 +8,13 @@ template fault signatures as root-cause hints, and motor-temperature time-to-tri
 import tempfile
 
 import pandas as pd
-from _util import header, merge_events, score
+from _util import connect, header, merge_events, score
 
 from sigint.scenarios import esp_wells
 from sigint.state import SQLiteStore
 from sigint.templates import AssetMonitor
 
-scn = esp_wells()
+scn = connect(esp_wells())
 print(scn.summary())
 d, t_end = scn.data, scn.meta["train_end"]
 h = scn.hierarchy()

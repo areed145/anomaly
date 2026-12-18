@@ -6,12 +6,12 @@ unmeasured feed-composition change (the soft sensor can't see it; the lab can).
 """
 
 import pandas as pd
-from _util import header
+from _util import connect, header
 
 from sigint.scenarios import column_unit
 from sigint.soft_sensors import SoftSensor
 
-scn = column_unit()
+scn = connect(column_unit())
 d = scn.data
 lab = d["rvp"].dropna()
 proc = d.drop(columns=["rvp"])

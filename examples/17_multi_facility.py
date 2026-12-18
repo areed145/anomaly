@@ -7,14 +7,14 @@ tags, and frozen-meter detection.
 """
 
 import pandas as pd
-from _util import header, merge_events, score
+from _util import connect, header, merge_events, score
 
 from sigint import Pipeline
 from sigint.detectors.univariate import Flatline
 from sigint.scenarios import multi_facility
 from sigint.utils import to_events
 
-scn = multi_facility()
+scn = connect(multi_facility())
 print(scn.summary())
 d, t_end, facs = scn.data, scn.meta["train_end"], scn.meta["facilities"]
 live = d.loc[t_end:]

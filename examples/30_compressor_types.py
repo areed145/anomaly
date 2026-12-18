@@ -7,13 +7,13 @@ limit with ``remaining_life``.
 """
 
 import pandas as pd
-from _util import header, score
+from _util import connect, header, score
 
 from sigint.equipment import remaining_life
 from sigint.scenarios import compressor_fleet
 from sigint.templates import AssetMonitor
 
-scn = compressor_fleet()
+scn = connect(compressor_fleet())
 print(scn.summary())
 d, t_end, m = scn.data, scn.meta["train_end"], scn.meta
 EV = {"merge_gap": "2h", "min_duration": "1h"}

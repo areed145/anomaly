@@ -98,6 +98,11 @@ class KustoSource:
     # ------------------------------------------------------------------ query plumbing
     def query(self, kql: str, params: dict[str, Any] | None = None) -> pd.DataFrame:
         """Run KQL with typed query parameters; returns a DataFrame."""
+        if hasattr(self.client, "query_df"):  # a client that answers with frames (the simulator)
+            decl = [f"{k}:{_kql_type(v)}" for k, v in (params or {}).items()]
+            if decl:
+                kql = f"declare query_parameters({', '.join(decl)});\n{kql}"
+            return self.client.query_df(self.database, kql, dict(params or {}))
         from azure.kusto.data import ClientRequestProperties
         from azure.kusto.data.helpers import dataframe_from_result_table
 
@@ -217,6 +222,16 @@ def _kql_str(v: Any) -> str:
 def _ts(t: Any) -> pd.Timestamp:
     ts = pd.Timestamp(t)
     return ts.tz_localize("UTC") if ts.tzinfo is None else ts
+
+
+def _kql_type(v: Any) -> str:
+    if isinstance(v, (list, tuple)):
+        return "dynamic"
+    if isinstance(v, pd.Timestamp):
+        return "datetime"
+    if isinstance(v, pd.Timedelta):
+        return "timespan"
+    return "string"
 
 
 def _wide(df: pd.DataFrame) -> pd.DataFrame:

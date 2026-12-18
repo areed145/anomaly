@@ -71,6 +71,34 @@ Recommended pattern:
 * **QC the hierarchy first.** Run `qc_mapping(df, h)` once per asset group, before building monitors from AF.
   Fix what it finds in AF, not in code.
 
+### A simulator
+
+`sigint.connectors.kusto_sim.KustoSimulator` holds a time-series table and an AF table and answers the queries
+`KustoSource` sends (raw values, binned aggregates, latest values, the hierarchy under a root or for a template),
+releasing values as its clock passes them. It is not a KQL engine: it recognises those query shapes and applies their
+parameters. In process it is the client; over HTTP the source URL `adxsim://host:port/database` connects to it.
+
+```python
+from sigint.connectors.kusto_sim import KustoSimulator
+src = KustoSource("https://sim", "Demo", client=KustoSimulator(data, hierarchy, database="Demo"))
+```
+
+## Simulated historians for every example
+
+Every example can take its data from a simulated historian instead of the scenario frame, so it runs on what a
+connector returns: UTC timestamps, gaps where nothing was archived, and the AF hierarchy read back from AF or the AF
+table.
+
+```bash
+python examples/14_esp_wells.py --source pi      # PI Web API: AF database + PI data archive
+python examples/14_esp_wells.py --source adx     # ADX: time-series + AF tables
+SIGINT_DEMO_SOURCE=adx python examples/27_deferment.py
+```
+
+The scenario is loaded into the simulator (one AF element per asset, one PI point or time-series tag per column) and
+read back through `PISource` or `KustoSource`, in process. Without `--source` the frame is used directly. Results
+are the same either way; see [Use cases](../use-cases/index.md#where-the-data-comes-from).
+
 ## Files
 
 `connectors.files.read_timeseries` reads CSV and Parquet, in wide or long (timestamp, tag, value) layout.

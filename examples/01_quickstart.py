@@ -4,12 +4,12 @@ Uses the simulated three-stage compressor (49 tags, 30-second data, ground truth
 """
 
 import pandas as pd
-from _util import header
+from _util import connect, header
 
 import sigint as sg
 from sigint.scenarios import three_stage_compressor
 
-scn = three_stage_compressor()
+scn = connect(three_stage_compressor())
 d, t_end = scn.data, scn.meta["train_end"]
 
 header("1. What is this data? (no configuration)")

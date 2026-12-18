@@ -9,13 +9,13 @@ suggestions for a person to confirm.
 import time
 
 import pandas as pd
-from _util import header
+from _util import connect, header
 
 from sigint.metadata_qc import apply_fixes, qc_mapping
 from sigint.scenarios import corrupt_metadata, esp_wells, gas_lift_field
 
 for make in (esp_wells, gas_lift_field):
-    scn = make()
+    scn = connect(make())
     data, mapping, truth = corrupt_metadata(scn, seed=1)
     required = {t: sorted(set(g["attribute"])) for t, g in scn.hierarchy().groupby("template")}
 

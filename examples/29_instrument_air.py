@@ -7,7 +7,7 @@ header transmitter. Ends with the trip that the N+1 check warned about.
 """
 
 import pandas as pd
-from _util import header, score
+from _util import connect, header, score
 
 from sigint import Pipeline
 from sigint.air import baseline_demand, delivered_air, dryer_check, leak_cost, load_cycles, loaded_amps, spare_capacity
@@ -15,7 +15,7 @@ from sigint.equipment import remaining_life
 from sigint.scenarios import instrument_air
 from sigint.utils import to_events
 
-scn = instrument_air()
+scn = connect(instrument_air())
 print(scn.summary())
 d, t_end, m = scn.data, scn.meta["train_end"], scn.meta
 cap = m["capacity"]

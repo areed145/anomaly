@@ -6,12 +6,12 @@ saving from sharing load by each unit's own power curve instead of equally.
 """
 
 import pandas as pd
-from _util import header, score
+from _util import connect, header, score
 
 from sigint.energy import UnitCurves, energy_baseline, load_sharing_savings, optimal_load_split, recycle_energy
 from sigint.scenarios import compressor_station
 
-scn = compressor_station()
+scn = connect(compressor_station())
 d, t_end, price = scn.data, scn.meta["train_end"], scn.meta["power_price"]
 units = ["U1", "U2", "U3"]
 ev = {}

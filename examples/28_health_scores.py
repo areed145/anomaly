@@ -8,14 +8,14 @@ health trend.
 """
 
 import pandas as pd
-from _util import header
+from _util import connect, header
 
 from sigint.equipment import compressor_performance, curve_deviation, heat_exchanger, remaining_life, resistance
 from sigint.health import health_score, health_table, rollup_health
 from sigint.scenarios import compressor_station
 from sigint.utils import to_events
 
-scn = compressor_station()
+scn = connect(compressor_station())
 print(scn.summary())
 d, t_end, m = scn.data, scn.meta["train_end"], scn.meta
 units = ["U1", "U2", "U3"]

@@ -6,13 +6,13 @@ assumptions (combustion efficiency, methane fraction, GWP) - not a regulatory in
 """
 
 import pandas as pd
-from _util import header, score
+from _util import connect, header, score
 
 from sigint.emissions import emission_intensity, flare_events, methane_estimate, tank_venting, unlit_flare
 from sigint.scenarios import compressor_station, multi_facility
 from sigint.utils import to_events
 
-scn = compressor_station()
+scn = connect(compressor_station())
 d, t_end = scn.data, scn.meta["train_end"]
 ev = {}
 
@@ -54,7 +54,7 @@ merged = pd.concat([v.assign(monitor=k_) for k_, v in ev.items() if len(v)], ign
 score(scn, merged, after=t_end, tolerance="1h", only=["u1_trip", "unlit_flare", "vru_down_tank_venting"])
 
 header("4. Three CPFs: a passing relief valve shows up as non-routine flaring at CPF-A only")
-mf = multi_facility()
+mf = connect(multi_facility())
 for f in mf.meta["facilities"]:
     r = flare_events(mf.data[f"{f}.flare"], train=(None, mf.meta["train_end"]), factor=1.5, min_duration="2h",
                      merge_gap="2h")

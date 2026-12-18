@@ -6,7 +6,8 @@ an ESP pad in real time with faults injected a few minutes in, so you can watch 
 
 !!! abstract "At a glance"
     - **Source:** PI Web API: an AF asset server (database `Demo`, North Field › Pad A › 8 ESP wells) and a PI data
-      server, simulated, with values released as the wall clock reaches them
+      server, simulated, with values released as the wall clock reaches them. The same values are served as a
+      simulated ADX too.
     - **Set-up:** two things typed: the PI Web API URL and the AF database. Onboarding, discovery, template choice,
       fitting and scheduling all happen in `sigint tui`
     - **Catches:** gas interference, stage wear, motor cooling loss and a tubing leak, each 0–4 minutes after it
@@ -66,6 +67,19 @@ over PI Web API (this page), the AF table in ADX, a CSV export, or later [Lattic
 
     The faults are timed from `setup`: the first about 4 minutes later, the last about 36 minutes later. `serve`
     prints each one as it starts.
+
+=== "ADX (simulated)"
+
+    `serve` also runs a simulated ADX / Fabric Eventhouse on the same port, with the same values in a `TimeSeries`
+    table and the AF elements in an `AssetHierarchy` table:
+
+    ```bash
+    python examples/32_live_feed.py serve live/
+    sigint tui --state sqlite:///live/state.db      # n: source adxsim://127.0.0.1:8440/Demo, AF left empty
+    ```
+
+    The hierarchy comes from the AF table, so the AF field stays empty. The assets, templates and monitors come out the
+    same as over PI.
 
 === "Drop folder"
 

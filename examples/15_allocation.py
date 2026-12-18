@@ -6,14 +6,14 @@ current rate from the facility meter + hours-on + tubing pressure, then comparin
 """
 
 import pandas as pd
-from _util import header, merge_events, score
+from _util import connect, header, merge_events, score
 
 from sigint import Pipeline
 from sigint.production import virtual_well_tests
 from sigint.scenarios import allocation
 from sigint.utils import to_events
 
-scn = allocation()
+scn = connect(allocation())
 print(scn.summary())
 d, wells, t_end = scn.data, scn.meta["wells"], scn.meta["train_end"]
 ev = {}
