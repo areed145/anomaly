@@ -23,6 +23,7 @@ extra, because stdout is the MCP protocol channel.
 | `sigint detect FILE` | Runs a detector or a pipeline config and writes scores and flags |
 | `sigint view FILE` | Charts tags in the terminal with what a detector flagged: trends, scores, overview, heatmaps, histograms |
 | `sigint onboard FILE` | Finds the assets in a file, checks the mapping, picks and fits monitors, registers them |
+| `sigint onboard --source URL --root '\\AF\DB'` | The same from a historian, with the hierarchy read from AF (PI Web API) or the AF table (ADX) |
 | `sigint assets list / show / run` | The asset registry: what is monitored and how; feeds new data to every active asset |
 | `sigint assets schedule --source URL` | Runs every active asset against PI Web API, ADX or a drop folder on a fixed cadence; `sigint assets runs` shows the log |
 | `sigint alerts` | What the scheduled monitors found: an asset × time strip and the events; `show ID` charts and explains one, `label ID` marks it real or a false alarm |

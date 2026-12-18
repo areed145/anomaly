@@ -2,7 +2,8 @@
 
 Run from the repository root:  python tools/docs_cli.py   (or  python tools/docs_cli.py assets  for the
 onboarding and registry captures only,  python tools/docs_cli.py view  for the terminal charts and help, or
-python tools/docs_cli.py ops  for alerts, health, tune, discover, sinks and the keyboard console)
+python tools/docs_cli.py ops  for alerts, health, tune, discover, sinks and the keyboard console, or
+python tools/docs_cli.py live  for the live ESP pad onboarded in the console over the PI Web API simulator)
 Writes docs/assets/cli/*.svg. Commands run in a scratch directory on a CSV exported from a scenario.
 """
 
@@ -163,16 +164,22 @@ def tui_shots(work: Path):
 
     async def drive():
         os.chdir(work)
-        app = SigintTUI("sqlite:///sigint_state.db", file="esp.csv", refresh=0)
+        app = SigintTUI("sqlite:///sigint_state.db", file="esp.csv", refresh=0, splash=False)
         async with app.run_test(size=(140, 46)) as pilot:
             await pilot.pause(0.5)
+            await pilot.pause(1.0)
+            home = OUT / "tui-home.svg"
+            app.save_screenshot(str(home))
+            clean(home)
+            print("wrote tui-home")
+            await pilot.press("2")
             await pilot.press("s")  # medium and up
             for _ in range(60):
                 await pilot.pause(0.25)
                 if app._explained:
                     break
             await pilot.pause(0.5)
-            for name, keys in (("tui-alerts", ""), ("tui-health", "2"), ("tui-assets", "3"), ("tui-help", "?")):
+            for name, keys in (("tui-alerts", ""), ("tui-health", "3"), ("tui-assets", "4"), ("tui-help", "?")):
                 for k in keys:
                     await pilot.press("question_mark" if k == "?" else k)
                 await pilot.pause(1.5)
@@ -212,9 +219,151 @@ def ops(work: Path):
     tui_shots(work)
 
 
+def _serve(app, port: int = 8440):
+    """Run an ASGI app on a local port (``port`` if free, else any) in a thread; returns (url, server)."""
+    import socket
+    import threading
+    import time
+
+    import uvicorn
+
+    with socket.socket() as so:
+        try:
+            so.bind(("127.0.0.1", port))
+        except OSError:
+            so.bind(("127.0.0.1", 0))
+        port = so.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    threading.Thread(target=server.run, daemon=True).start()
+    while not server.started:
+        time.sleep(0.05)
+    return f"http://127.0.0.1:{port}/piwebapi", server
+
+
+def live(work: Path, replay: str = "90min"):
+    """The live ESP pad over the PI Web API simulator: onboarding in the console from blank, then the console after
+    ``replay`` of 1-minute scheduled runs (on the simulator's clock), with the detections against the truth."""
+    import asyncio
+    import importlib.util
+
+    import pandas as pd
+
+    from sigint.events import EventLog
+    from sigint.runner import Runner, source_from_url
+    from sigint.tui import SigintTUI
+
+    spec = importlib.util.spec_from_file_location("live_feed", ROOT / "examples" / "32_live_feed.py")
+    ex = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ex)
+
+    def clean(path: Path):
+        path.write_text(re.sub(r"@font-face \{.*?\}\s*", "", path.read_text(), flags=re.S))
+
+    def save(app, name):
+        path = OUT / f"{name}.svg"
+        app.save_screenshot(str(path))
+        clean(path)
+        print("wrote", name)
+
+    async def until(pilot, cond, n=2400):
+        for _ in range(n):
+            await pilot.pause(0.05)
+            if cond():
+                return True
+        raise TimeoutError
+
+    def one(naming: str) -> None:
+        site = work / naming
+        ex.setup(site, "2D", "3h", "30s", 3, naming)
+        sim = ex.simulator(site)
+        t0 = pd.read_csv(site / "feed" / "history.csv", index_col=0).index[-1]
+        clock = {"t": pd.Timestamp(t0)}
+        sim.clock = lambda: clock["t"]
+        url, server = _serve(sim.app())
+        os.chdir(site)  # a short state URL in the screenshots
+        state = "sqlite:///state.db"
+        src = f"pi+{url}"
+
+        async def onboard_in_console():
+            app = SigintTUI(state, refresh=0, splash=False, now=clock["t"])
+            async with app.run_test(size=(140, 46)) as pilot:
+                await pilot.pause(0.5)
+                if naming == "roles":
+                    save(app, "live-blank")
+                await pilot.press("n")
+                await pilot.pause(0.3)
+                scr = app.screen
+                scr.query_one("#ob-source").value = src
+                scr.query_one("#ob-hier").value = f"\\\\{ex.AF_SERVER}\\{ex.AF_DB}"
+                scr.query_one("#ob-since").value = "2D"
+                if naming == "roles":
+                    save(app, "live-onboard-source")
+                await pilot.click("#ob-plan")
+                await until(pilot, lambda: scr.query_one("#ob-switch").current == "step-review")
+                await pilot.pause(0.5)
+                save(app, f"live-onboard-review-{naming}")
+                if naming != "roles":
+                    return
+                await pilot.press("f")
+                await until(pilot, lambda: scr.done)
+                await pilot.pause(0.3)
+                save(app, "live-onboard-fit")
+                await pilot.press("p")
+                await pilot.pause(0.3)
+                app.screen.query_one("#sched-every").value = "1min"
+                save(app, "live-schedule")
+
+        asyncio.run(onboard_in_console())
+        if naming != "roles":
+            server.should_exit = True
+            return
+        runner = Runner.from_url(state, source_from_url(src), every="1min")
+        end = clock["t"] + pd.Timedelta(replay)
+        for t in pd.date_range(clock["t"] + pd.Timedelta("1min"), end, freq="1min"):
+            clock["t"] = t
+            runner.run_once(now=t)
+
+        async def watch():
+            app = SigintTUI(state, source=src, refresh=0, splash=False, now=end)
+            async with app.run_test(size=(140, 46)) as pilot:
+                await pilot.pause(1.0)
+                save(app, "live-home")
+                await pilot.press("2")
+                await until(pilot, lambda: bool(app._explained))
+                await pilot.pause(1.0)
+                save(app, "live-alerts")
+                await pilot.press("3")
+                await pilot.pause(1.0)
+                save(app, "live-health")
+
+        asyncio.run(watch())
+        server.should_exit = True
+        truth = pd.read_csv(site / "truth.csv", parse_dates=["start"])
+        evs = EventLog.from_url(state).all()
+        print("\n| Injected | Kind | At (min) | First detection | After | Monitors |\n|---|---|---|---|---|---|")
+        for _, e in truth.sort_values("start").iterrows():
+            well = e["id"][3:5]
+            mine = sorted([v for v in evs if v.asset == f"ESP-{well}" and pd.Timestamp(v.end) >= e["start"]],
+                          key=lambda v: pd.Timestamp(v.start))
+            at = (e["start"] - pd.Timestamp(t0)).total_seconds() / 60
+            if mine:
+                lag = max(0.0, (pd.Timestamp(mine[0].start) - e["start"]).total_seconds() / 60)
+                mons = ", ".join(sorted({v.monitor for v in mine}))
+                print(f"| {e['description']} | {e['kind']} | {at:.0f} | {pd.Timestamp(mine[0].start):%H:%M} | "
+                      f"{lag:.0f} min | {mons} |")
+            else:
+                print(f"| {e['description']} | {e['kind']} | {at:.0f} | none | – | – |")
+
+    for naming in ("roles", "af"):
+        one(naming)
+
+
 def main():
     work = Path(tempfile.mkdtemp(prefix="sigint-cli-"))
     sys.path.insert(0, str(ROOT / "src"))
+    if sys.argv[1:] == ["live"]:
+        live(work)
+        return
     if sys.argv[1:] == ["assets"]:
         assets(work)
         return

@@ -3,6 +3,8 @@
 Pulls PI points or AF attributes into pandas, handling:
 
 * tag lookup by path (``\\\\SERVER\\TAG``) or AF attribute path, cached WebIds
+* the AF hierarchy (asset server -> database -> element tree -> attributes) as an element / template /
+  attribute / tag table for onboarding, with PI Point data references resolved to their data-server tags
 * recorded (raw, irregular), interpolated and summary (time-weighted average) data
 * paging through large ranges (PI caps ``maxCount``) by walking time chunks
 * multi-tag requests via ``streamsets`` in batches
@@ -111,6 +113,64 @@ class PIWebAPIClient:
 
     def dataservers(self) -> list[dict]:
         return self._get("dataservers").get("Items", [])
+
+    # ------------------------------------------------------------------ AF
+    def asset_servers(self) -> list[dict]:
+        return self._get("assetservers").get("Items", [])
+
+    def asset_databases(self) -> list[dict]:
+        """Every AF database on every asset server."""
+        return [d for srv in self.asset_servers()
+                for d in self._get(f"assetservers/{srv['WebId']}/assetdatabases").get("Items", [])]
+
+    def af_hierarchy(self, root: str | None = None, max_count: int = 100_000) -> pd.DataFrame:
+        """The AF element tree as ``element, template, attribute, tag, path`` rows, one per attribute with data.
+
+        ``root`` is an AF database (``\\\\AFSERVER\\Database``) or an element under one
+        (``\\\\AFSERVER\\Database\\Field\\Pad A``); without it, the only database there is. ``tag`` is the
+        PI point path (``\\\\DATASERVER\\TAG``) when the attribute's data reference is a resolved PI Point, else
+        the attribute's own path (``...\\Element|Attribute``), which reads through AF. ``element`` is the
+        element's name, or its path below the root where names repeat. Attributes without data are left out.
+        """
+        if root:
+            parts = [x for x in str(root).strip().strip("\\").split("\\") if x]
+            if len(parts) < 2:
+                raise PIWebAPIError(f"AF root {root!r}: give \\\\server\\database[\\element...]")
+            db = self._get("assetdatabases", {"path": "\\\\" + "\\".join(parts[:2])})
+            under = parts[2:]
+        else:
+            dbs = self.asset_databases()
+            if len(dbs) != 1:
+                names = ", ".join(d.get("Path", d.get("Name", "?")) for d in dbs) or "none"
+                raise PIWebAPIError(f"{len(dbs)} AF databases ({names}): give one as \\\\server\\database")
+            db, under = dbs[0], []
+        if under:
+            top = self._get("elements", {"path": db["Path"] + "\\" + "\\".join(under)})
+            elements = [top] + self._get(f"elements/{top['WebId']}/elements", {
+                "searchFullHierarchy": "true", "maxCount": max_count}).get("Items", [])
+            base = top["Path"].rsplit("\\", 1)[0]
+        else:
+            elements = self._get(f"assetdatabases/{db['WebId']}/elements", {
+                "searchFullHierarchy": "true", "maxCount": max_count}).get("Items", [])
+            base = db["Path"]
+        rows = []
+        for e in elements:
+            attrs = self._get(f"elements/{e['WebId']}/attributes", {"maxCount": max_count}).get("Items", [])
+            for a in attrs:
+                ref = a.get("DataReferencePlugIn") or ""
+                cfg = (a.get("ConfigString") or "").split("?")[0].split(";")[0]
+                if ref == "PI Point" and cfg.startswith("\\\\") and "%" not in cfg:
+                    tag = cfg
+                elif ref:  # another data reference, or a PI Point with substitutions: read through AF
+                    tag = a.get("Path") or f"{e['Path']}|{a['Name']}"
+                else:
+                    continue  # a static attribute: no time series
+                rows.append({"element": e["Name"], "template": e.get("TemplateName") or "", "attribute": a["Name"],
+                             "tag": tag, "path": e["Path"]})
+        out = pd.DataFrame(rows, columns=["element", "template", "attribute", "tag", "path"])
+        if len(out) and out.groupby("element")["path"].nunique().gt(1).any():  # names repeat: use the path
+            out["element"] = out["path"].str.removeprefix(base).str.strip("\\")
+        return out
 
     def _post(self, path: str, body: Any, params: Any = None) -> None:
         url = f"{self.base}/{path.lstrip('/')}"

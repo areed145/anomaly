@@ -47,8 +47,13 @@ sequenceDiagram
 
     # every run (a new process each time is fine: state is reloaded from the store)
     res = sg.Monitor("COMP-101/stage2", store=store).process(new_rows)
-    res.events(merge_gap="15min", min_duration="10min")     # alert transitions go to the sinks
+    res.details["events"]                                   # alert transitions go to the sinks
     ```
+
+    Events form **across runs**. A run of flags still going at the end of one batch is carried into the next, so
+    `min_duration` and `merge_gap` mean the same whatever the cadence: a 10-minute minimum is met by ten 1-minute
+    runs as well as by one 15-minute run. Each run reports only the part of an event that falls in its batch, and the
+    [event log](../getting-started/operate.md) extends the open event rather than starting a new one.
 
 === "Streaming"
 

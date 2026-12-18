@@ -19,6 +19,7 @@ shape so they are easy to compare:
 | Separate one upset from dozens of well alarms | [Gas-lift field](12-gas-lift-field.md) |
 | Watch pump wear and cavitation through speed changes | [Pump train](13-pump-train.md) |
 | Monitor a pad of ESPs from AF | [ESP wells](14-esp-wells.md) |
+| Go from an empty console to live monitoring over PI Web API and AF | [Live from PI, set up in the console](32-live-pi-console.md) |
 | Check allocation and estimate rates without a test | [Allocation](15-allocation.md) |
 | Find a sticky valve without alarming on planned moves | [Column and control loops](16-column-unit.md) |
 | See which facility, or which shared constraint, is costing gas | [Multi-facility](17-multi-facility.md) |

@@ -244,14 +244,17 @@ def test_tui_keys(site):
     from sigint.tui import SigintTUI
 
     async def drive():
-        app = SigintTUI(site["url"], file=site["file"], refresh=0, now="2026-02-09 03:00")
+        app = SigintTUI(site["url"], file=site["file"], refresh=0, now="2026-02-09 03:00", splash=False)
         async with app.run_test(size=(130, 44)) as pilot:
             await pilot.pause(0.3)
             seen = []
-            for k in "2341":
+            assert app.query_one("#tabs").active == "home"
+            for k in "34521":
                 await pilot.press(k)
                 await pilot.pause(0.1)
                 seen.append(app.query_one("#tabs").active)
+            await pilot.press("2")
+            await pilot.pause(0.1)
             first = app.events[0].id
             await pilot.press("f")
             await pilot.pause(0.1)
@@ -262,5 +265,63 @@ def test_tui_keys(site):
             return seen, first, app
 
     seen, first, app = asyncio.run(drive())
-    assert seen == ["health", "assets", "runs", "alerts"]
+    assert seen == ["health", "assets", "runs", "alerts", "home"]
     assert EventLog.from_url(site["url"]).get(first).label is None  # labelled false, then cleared
+
+
+def test_tui_onboards_and_schedules_from_blank(tmp_path):
+    """From an empty state: n, source + AF hierarchy, review (skip one, force one to discovery), fit, p, one run."""
+    pytest.importorskip("textual")
+    import asyncio
+
+    from sigint.scenarios import esp_wells
+    from sigint.tui import SigintTUI
+
+    sc = esp_wells(n_wells=3, days_=6, freq="15min")
+    d = sc.data.set_axis(sc.data.index.tz_localize("UTC"))
+    d.index.name = "timestamp"
+    d = d.set_axis(d.index + (pd.Timestamp.now(tz="UTC").floor("15min") - d.index[-1]))
+    (tmp_path / "feed").mkdir()
+    d.to_csv(tmp_path / "feed" / "history.csv")
+    sc.hierarchy().to_csv(tmp_path / "af.csv", index=False)
+    url = f"sqlite:///{tmp_path}/state.db"
+
+    async def wait(pilot, cond, n=400):
+        for _ in range(n):
+            await pilot.pause(0.05)
+            if cond():
+                return True
+        return False
+
+    async def drive():
+        app = SigintTUI(url, refresh=0, splash=False)
+        async with app.run_test(size=(140, 46)) as pilot:
+            await pilot.pause(0.2)
+            await pilot.press("n")
+            await pilot.pause(0.2)
+            scr = app.screen
+            scr.query_one("#ob-source").value = str(tmp_path / "feed")
+            scr.query_one("#ob-hier").value = str(tmp_path / "af.csv")
+            scr.query_one("#ob-since").value = "10D"
+            await pilot.click("#ob-plan")
+            assert await wait(pilot, lambda: scr.query_one("#ob-switch").current == "step-review")
+            assert [a.id for a, _ in scr.plan] == ["ESP-01", "ESP-02", "ESP-03"]
+            await pilot.press("t")  # ESP-01: the matched esp -> discovered monitors
+            assert await wait(pilot, lambda: not scr.busy)
+            assert scr.override == {"ESP-01": ""} and scr.plan[0][0].template is None
+            await pilot.press("down", "down", "space")  # leave ESP-03 out
+            await pilot.press("f")
+            assert await wait(pilot, lambda: scr.done, 2000)
+            await pilot.press("p")
+            await pilot.pause(0.2)
+            app.screen.query_one("#sched-every").value = "1h"
+            await pilot.click("#sched-start")
+            assert await wait(pilot, lambda: app.sched is not None and app.sched["runs"] >= 1, 1000)
+            app.stop_scheduler()
+
+    asyncio.run(drive())
+    reg = AssetRegistry.from_url(url)
+    assert sorted(a.id for a in reg.all()) == ["ESP-01", "ESP-02"]
+    assert reg.get("ESP-01").template is None and reg.get("ESP-02").template == "esp"
+    assert all(m.status == "fitted" for a in reg.all() for m in a.monitors)
+    assert Runner.from_url(url, FrameSource(d)).history(1)[0]["assets"] == 2

@@ -13,6 +13,34 @@ for batch in pi.poll(paths, every=60):          # simple live loop
 Recorded data is irregular (exception and compression). Pipelines resample it time-weighted, so a value
 holds until the next one. PI system states such as "I/O Timeout" and "Shutdown" become NaN.
 
+### The AF hierarchy
+
+The client reads AF too: asset server → database → element tree → attributes, returned as the table onboarding
+takes.
+
+```python
+h = pi.af_hierarchy(r"\\AFSRV\Permian")                       # a database
+h = pi.af_hierarchy(r"\\AFSRV\Permian\North Field\Pad A")     # or an element and everything under it
+h.columns   # element, template, attribute, tag, path
+```
+
+| Column | From |
+|---|---|
+| `element` | The element's name; its path below the root when names repeat |
+| `template` | The AF element template, a hint for choosing a Sigint template |
+| `attribute` | The attribute's name |
+| `tag` | The PI point (`\\DATASERVER\TAG`) when the data reference is a resolved PI Point; otherwise the attribute's path (`...\Element|Attribute`), which reads through AF |
+| `path` | The element's full AF path |
+
+Attributes without a data reference (static values) are left out. With a source URL, give the database as `af`:
+`pi+https://pi.example.com/piwebapi?auth=kerberos&af=\\AFSRV\Permian`, or pass it as `--root` to
+`sigint onboard`, or type it in the console's onboarding screen.
+
+### A simulator
+
+`sigint.connectors.pi_sim.PISimulator` is a small PI Web API (AF plus a data archive) built from a frame and a
+hierarchy, for demos and tests. See [Live from PI, set up in the console](../use-cases/32-live-pi-console.md#the-simulator).
+
 ## ADX / Fabric Eventhouse (for example from Fusion Data Hub)
 
 `KustoSource` reads time series and the AF hierarchy from KQL tables and writes scores and events back.

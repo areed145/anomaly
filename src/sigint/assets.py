@@ -289,6 +289,16 @@ def match_template(attributes: list[str], hint: str | None = None, min_roles: in
     return best[3], round(float(best[1]), 3)
 
 
+def fitting_templates(attributes: list[str]) -> list[str]:
+    """Every template whose required roles are all among ``attributes`` (best coverage first), for overriding
+    the one :func:`match_template` picks."""
+    from .templates import TEMPLATES
+
+    attrs = {_norm(a) for a in attributes}
+    ok = [(len(attrs & set(t["roles"])), n) for n, t in TEMPLATES.items() if set(t["required"]) <= attrs]
+    return [n for _, n in sorted(ok, reverse=True)]
+
+
 def methods_for(template: str | None, attributes: list[str], discovery: dict[str, Any] | None = None) -> list[dict]:
     """Analysis methods the asset's tags support, beyond the scheduled monitors."""
     attrs = set(attributes)
@@ -352,13 +362,17 @@ def onboard_asset(asset_id: str, data: pd.DataFrame, tags: dict[str, str], monit
                   template_hint: str | None = None, template: str | None = None,
                   setpoints: dict[str, dict] | None = None, params: dict | None = None, fit: bool = True,
                   qc: dict[str, Any] | None = None, source: dict[str, Any] | None = None) -> Asset:
-    """Build, fit and describe the monitors for one asset. Does not write to the registry."""
+    """Build, fit and describe the monitors for one asset. Does not write to the registry.
+
+    ``template`` forces a template; ``""`` forces none (discovered monitors); ``None`` matches one."""
     from .pipeline import Pipeline
     from .templates import TEMPLATES, AssetMonitor
 
     tags = {a: t for a, t in tags.items() if t in data.columns}
     guessed = False
-    if template is None:
+    if template == "":  # no template: the monitors discovery suggests
+        template, coverage = None, None
+    elif template is None:
         template, coverage = match_template(list(tags), template_hint)
         guessed = template is not None and not (template_hint and _norm(template_hint) == template)
     else:
@@ -456,30 +470,38 @@ def onboard(data: pd.DataFrame, registry: AssetRegistry, monitor_store: StateSto
             hierarchy: pd.DataFrame | None = None, sep: str | None = None, asset_id: str | None = None,
             template: str | None = None, train_until: Any = None, refit: bool = False, fit: bool = True,
             dry_run: bool = False, source: dict[str, Any] | None = None, setpoints: dict | None = None,
-            min_tags: int = 2) -> list[dict[str, Any]]:
+            min_tags: int = 2, only: list[str] | None = None, templates: dict[str, str] | None = None,
+            progress: Any = None) -> list[dict[str, Any]]:
     """Find the assets in ``data``, check, discover, choose and fit their monitors, and register them.
 
     ``asset_id`` treats the whole frame as one asset. ``train_until`` limits fitting to history up to that
     time (default: everything given). Registered assets are skipped unless ``refit``, so running this on
     every new extract is how new assets get picked up. ``dry_run`` plans without fitting or saving.
+    ``only`` onboards just these assets; ``templates`` overrides the template per asset (``""`` = none, use the
+    monitors discovery suggests). ``progress(asset, done, total)`` is called before each asset.
     Returns one row per asset found: ``{asset, action, status, template, monitors, ...}``.
     """
     if asset_id:
         found = {asset_id: {"tags": {_norm(c): str(c) for c in data.columns}, "template_hint": template}}
     else:
         found = split_assets(list(data.columns), hierarchy, sep, min_tags=min_tags)
+    if only is not None:
+        found = {k: v for k, v in found.items() if k in set(only)}
     hist = data.loc[:train_until] if train_until is not None else data
     todo = {k: v for k, v in found.items() if refit or k not in registry}
+    templates = templates or {}
     qc = _qc_by_asset(hist, todo, hierarchy) if todo else {}
     rows = []
-    for el, spec in found.items():
+    for i, (el, spec) in enumerate(found.items()):
+        if progress is not None:
+            progress(el, i, len(found))
         if el not in todo:
             a = registry.get(el)
             rows.append({"asset": el, "action": "skipped (registered)", "status": a.status, "template": a.template,
                          "tags": len(a.tags), "monitors": len(a.monitors), "reasons": a.reasons})
             continue
         a = onboard_asset(el, hist, spec["tags"], monitor_store, template_hint=spec.get("template_hint"),
-                          template=template if asset_id else None, setpoints=(setpoints or {}).get(el),
+                          template=template if asset_id else templates.get(el), setpoints=(setpoints or {}).get(el),
                           fit=fit and not dry_run, qc=qc.get(el), source=source)
         prev = registry.get(el)
         if not dry_run:
@@ -491,6 +513,23 @@ def onboard(data: pd.DataFrame, registry: AssetRegistry, monitor_store: StateSto
                      "status": a.status, "template": a.template, "tags": len(a.tags), "monitors": len(a.monitors),
                      "fitted": sum(m.status == "fitted" for m in a.monitors), "reasons": a.reasons})
     return rows
+
+
+def plan_onboarding(data: pd.DataFrame, registry: AssetRegistry, monitor_store: StateStore,
+                    hierarchy: pd.DataFrame | None = None, sep: str | None = None, min_tags: int = 2,
+                    templates: dict[str, str] | None = None, progress: Any = None) -> list[tuple[Asset, bool]]:
+    """What :func:`onboard` would do, asset by asset, without fitting or saving: ``[(asset, registered), ...]``.
+    Each asset carries its mapping QC, discovery summary, chosen template and planned monitors, for review."""
+    found = split_assets(list(data.columns), hierarchy, sep, min_tags=min_tags)
+    qc = _qc_by_asset(data, found, hierarchy) if found else {}
+    out = []
+    for i, (el, spec) in enumerate(found.items()):
+        if progress is not None:
+            progress(el, i, len(found))
+        a = onboard_asset(el, data, spec["tags"], monitor_store, template_hint=spec.get("template_hint"),
+                          template=(templates or {}).get(el), fit=False, qc=qc.get(el))
+        out.append((a, el in registry))
+    return out
 
 
 # ---------------------------------------------------------------------------- running

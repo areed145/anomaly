@@ -96,3 +96,28 @@ def test_alerts_lifecycle_and_feedback(spiky):
     tuned = m.tune_threshold()
     assert tuned["new_threshold"] > tuned["old_threshold"]
     assert m.drift_report()["status"] in ("ok", "warn", "drift")
+
+
+def test_events_found_across_short_batches():
+    """A fault longer than min_duration is found even when every batch is shorter than min_duration."""
+    import numpy as np
+    import pandas as pd
+
+    from sigint import Monitor, Pipeline
+    from sigint.state import MemoryStore
+
+    idx = pd.date_range("2026-01-01", periods=600, freq="30s")
+    x = pd.Series(np.random.default_rng(0).normal(0, 1, len(idx)), index=idx, name="x")
+    x.iloc[400:440] += 25  # 20 minutes of fault
+    p = Pipeline({"name": "robust_z", "params": {"window": "1h"}}, threshold=5.0,
+                 events={"merge_gap": "5min", "min_duration": "2min"})
+    mon = Monitor("s", p, store=MemoryStore())
+    mon.fit(x.iloc[:300])
+    found = []
+    for i in range(300, 600, 2):  # 2 points (30 s) per run
+        ev = mon.process(x.iloc[i:i + 2]).details.get("events")
+        if ev is not None and len(ev):
+            found.append(ev)
+    assert found, "the fault was never reported"
+    first = pd.Timestamp(found[0]["start"].iloc[0])
+    assert idx[400] <= first <= idx[404]
