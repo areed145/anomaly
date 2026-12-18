@@ -4,7 +4,7 @@ Run on 2026-12-17 with `sigint benchmark --tuned --jobs 4`. Detector settings we
 only (48 univariate and 20 multivariate series, [`tsbad_tuning/`](tsbad_tuning/), `benchmarks/tune_tsbad.py`) and
 every number below is from the evaluation split or the UCR archive, which tuning never saw. Rows ending in `_tuned`
 use those settings; the others are the library defaults. Per-series numbers are in
-[`public_results.csv.gz`](public_results.csv.gz).
+[`public_results.csv.gz`](https://github.com/areed145/sigint/blob/HEAD/benchmarks/public_results.csv.gz).
 
 ## Headlines
 

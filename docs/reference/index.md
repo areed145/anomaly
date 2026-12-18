@@ -2,6 +2,7 @@
 
 | Page | What's in it |
 |---|---|
+| [Command line](../getting-started/cli.md) | Every `sigint` command, with a real run of each |
 | [Detectors](detectors.md) | Every detector with its kind, whether it's multivariate, and its parameters |
 | [REST endpoints](rest.md) | Every service endpoint and what it does |
 | [Asset templates](templates.md) | The built-in templates, their roles and the checks each one adds |
