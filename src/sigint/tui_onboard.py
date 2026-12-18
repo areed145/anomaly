@@ -1,4 +1,4 @@
-"""Onboarding and scheduling from ``sigint tui``.
+"""Onboarding and scheduling in the console (``sigint``).
 
 ``n`` opens :class:`OnboardScreen`, three steps on one screen:
 
@@ -10,9 +10,10 @@
 3. **Fit.** The ticked assets are fitted and registered, with progress, then ``p`` starts the scheduler.
 
 ``p`` on the main screen opens :class:`ScheduleScreen` (source and cadence) or stops a running scheduler. The
-scheduler runs in the console's process and stops when it quits; for production run ``sigint assets schedule``.
+scheduler runs in the console's process and stops when it quits; for production run
+``sigint serve --source URL`` headless.
 
-Like the CLI, this writes only Sigint's own state: the asset registry and fitted monitors.
+Like the rest of the console, this writes only Sigint's own state: the asset registry and fitted monitors.
 """
 
 from __future__ import annotations

@@ -1,24 +1,33 @@
-"""``sigint tui``: a keyboard console over the same panels the commands print.
+"""The keyboard console: Sigint's interactive interface, opened by ``sigint`` with no command.
 
-It opens on a splash of the ``sigint`` banner (any key skips it), then five tabs:
+(The other way to run Sigint is headless, ``sigint serve``: see :mod:`sigint.headless`.)
+
+It opens on a splash of the ``sigint`` banner (any key skips it), then seven tabs:
 
 * **Home**: the banner, the site at a glance (assets, runner, events, what needs attention) and the latest events.
 * **Alerts**: events from the event log; the highlighted one is charted and explained below. ``t`` / ``f`` / ``k``
   label it real, false alarm or expected (``u`` clears), ``o`` shows only open events, ``s`` cycles the minimum
   severity.
 * **Health**: the scheduler and every asset's last pull, lag and errors, refreshed on a timer.
-* **Assets**: the registry; the highlighted asset's monitors and a sparkline per tag.
+* **Assets**: the registry; the highlighted asset's monitors and a sparkline per tag. ``a`` approves it (active),
+  ``z`` pauses it, ``delete`` removes it and its monitors' state (after a confirmation).
 * **Runs**: the run log.
+* **Sinks**: where events are forwarded (``--sink``, ``--sinks`` or ``SIGINT_SINKS``); ``T`` sends a test alert
+  through each and shows what was delivered.
+* **Detectors**: every detector, and how stable each module is.
+
+``x`` opens Explore for the highlighted asset (or the ``--file``): charts with anomalies marked, a profile, the
+process map from discovery, and threshold tuning (see :mod:`sigint.tui_explore`).
 
 ``n`` onboards assets (source, review, fit) and ``p`` starts or stops a scheduler inside the console, so a blank
 state can be taken all the way to live monitoring here (see :mod:`sigint.tui_onboard`).
 
-``1``-``5`` switch tabs, the arrow keys move, ``enter`` jumps to the detail pane, ``r`` refreshes, ``?`` shows the
+``1``-``7`` switch tabs, the arrow keys move, ``enter`` jumps to the detail pane, ``r`` refreshes, ``?`` shows the
 keys and ``q`` quits. Built on `Textual <https://textual.textualize.io>`_ (``pip install 'sigint-ops[tui]'``); it
 runs in the terminal, over SSH, with no server.
 
-Like the commands, the console reads data and writes only Sigint's own state: labels, and the assets and monitors
-it onboards.
+The console reads data and writes only Sigint's own state: labels, asset status, thresholds, and the assets and
+monitors it onboards.
 """
 
 from __future__ import annotations
@@ -78,14 +87,19 @@ class Panel(Static):
         self._paint()
 
 
+FOCUS = {"home": "#home-scroll", "alerts": "#alerts-table", "assets": "#assets-table", "health": "#health-scroll",
+         "runs": "#runs-scroll", "sinks": "#sinks-scroll", "detectors": "#detectors-scroll"}
+
 HELP = """[b #4ade80]Keys[/]
 
-  [b]1 2 3 4 5[/]    Home, Alerts, Health, Assets, Runs
+  [b]1 2 3 4 5 6 7[/] Home, Alerts, Health, Assets, Runs, Sinks, Detectors
   [b]↑ ↓ PgUp PgDn[/] move in the list
   [b]enter[/]        jump to the detail pane (tab or esc to come back)
   [b]r[/]            refresh now
   [b]n[/]            onboard assets: source, review, fit
   [b]p[/]            start / stop the scheduler (runs in this console)
+  [b]x[/]            explore the highlighted asset (or --file): chart,
+               profile, discover, tune
 
   [b #4ade80]Alerts[/]
   [b]t[/] real   [b]f[/] false alarm   [b]k[/] expected   [b]u[/] clear label
@@ -93,9 +107,15 @@ HELP = """[b #4ade80]Keys[/]
   [b]s[/]          minimum severity: any, medium, high
   [b]e[/]          jump to the explanation below the list
 
+  [b #4ade80]Assets[/]
+  [b]a[/] approve   [b]z[/] pause   [b]delete[/] remove (asks first)
+
+  [b #4ade80]Sinks[/]
+  [b]T[/]          send a test alert through every sink
+
   [b]?[/] this help    [b]q[/] quit
 
-Labels go to the monitor too, so [b]sigint tune[/] can use them.
+Labels go to the monitor too, so Explore's Tune tab can use them.
 Acknowledging and routing alerts happen downstream, not here.
 
 [dim]press any key[/]"""
@@ -112,6 +132,26 @@ class HelpScreen(ModalScreen):
 
     def on_key(self) -> None:
         self.dismiss()
+
+
+class ConfirmScreen(ModalScreen):
+    """A yes/no question: ``y`` answers yes, any other key no."""
+
+    DEFAULT_CSS = f"""
+    ConfirmScreen {{ align: center middle; background: {BG} 60%; }}
+    ConfirmScreen > Static {{ width: 64; padding: 1 3; background: {PANEL}; border: round #f87171; }}
+    """
+
+    def __init__(self, question: str):
+        super().__init__()
+        self.question = question
+
+    def compose(self) -> ComposeResult:
+        yield Static(self.question)
+
+    def on_key(self, event) -> None:
+        event.stop()
+        self.dismiss(event.key == "y")
 
 
 class SplashScreen(ModalScreen):
@@ -158,7 +198,9 @@ class SigintTUI(App):
     DataTable > .datatable--cursor {{ background: #1f3a2a; }}
     .detail {{ height: 1fr; border: round {BORDER}; background: {BG}; padding: 0 1; }}
     .detail:focus-within {{ border: round {ACCENT}; }}
-    #home-scroll, #health-scroll, #runs-scroll {{ height: 1fr; border: round {BORDER}; padding: 0 1; }}
+    #home-scroll, #health-scroll, #runs-scroll, #sinks-scroll, #detectors-scroll {{
+        height: 1fr; border: round {BORDER}; padding: 0 1;
+    }}
     #status {{ height: 1; padding: 0 1; background: {PANEL}; color: {DIM_C}; }}
     """
     BINDINGS = [
@@ -169,6 +211,9 @@ class SigintTUI(App):
         Binding("3", "tab('health')", "health"),
         Binding("4", "tab('assets')", "assets"),
         Binding("5", "tab('runs')", "runs"),
+        Binding("6", "tab('sinks')", "sinks", show=False),
+        Binding("7", "tab('detectors')", "detectors", show=False),
+        Binding("x", "explore", "explore"),
         Binding("r", "refresh", "refresh"),
         Binding("n", "onboard", "onboard"),
         Binding("p", "scheduler", "schedule"),
@@ -179,10 +224,14 @@ class SigintTUI(App):
         Binding("o", "toggle_open", "open only", show=False),
         Binding("s", "cycle_severity", "severity", show=False),
         Binding("e", "explain", "explain", show=False),
+        Binding("a", "asset_status('active')", "approve", show=False),
+        Binding("z", "asset_status('paused')", "pause", show=False),
+        Binding("delete", "remove_asset", "remove", show=False),
+        Binding("T", "test_sinks", "test sinks", show=False),
     ]
 
     def __init__(self, state_url: str, file: str | None = None, source: str | None = None, refresh: float = 30.0,
-                 now: Any = None, splash: bool = True):
+                 now: Any = None, splash: bool = True, sinks: list[str] | None = None, sinks_file: str | None = None):
         super().__init__()
         from .assets import AssetRegistry
         from .events import EventLog
@@ -190,6 +239,8 @@ class SigintTUI(App):
 
         self.url, self.file, self.source, self.every, self.now = state_url, file, source, refresh, now
         self.splash = splash
+        self.sink_urls, self.sinks_file = list(sinks or []), sinks_file
+        self.sink_results: list[dict] | None = None
         self.last_source, self.last_every = source or "", "15min"
         self.sched: dict[str, Any] | None = None
         self.registry, self.store, self.event_log = AssetRegistry.from_url(state_url), make_store(state_url), \
@@ -222,6 +273,12 @@ class SigintTUI(App):
             with TabPane("5 Runs", id="runs"):
                 with VerticalScroll(id="runs-scroll"):
                     yield Panel(id="runs-panel")
+            with TabPane("6 Sinks", id="sinks"):
+                with VerticalScroll(id="sinks-scroll"):
+                    yield Panel(id="sinks-panel")
+            with TabPane("7 Detectors", id="detectors"):
+                with VerticalScroll(id="detectors-scroll"):
+                    yield Panel(id="detectors-panel")
         yield Static(id="status")
         yield Footer()
 
@@ -234,6 +291,7 @@ class SigintTUI(App):
         for c in ("asset", "status", "template", "tags", "monitors", "last run", "events"):
             st.add_column(c, key=c)
         self.action_refresh()
+        self._draw_detectors()
         if self.every:
             self.set_interval(self.every, self.action_refresh)
         self.query_one("#home-scroll").focus()
@@ -268,6 +326,7 @@ class SigintTUI(App):
         self._load_assets()
         self._draw_health()
         self._draw_runs()
+        self._draw_sinks()
         self._draw_home()
         self._status("t/f/k label  ·  e explain  ·  ? keys")
 
@@ -293,8 +352,8 @@ class SigintTUI(App):
             self._show_event(self.events[t.cursor_row])
         else:
             self.query_one("#alert-detail", Panel).show(
-                lambda w: Text("Nothing in the event log yet. Events appear here after `sigint assets run` or "
-                               "`sigint assets schedule`.", DIM_C))
+                lambda w: Text("Nothing in the event log yet. Events appear here once the scheduler has run: press p "
+                               "here, or run `sigint serve --source ...` headless.", DIM_C))
 
     def _load_assets(self) -> None:
         from .panels import _when
@@ -359,7 +418,8 @@ class SigintTUI(App):
         if not any(a.status == "active" for a in self.registry.all()):
             return "no active assets yet: press n to onboard some first"
         try:
-            runner = Runner.from_url(self.url, source, every=every)
+            sinks = self._sinks()
+            runner = Runner.from_url(self.url, source, every=every, sinks=[s for _, s in sinks] or None)
         except Exception as e:
             return f"can't open {source}: {e.args[0] if e.args else type(e).__name__}"
         stop = threading.Event()
@@ -415,6 +475,128 @@ class SigintTUI(App):
     def on_unmount(self) -> None:
         if self.sched is not None:  # widgets are gone: just tell the thread to stop
             self.sched["stop"].set()
+
+    # ------------------------------------------------------------------ sinks and detectors
+    def _sinks(self) -> list:
+        from .alerts import load_sinks
+
+        return load_sinks(self.sink_urls or None, self.sinks_file)
+
+    def _draw_sinks(self) -> None:
+        from rich.console import Group
+        from rich.table import Table
+
+        from .alerts import redact
+        from .panels import sinks_view
+
+        try:
+            sinks = self._sinks()
+            err = None
+        except (ValueError, KeyError, OSError) as e:
+            sinks, err = [], str(e)
+        results = self.sink_results
+
+        def make(w):
+            if err:
+                return Text(f"can't read the sinks: {err}", "#f87171")
+            if not sinks:
+                return Text("No sinks configured. Events stay in Sigint's event log until one is: start the console "
+                            "with --sink URL (repeatable) or --sinks FILE, or set SIGINT_SINKS.", DIM_C)
+            t = Table(title=f"Sinks  ·  {len(sinks)} configured", title_style="sig.title", header_style="sig.key",
+                      border_style="#2c3036")
+            t.add_column("sink", style="sig.accent")
+            t.add_column("type")
+            for name, s in sinks:
+                t.add_row(redact(name), type(s).__name__)
+            parts = [t, Text("\n  T sends a test alert (kind=test, severity=low) through each one.\n", DIM_C)]
+            if results is not None:
+                parts.append(sinks_view(results))
+            return Group(*parts)
+
+        self.query_one("#sinks-panel", Panel).show(make)
+
+    def action_test_sinks(self) -> None:
+        if self.query_one("#tabs", TabbedContent).active != "sinks":
+            return
+        self._status("sending a test alert through each sink…")
+        self._test_sinks()
+
+    @work(thread=True, exclusive=True, group="sinks")
+    def _test_sinks(self) -> None:
+        from .alerts import check_sinks
+
+        try:
+            res = check_sinks(self._sinks())
+        except Exception as e:
+            self.call_from_thread(self._status, f"sink test failed: {e}")
+            return
+        self.sink_results = res
+        ok = sum(r["delivered"] for r in res)
+        self.call_from_thread(self._draw_sinks)
+        self.call_from_thread(self._status, f"test alert: {ok}/{len(res)} delivered")
+
+    def _draw_detectors(self) -> None:
+        from rich.console import Group
+
+        from .console import detectors_table, stability_table
+        from .registry import describe_detectors
+        from .stability import stability_table as rows
+
+        dets, st = describe_detectors(), rows()
+        self.query_one("#detectors-panel", Panel).show(
+            lambda w: Group(detectors_table(dets), Text(""), stability_table(st.itertuples(index=False))))
+
+    # ------------------------------------------------------------------ explore and asset actions
+    def _selected_asset(self) -> str | None:
+        tab = self.query_one("#tabs", TabbedContent).active
+        if tab == "alerts":
+            rec = self._current()
+            return rec.asset if rec is not None and rec.asset in self.registry else None
+        if tab == "assets":
+            t = self.query_one("#assets-table", DataTable)
+            assets = self.registry.all()
+            if assets and t.cursor_row is not None and t.cursor_row < len(assets):
+                return assets[t.cursor_row].id
+        return None
+
+    def action_explore(self) -> None:
+        from .tui_explore import ExploreScreen
+
+        aid = self._selected_asset()
+        if aid is None and not self.file:
+            self._status("highlight an asset on the Assets tab (or start with --file) to explore")
+            return
+        self.push_screen(ExploreScreen(self.url, asset_id=aid, file=self.file, source=self.source,
+                                       registry=self.registry, store=self.store, event_log=self.event_log),
+                         lambda _r: self._back_to_main())
+
+    def action_asset_status(self, status: str) -> None:
+        if self.query_one("#tabs", TabbedContent).active != "assets":
+            return
+        aid = self._selected_asset()
+        if aid is None:
+            return
+        self.registry.set_status(aid, status)
+        self._load_assets()
+        self._status(f"{aid} {'approved: active' if status == 'active' else 'paused'}")
+
+    def action_remove_asset(self) -> None:
+        if self.query_one("#tabs", TabbedContent).active != "assets":
+            return
+        aid = self._selected_asset()
+        if aid is None:
+            return
+
+        def done(yes: bool | None) -> None:
+            if yes:
+                self.registry.delete(aid, monitor_store=self.store)
+                self._data.pop(aid, None)
+                self._status(f"removed {aid} and its monitors")
+            self._back_to_main()
+
+        self.push_screen(ConfirmScreen(f"Remove [b]{aid}[/] and its monitors' state?\n\n"
+                                       "Its events stay in the event log. [b]y[/] remove  ·  any other key keeps it"),
+                         done)
 
     def _draw_runs(self) -> None:
         from .console import runs_table
@@ -546,8 +728,7 @@ class SigintTUI(App):
     # ------------------------------------------------------------------ navigation
     def action_tab(self, tab: str) -> None:
         self.query_one("#tabs", TabbedContent).active = tab
-        self.query_one({"home": "#home-scroll", "alerts": "#alerts-table", "assets": "#assets-table", "health": "#health-scroll",
-                        "runs": "#runs-scroll"}[tab]).focus()
+        self.query_one(FOCUS[tab]).focus()
 
     def action_detail(self) -> None:
         tab = self.query_one("#tabs", TabbedContent).active
@@ -558,9 +739,7 @@ class SigintTUI(App):
     @on(TabbedContent.TabActivated)
     def _tab_activated(self, ev: TabbedContent.TabActivated) -> None:
         pane = ev.pane.id if ev.pane is not None else None
-        target = {"home": "#home-scroll", "alerts": "#alerts-table", "assets": "#assets-table",
-                  "health": "#health-scroll",
-                  "runs": "#runs-scroll"}.get(pane)
+        target = FOCUS.get(pane)
         if target and not (self.focused and ev.pane in self.focused.ancestors):
             self.query_one(target).focus()
 
@@ -577,6 +756,7 @@ class SigintTUI(App):
 
 
 def run_tui(state_url: str, file: str | None = None, source: str | None = None, refresh: float = 30.0,
-            splash: bool = True) -> int:
-    SigintTUI(state_url, file=file, source=source, refresh=refresh, splash=splash).run()
+            splash: bool = True, sinks: list[str] | None = None, sinks_file: str | None = None) -> int:
+    SigintTUI(state_url, file=file, source=source, refresh=refresh, splash=splash, sinks=sinks,
+              sinks_file=sinks_file).run()
     return 0

@@ -1,4 +1,4 @@
-"""Transport-independent service logic shared by the REST API, the MCP server and the CLI.
+"""Transport-independent service logic shared by the REST API, the MCP server and the console.
 
 Data payload formats accepted everywhere (``data`` field):
 

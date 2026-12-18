@@ -8,7 +8,7 @@ an ESP pad in real time with faults injected a few minutes in, so you can watch 
     - **Source:** PI Web API: an AF asset server (database `Demo`, North Field › Pad A › 8 ESP wells) and a PI data
       server, simulated, with values released as the wall clock reaches them
     - **Set-up:** two things typed: the PI Web API URL and the AF database. Onboarding, discovery, template choice,
-      fitting and scheduling all happen in `sigint tui`
+      fitting and scheduling all happen in the console (`sigint`)
     - **Catches:** gas interference, stage wear, motor cooling loss and a tubing leak, each 0–4 minutes after it
       starts, on 1-minute scheduled runs; the frequency change is caught as soon as it happens
     - **Misses:** the frozen intake gauge (the template's flatline check needs 6 hours); the shut-in is filtered out
@@ -33,7 +33,7 @@ flowchart LR
     DA["PI data server<br/>\\SIGINT-DA<br/>72 points, 30 s"]
     AF -- "attribute → PI Point" --> DA
   end
-  subgraph TUI["sigint tui"]
+  subgraph TUI["sigint (the console)"]
     N["n  onboard<br/>source · review · fit"]
     P["p  scheduler<br/>every 1 min"]
     V["Home · Alerts · Health"]
@@ -61,7 +61,7 @@ over PI Web API (this page), the AF table in ADX, a CSV export, or later [Lattic
     python examples/32_live_feed.py setup live/     # 2 days of history, 3 hours ahead, the AF tree, the fault timeline
     python examples/32_live_feed.py serve live/     # PI Web API at http://127.0.0.1:8440/piwebapi
 
-    sigint tui --state sqlite:///live/state.db      # in another terminal
+    sigint --state sqlite:///live/state.db          # in another terminal
     ```
 
     The faults are timed from `setup`: the first about 4 minutes later, the last about 36 minutes later. `serve`
@@ -74,22 +74,23 @@ over PI Web API (this page), the AF table in ADX, a CSV export, or later [Lattic
     ```bash
     python examples/32_live_feed.py setup live/
     python examples/32_live_feed.py feed live/      # streams rows into live/feed/ as the clock reaches them
-    sigint tui --state sqlite:///live/state.db      # n: source live/feed, AF live/af.csv
+    sigint --state sqlite:///live/state.db          # n: source live/feed, AF live/af.csv
     ```
 
-=== "Command line only"
+=== "Headless after onboarding"
+
+    Onboard in the console (steps 2 to 4 below), quit it, then run the scheduler headless with the diagnostics UI:
 
     ```bash
-    sigint onboard --source "pi+http://127.0.0.1:8440/piwebapi" --root '\\SIGINT-AF\Demo' --since 2D \
-        --state sqlite:///live/state.db
-    sigint assets --state sqlite:///live/state.db schedule --source "pi+http://127.0.0.1:8440/piwebapi" --every 1min
+    sigint serve --state sqlite:///live/state.db --source "pi+http://127.0.0.1:8440/piwebapi" --every 1min --ui
     ```
 
-    Or put the AF database in the URL: `pi+http://127.0.0.1:8440/piwebapi?af=\\SIGINT-AF\Demo`.
+    Open `http://127.0.0.1:8000/ui` to watch it, or the console again against the same state. The AF database can
+    also go in the URL: `pi+http://127.0.0.1:8440/piwebapi?af=\\SIGINT-AF\Demo`.
 
 ### 1. An empty console
 
-![sigint tui on an empty state](../assets/cli/live-blank.svg)
+![The console on an empty state](../assets/cli/live-blank.svg)
 
 With nothing registered, Home says where to start: `n` to onboard, then `p` to schedule.
 
@@ -234,5 +235,5 @@ network.
 - **History:** 30 days, and include a shutdown if you can, so discovery learns when the equipment is running.
 - **Cadence:** match it to how fast you need to know. Events form across runs, so a 1-minute schedule finds the same
   events as a 15-minute one, sooner.
-- **For production,** run `sigint assets schedule` as a service (see [Deployment](../how-it-works/deployment.md)) and
+- **For production,** run `sigint serve --source … --ui` as a service (see [Deployment](../how-it-works/deployment.md)) and
   use the console to watch it; the in-console scheduler stops when the console does.

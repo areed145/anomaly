@@ -1,6 +1,6 @@
 # TSB-AD and UCR results
 
-Run on 2026-12-17 with `sigint benchmark --tuned --jobs 4`. Detector settings were chosen on TSB-AD's tuning split
+Run on 2026-12-17 with `python -m sigint.benchmarks --tuned --jobs 4`. Detector settings were chosen on TSB-AD's tuning split
 only (48 univariate and 20 multivariate series, [`tsbad_tuning/`](tsbad_tuning/), `benchmarks/tune_tsbad.py`) and
 every number below is from the evaluation split or the UCR archive, which tuning never saw. Rows ending in `_tuned`
 use those settings; the others are the library defaults. Per-series numbers are in

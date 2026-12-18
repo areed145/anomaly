@@ -1,4 +1,3 @@
-import json
 import threading
 
 import numpy as np
@@ -6,7 +5,6 @@ import pandas as pd
 import pytest
 
 from sigint.assets import AssetRegistry, onboard
-from sigint.cli import main
 from sigint.runner import FileSource, FrameSource, KustoTimeSeries, PISource, Runner, read_history, source_from_url
 from sigint.state import MemoryStore, make_store
 
@@ -144,35 +142,28 @@ def test_sources(tmp_path, esp):
     assert len(hist) == 200 and not hist.index.duplicated().any()
 
 
-def test_cli_run_schedule_runs(tmp_path, capsys, esp):
+def test_run_schedule_runs_and_onboard_from_a_source(tmp_path, esp):
+    from sigint.runner import last_runs, onboarding_history
+
     data, hier = esp
     data = data.copy()
     data.index.name = "timestamp"
-    data.loc[:"2026-01-26"].to_csv(tmp_path / "hist.csv")
     drop = tmp_path / "drop"
     drop.mkdir()
     data.loc["2026-01-20":].to_csv(drop / "new.csv")
     hier.to_csv(tmp_path / "af.csv", index=False)
     st = f"sqlite:///{tmp_path / 's.db'}"
-    assert main(["onboard", str(tmp_path / "hist.csv"), "--state", st]) == 0
-    assert main(["assets", "--state", st, "run", "--source", str(drop), "--max-lookback", "400D",
-                 "--first-lookback", "400D", "--json"]) == 0
-    out = capsys.readouterr().out
-    rep = json.loads(out[out.index("{"):])
-    assert rep["ran"] == 3 and rep["failed"] == []
-    assert main(["assets", "--state", st, "schedule", "--source", str(drop), "--every", "1s", "--max-runs", "1"]) == 0
-    capsys.readouterr()
-    assert main(["assets", "--state", st, "runs", "--json"]) == 0
-    runs = json.loads(capsys.readouterr().out)
+    onboard(data.loc[:"2026-01-26"], AssetRegistry.from_url(st), make_store(st))
+    r = Runner.from_url(st, str(drop), max_lookback="400D", first_lookback="400D")
+    rep = r.run_once()
+    assert rep.to_dict()["ran"] == 3 and rep.failed == []
+    assert r.loop(every="1s", max_runs=1, stop=threading.Event()) == 1
+    runs = last_runs(st)
     assert len(runs) == 2 and runs[0]["source"].startswith("file:")
-    assert main(["assets", "--state", st, "run"]) == 1  # neither a file nor a source
     # onboarding straight from a source, with the tags from a hierarchy
+    df, h, ref = onboarding_history(str(drop), str(tmp_path / "af.csv"), since="400D")
     st2 = f"sqlite:///{tmp_path / 't.db'}"
-    assert main(["onboard", "--source", str(drop), "--hierarchy", str(tmp_path / "af.csv"), "--since", "400D",
-                 "--state", st2, "--json"]) == 0
-    out = capsys.readouterr().out
-    assert len(json.loads(out[out.index("["):])) == 3
-
+    assert len(onboard(df, AssetRegistry.from_url(st2), make_store(st2), hierarchy=h, source=ref)) == 3
 
 def test_gbm_models_save_and_load():
     from sklearn.ensemble import HistGradientBoostingRegressor

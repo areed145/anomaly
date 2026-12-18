@@ -43,18 +43,18 @@ pip install -e ".[service,mcp]"
 
 ## First run in five minutes
 
-1. Install with `pip install -e ".[service]"`.
+1. Install with `pip install -e ".[service,tui]"`.
 2. Run one of the examples: `cd examples && python 10_three_stage_compressor.py`. It simulates a compressor with
    injected faults, builds monitors from the asset template, and prints a scorecard.
 3. Read the walkthrough for that example: [Three-stage compressor](../use-cases/10-three-stage-compressor.md).
-4. Try it on your own export with the [command line](cli.md): `sigint profile mydata.csv`, `sigint view mydata.csv`
-   to see the trends with anomalies marked, then
-   `sigint detect mydata.csv --detector pca --train-fraction 0.5 --out scores.csv`.
+4. Try it on your own export in the [console](operate.md): `sigint --file mydata.csv`, then `x` to explore it. The
+   tabs chart the trends with anomalies marked, profile the tags, map the process and back-test a detector's
+   threshold.
 5. When it looks useful, follow [Your first monitor](../use-cases/01-quickstart.md) to keep state between runs, and
-   [Deployment](../how-it-works/deployment.md) to schedule it.
+   [Deployment](../how-it-works/deployment.md) to run it headless with `sigint serve`.
 
 Or see the whole loop at once: [Live from PI, set up in the console](../use-cases/32-live-pi-console.md) starts
-`sigint tui` on an empty state, reads a (simulated) PI Web API server's AF hierarchy, onboards and schedules a pad of
+the console (`sigint`) on an empty state, reads a (simulated) PI Web API server's AF hierarchy, onboards and schedules a pad of
 wells from the console, and shows the injected faults arriving.
 
 ## How much do you need to configure?

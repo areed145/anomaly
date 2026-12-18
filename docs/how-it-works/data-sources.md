@@ -33,8 +33,8 @@ h.columns   # element, template, attribute, tag, path
 | `path` | The element's full AF path |
 
 Attributes without a data reference (static values) are left out. With a source URL, give the database as `af`:
-`pi+https://pi.example.com/piwebapi?auth=kerberos&af=\\AFSRV\Permian`, or pass it as `--root` to
-`sigint onboard`, or type it in the console's onboarding screen.
+`pi+https://pi.example.com/piwebapi?auth=kerberos&af=\\AFSRV\Permian`, or type it in the AF field of
+the console's onboarding screen.
 
 ### A simulator
 

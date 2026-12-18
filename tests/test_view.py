@@ -4,7 +4,6 @@ import pytest
 from rich.console import Console
 
 from sigint import termplot as tp
-from sigint.cli import main
 from sigint.console import THEME
 from sigint.view import ViewOptions, detect, render, select_tags, window
 
@@ -98,31 +97,23 @@ def test_render_falls_back_to_overview_for_many_tags(frame):
     assert "showing the overview" in out and "trend" in out
 
 
-def test_cli_view(tmp_path, frame, capsys):
-    path = tmp_path / "f.csv"
-    d = frame.copy()
-    d.index.name = "timestamp"
-    d.to_csv(path)
-    assert main(["view", str(path), "-t", "flow", "--scores", "--width", "100"]) == 0
-    out = capsys.readouterr().out
+def test_views_render_every_layout_and_save(tmp_path, frame):
+    from rich.console import Console
+
+    from sigint.console import THEME
+    from sigint.view import detect, select_tags, window
+
+    res = detect(frame, "robust_z")
+    out = _text(render(frame[["flow"]], res, ViewOptions(scores=True, width=100)), width=100)
     assert "flow" in out and "score" in out
-    assert main(["view", str(path), "--overview", "--no-detect"]) == 0
-    assert "trend" in capsys.readouterr().out
-    assert main(["view", str(path), "-t", "temp_*", "--overlay", "--normalize", "--last", "2D"]) == 0
-    capsys.readouterr()
+    assert "trend" in _text(render(frame, None, ViewOptions(mode="overview")), width=120)
+    temps = window(frame[select_tags(frame.columns, ["temp_*"])], last="2D")
+    _text(render(temps, None, ViewOptions(mode="overlay", normalize=True)), width=120)
+    rec = Console(theme=THEME, record=True, width=100, force_terminal=True, file=open("/dev/null", "w"))
+    rec.print(render(frame[["flow"]], res, ViewOptions(mode="heatmap")))
     svg = tmp_path / "v.svg"
-    assert main(["view", str(path), "-t", "flow", "--heatmap", "--save", str(svg)]) == 0
+    rec.save_svg(str(svg))
     assert svg.read_text().startswith("<svg")
-    txt = tmp_path / "v.txt"
-    assert main(["view", str(path), "-t", "flow", "--hist", "--save", str(txt)]) == 0
-    assert "median" in txt.read_text()
-    with pytest.raises(SystemExit):
-        main(["view", str(path), "-t", "missing"])
-
-
-def test_cli_view_follow_redraws(tmp_path, frame, capsys, monkeypatch):
-    path = tmp_path / "f.csv"
-    frame.rename_axis("timestamp").to_csv(path)
-    monkeypatch.setattr("time.sleep", lambda s: None)
-    assert main(["view", str(path), "-t", "flow", "--follow", "1", "--max-refreshes", "2", "--no-detect"]) == 0
-    assert "flow" in capsys.readouterr().out
+    assert "median" in _text(render(frame[["flow"]], res, ViewOptions(mode="hist")), width=100)
+    with pytest.raises(KeyError):
+        select_tags(frame.columns, ["missing"])

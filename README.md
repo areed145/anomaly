@@ -21,7 +21,10 @@ It is a Python library first, with the same functions exposed as a REST service,
 * **Operations tooling.** Alarm hygiene (ISA-18.2 KPIs, deadband/delay studies), control-loop performance
   (oscillation, stiction, saturation, Harris index), asset templates, root-cause hints (optionally narrated by Claude),
   and alerts to webhooks, Kafka, MQTT, JSONL or back to PI.
-* **From an empty console to live monitoring.** `sigint tui` onboards from a historian and AF (read the tree, review
+* **One console, or headless.** `sigint` opens a keyboard console that does everything by hand: onboard, schedule,
+  read and label alerts, chart tags, tune, map the process, test sinks. `sigint serve` runs headless: the REST API,
+  the scheduler with `--source`, and a read-only diagnostics UI with `--ui`.
+* **From an empty console to live monitoring.** The console onboards from a historian and AF (read the tree, review
   what discovery and the templates propose, fit) and runs the scheduler, all from the keyboard. A PI Web API simulator
   (AF and data archive) and a live ESP pad with injected faults let you try it end to end:
   [Live from PI, set up in the console](https://areed145.github.io/sigint/use-cases/32-live-pi-console/).
@@ -97,14 +100,16 @@ See [`examples/01_quickstart.py`](examples/01_quickstart.py) for a runnable vers
 Or point it at a whole site and let it work out the rest:
 
 ```bash
-sigint onboard history.csv --hierarchy af.csv    # find assets, check, discover, choose and fit monitors
-sigint assets list                               # what is monitored, and how
-sigint assets run latest.csv                     # every cycle
-sigint assets schedule --source "adx://cluster.region.kusto.windows.net/db" --every 15min   # or from PI / ADX
-sigint alerts                                    # what fired; `alerts show ID` charts and explains one
-sigint health                                    # is the runner on time; stale, lagging or failing assets
-sigint tui                                       # the same views in a keyboard console; n onboards, p schedules
+sigint                       # the console: n onboards (find assets, check, discover, fit), p schedules,
+                             # 2 alerts and why they fired, 3 runner health, 4 assets, x explore and tune
+sigint serve --source "adx://cluster.region.kusto.windows.net/db" --every 15min --ui   # headless, or from PI
 ```
+
+There are two ways to run it: the console for people, and `sigint serve` for everything else.
+
+| Console (`sigint`) | Headless (`sigint serve --ui`) |
+|---|---|
+| ![The console: alerts](docs/assets/cli/console-alerts.svg) | ![Diagnostics UI: one event](docs/assets/screens/ui-event.png) |
 
 ## How much configuration does it need?
 
@@ -120,12 +125,12 @@ Metadata is rarely clean, so check the mapping first with `qc_mapping` (see [Met
 
 | Module | What it does |
 |---|---|
-| `detectors` | Univariate, sub-sequence (Sub-PCA, Sub-IForest), multivariate, Kalman, proxy / soft sensor, sensor fusion and streaming detectors. Run `sigint list` for the catalogue. |
+| `detectors` | Univariate, sub-sequence (Sub-PCA, Sub-IForest), multivariate, Kalman, proxy / soft sensor, sensor fusion and streaming detectors. The console's Detectors tab lists the catalogue. |
 | `pipeline.Pipeline` | Resampling (time-weighted for PI), cleaning, operating filter, detrend, detector, threshold and event grouping. Can be built from a config dict. |
 | `state.Monitor` | Resumable, persisted monitoring per series id. Also handles maintenance windows, labels, threshold tuning and drift reports. |
-| `assets` | Asset registry and onboarding: `onboard` finds assets in an extract or AF hierarchy, checks the mapping, discovers each one, picks template or discovered monitors and fits them; `run_assets` feeds new data. CLI: `sigint onboard`, `sigint assets`. |
-| `runner.Runner` | Scheduled runs of registered assets against PI Web API, ADX or a drop folder: per-asset cursor, overlap for late data, retries, catch-up, stale detection and a run log. CLI: `sigint assets schedule`, `sigint assets runs`. |
-| `events.EventLog`, `incidents`, `panels` | Every event the scheduled monitors find, with labels (real, false alarm, expected); explain an event, replay thresholds on history, runner health; terminal panels for each. CLI: `sigint alerts`, `health`, `tune`, `discover`, `sinks test`, `tui`. |
+| `assets` | Asset registry and onboarding: `onboard` finds assets in an extract or AF hierarchy, checks the mapping, discovers each one, picks template or discovered monitors and fits them; `run_assets` feeds new data. Console: `n` onboards, the Assets tab manages them. |
+| `runner.Runner` | Scheduled runs of registered assets against PI Web API, ADX or a drop folder: per-asset cursor, overlap for late data, retries, catch-up, stale detection and a run log. Headless: `sigint serve --source`; console: `p`, the Runs tab. |
+| `events.EventLog`, `incidents`, `panels` | Every event the scheduled monitors find, with labels (real, false alarm, expected); explain an event, replay thresholds on history, runner health; terminal panels for each, shown in the console (`sigint`) and, as HTML, in the diagnostics UI (`sigint serve --ui`). |
 | `fleet.Fleet` | Fits and runs many monitors across worker processes against one shared store; one failing monitor doesn't stop the run. |
 | `thresholds` | Static, quantile, robust, peaks-over-threshold and `AlertRateThreshold` (the alert budget a fitted pipeline uses by default). |
 | `serialization` | The versioned, pickle-free format for saved detectors and monitor state; `migrate_store` converts older pickled state. |
@@ -157,6 +162,7 @@ Metadata is rarely clean, so check the mapping first with `qc_mapping` (see [Met
 
 ```bash
 sigint serve --port 8000                    # REST API, OpenAPI docs at /docs
+sigint serve --source "pi+https://…" --ui   # ...plus the scheduler and the diagnostics UI at /ui
 sigint mcp                                  # MCP server (stdio) for agents
 claude mcp add sigint -- sigint mcp        # register it with Claude Code
 ```
@@ -252,9 +258,9 @@ valve failure about 45 minutes later, and the reciprocating compressor's rod-loa
 Public benchmarks decide defaults. Our own simulators are smoke tests and are reported separately.
 
 ```bash
-sigint benchmark --datasets tep,skab,nab            # downloads on first use
+python -m sigint.benchmarks --datasets tep,skab,nab            # downloads on first use
 python benchmarks/tune_tsbad.py --jobs 4             # choose settings on TSB-AD's tuning split...
-sigint benchmark --datasets tsbad_u,tsbad_m,ucr --tuned --jobs 4   # ...and report on its evaluation split and UCR
+python -m sigint.benchmarks --datasets tsbad_u,tsbad_m,ucr --tuned --jobs 4   # ...and report on its evaluation split and UCR
 ```
 
 Scores are VUS-PR first (the range-based measure the TSB-AD benchmark recommends), then AUC-PR and AUC-ROC. Event
@@ -295,7 +301,7 @@ seconds on 4 workers.
 
 ## Stability
 
-`sigint stability` lists every module as **stable** (core detection path, benchmark-checked), **beta** (tested,
+The console's Detectors tab lists every module as **stable** (core detection path, benchmark-checked), **beta** (tested,
 simulator-validated or API still moving) or **experimental** (oil and gas calculations checked only against our own
 simulator: `production`, `deferment`, `leaks`, `energy`, `emissions`, `flow_assurance`, `air`, `batch`). See
 [module stability](docs/reference/stability.md).

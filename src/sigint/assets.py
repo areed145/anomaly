@@ -539,7 +539,7 @@ def run_assets(data: pd.DataFrame, registry: AssetRegistry, monitor_store: State
 
     Each monitor only scores rows newer than what it has already seen, so the same extract can be
     passed twice safely. Returns one row per asset with events, open alerts and failures. With ``events`` (an
-    :class:`~sigint.events.EventLog`) every event is also kept, for ``sigint alerts``.
+    :class:`~sigint.events.EventLog`) every event is also kept, for the console's Alerts tab.
     """
     rows = []
     for a in registry.all():

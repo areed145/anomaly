@@ -51,7 +51,7 @@ summarised: it counts a whole event as found if any one point in it is flagged, 
 
 ```bash
 python benchmarks/tune_tsbad.py --jobs 4                                  # tuning split only
-sigint benchmark --datasets tsbad_u,tsbad_m,ucr --tuned --jobs 4          # evaluation split and UCR
+python -m sigint.benchmarks --datasets tsbad_u,tsbad_m,ucr --tuned --jobs 4          # evaluation split and UCR
 python benchmarks/compare_tsbad.py benchmark_results/results.csv          # place on the published leaderboard
 ```
 
@@ -84,7 +84,7 @@ Results are at the end of this page.
 The `benchmark-gate` job runs
 
 ```bash
-sigint benchmark --datasets skab,tep,nab --limit 8 --check benchmarks/ci_baseline.json
+python -m sigint.benchmarks --datasets skab,tep,nab --limit 8 --check benchmarks/ci_baseline.json
 ```
 
 and fails when, for any dataset and detector, VUS-PR or AUC-PR drops by more than 0.02, false alerts per day rise

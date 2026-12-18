@@ -330,7 +330,7 @@ def sample_alert(source: str = "sigint/sink-test") -> Alert:
     now = pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds")
     return Alert(id=f"test-{uuid.uuid4().hex[:8]}", source=source, kind="test", transition="open", severity="low",
                  start=now, end=None, peak_score=0.0, threshold=None,
-                 message="Test alert from `sigint sinks test`. No action needed.", details={"test": True})
+                 message="Test alert from the Sigint console (Sinks tab). No action needed.", details={"test": True})
 
 
 def check_sinks(sinks: list[tuple[str, Any]], alert: Alert | None = None) -> list[dict[str, Any]]:

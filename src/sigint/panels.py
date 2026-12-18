@@ -2,8 +2,9 @@
 discovery maps and sink checks.
 
 Each function takes plain results (from :mod:`sigint.events`, :mod:`sigint.incidents`, :mod:`sigint.discovery`)
-and returns a rich renderable, so the same panel prints from ``sigint alerts``, sits in a pane of ``sigint tui``, or
-renders in a notebook with ``console.print(...)``. Nothing here reads a store or writes anything.
+and returns a rich renderable, so the same panel sits in a pane of the console (``sigint``), renders as HTML in
+the diagnostics UI (``sigint serve --ui``), or prints in a notebook with ``console.print(...)``.
+Nothing here reads a store or writes anything.
 """
 
 from __future__ import annotations
@@ -171,7 +172,7 @@ def alerts_view(recs: list, width: int = 120, title: str = "Alerts", total: int 
                   state, label_text(r.label))
     parts.append(t)
     if len(shown) < len(recs):
-        parts.append(Text(f"  the newest {len(shown)} of {len(recs)}; --limit shows more, --json prints all",
+        parts.append(Text(f"  the newest {len(shown)} of {len(recs)}",
                           "sig.dim"))
     return Group(*parts)
 
@@ -363,8 +364,8 @@ def health_view(h: dict, width: int = 120) -> Group:
             g.add_row("failures", Text(f"{s['failed_runs']} of the last {min(20, s['runs'])} runs had a failed asset",
                                        "sig.bad"))
     else:
-        g.add_row("scheduler", Text("no runs logged yet: start one with `sigint assets schedule --source URL`",
-                                    "sig.warn"))
+        g.add_row("scheduler", Text("no runs logged yet: press p in the console, or run "
+                                    "`sigint serve --source URL`", "sig.warn"))
     parts.append(g)
     t = Table(header_style="sig.key", border_style=DIM, title="Assets", title_style="sig.title",
               title_justify="left")
@@ -389,7 +390,7 @@ def health_view(h: dict, width: int = 120) -> Group:
                   str(a["rows_read"] if a["rows_read"] is not None else "–"),
                   Text(str(a["open_events"]), "sig.alert" if a["open_events"] else "sig.dim"),
                   Text(str(a["events_24h"]), "sig.key" if a["events_24h"] else "sig.dim"), detail)
-    t.caption = (f"lag: time since the source last returned data (red past --stale-after {_duration(stale)})  ·  "
+    t.caption = (f"lag: time since the source last returned data (red past {_duration(stale)} without data)  ·  "
                  "rows: read in the last run  ·  open / 24h: events")
     t.caption_style = "sig.dim"
     t.caption_justify = "left"
@@ -398,7 +399,7 @@ def health_view(h: dict, width: int = 120) -> Group:
 
 
 # ---------------------------------------------------------------------------- home
-def home_view(h: dict, recs: list, state_url: str = "", width: int = 120, latest: int = 6) -> Group:
+def home_view(h: dict, recs: list, state_url: str = "", width: int = 120, latest: int = 6, keys: bool = True) -> Group:
     """The console's front page: the banner, then the site at a glance (assets, runner, events) and the latest
     events. ``h`` is :func:`sigint.incidents.health`, ``recs`` the event log's records (any order)."""
     from .console import banner
@@ -422,7 +423,7 @@ def home_view(h: dict, recs: list, state_url: str = "", width: int = 120, latest
             line.append(f"{by_status[st]} {st}", {"active": "sig.ok", "review": "sig.warn"}.get(st, "sig.dim"))
     line.append("  ·  ", "sig.dim")
     line.append(f"{fitted}/{total} monitors fitted", "sig.bad" if fitted < total else "sig.dim")
-    g.add_row("assets", line if assets else Text("none yet: press n to onboard (or run `sigint onboard`)", "sig.warn"))
+    g.add_row("assets", line if assets else Text("none yet: onboard them in the console (sigint, then n)", "sig.warn"))
     if s.get("last"):
         overdue = s.get("missed", 0) > 0
         g.add_row("runner", Text.assemble((s["state"], "sig.bad" if overdue else "sig.ok"),
@@ -431,7 +432,7 @@ def home_view(h: dict, recs: list, state_url: str = "", width: int = 120, latest
                                           ("  ·  last run ", "sig.dim"), (_ago(s["age"]), "sig.key"),
                                           ("  ·  from ", "sig.dim"), (str(s.get("source") or "–"), "sig.key")))
     else:
-        g.add_row("runner", Text("no runs logged yet: press p to schedule (or run `sigint assets schedule`)",
+        g.add_row("runner", Text("no runs logged yet: press p to schedule (or run `sigint serve --source URL`)",
                                   "sig.warn"))
     if assets:
         health_line = Text()
@@ -468,8 +469,9 @@ def home_view(h: dict, recs: list, state_url: str = "", width: int = 120, latest
                       _duration(r.duration), Text("open", "sig.alert") if r.open else Text("closed", "sig.dim"),
                       label_text(r.label))
         parts.append(t)
-    parts.append(Text("\nn onboard  ·  p schedule  ·  2 alerts  ·  3 health  ·  4 assets  ·  5 runs  ·  ? keys  ·  "
-                      "q quit", "sig.dim"))
+    if keys:
+        parts.append(Text("\nn onboard  ·  p schedule  ·  x explore  ·  2 alerts  ·  3 health  ·  4 assets  ·  "
+                          "5 runs  ·  6 sinks  ·  ? keys  ·  q quit", "sig.dim"))
     return Group(*parts)
 
 

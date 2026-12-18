@@ -9,7 +9,7 @@ event and monitor:
 * each record carries its peak score, threshold, severity, the asset's tags and the monitor that found it;
 * people can **label** an event ``true`` (a real problem), ``false`` (a false alarm) or ``known`` (expected, e.g.
   planned work). The label is also written to the monitor's own feedback, where
-  :meth:`~sigint.state.Monitor.tune_threshold` and ``sigint tune`` use it.
+  :meth:`~sigint.state.Monitor.tune_threshold` and the console's Tune tab use it.
 
 What Sigint does not keep here, by design: who was told, who acknowledged, tickets. Those belong downstream (see
 *The boundary*); the sinks hand each opened, escalated and closed event over to them.
