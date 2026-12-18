@@ -238,7 +238,7 @@ class EventLog:
         if label and monitor_store is not None and monitor_store.get(rec.monitor_id) is not None:
             from .state import Monitor
 
-            Monitor(rec.monitor_id, store=monitor_store).label(rec.start, rec.end, label, note)
+            Monitor(rec.monitor_id, store=monitor_store).label(rec.start, rec.end, label, note, peak=rec.peak_score)
         return rec
 
     def similar(self, rec: EventRecord, n: int = 5, signatures: dict[str, dict[str, float]] | None = None

@@ -524,47 +524,84 @@ class Monitor:
                                                                      "note": note}]
         self.save()
 
-    def label(self, start: Any, end: Any, label: str, note: str = "") -> None:
+    def label(self, start: Any, end: Any, label: str, note: str = "", peak: float | None = None) -> None:
         with self._hold():
             self._reload()
-            return self._label(start, end, label, note)
+            return self._label(start, end, label, note, peak)
 
-    def _label(self, start: Any, end: Any, label: str, note: str = "") -> None:
-        """Record feedback on an event: ``true`` (real), ``false`` (false alarm) or ``known`` (expected)."""
+    def _label(self, start: Any, end: Any, label: str, note: str = "", peak: float | None = None) -> None:
+        """Record feedback on an event: ``true`` (real), ``false`` (false alarm) or ``known`` (expected).
+
+        The event's peak score is kept with the label (``peak``, or read from recent scores), so the label still
+        counts in :meth:`tune_threshold` after those scores have aged out."""
         if label not in ("true", "false", "known"):
             raise ValueError("label must be 'true', 'false' or 'known'")
+        if peak is None:
+            peak = self._peak_in(start, end)
         self.state["labels"].append({"start": str(start), "end": str(end), "label": label, "note": note,
-                                     "at": time.time()})
+                                     "at": time.time(), "peak": None if peak is None else float(peak)})
         self.save()
 
-    def tune_threshold(self, apply: bool = True, margin: float = 1.05) -> dict[str, Any]:
+    def _peak_in(self, start: Any, end: Any) -> float | None:
+        rec = self.state.get("recent")
+        if rec is None or "__score__" not in rec or not len(rec):
+            return None
+        sc = rec["__score__"]
+        try:
+            a, b = pd.Timestamp(start), pd.Timestamp(end)
+            if isinstance(sc.index, pd.DatetimeIndex):
+                a, b = _like(a, sc.index), _like(b, sc.index)
+            seg = sc.loc[a:b]
+        except (TypeError, ValueError, KeyError):
+            return None
+        seg = seg[np.isfinite(seg.to_numpy(dtype=float))]
+        return float(seg.max()) if len(seg) else None
+
+    def tune_threshold(self, apply: bool = True, margin: float = 1.05, max_step: float = 2.0) -> dict[str, Any]:
         with self._hold():
             self._reload()
-            return self._tune_threshold(apply, margin)
+            return self._tune_threshold(apply, margin, max_step)
 
-    def _tune_threshold(self, apply: bool = True, margin: float = 1.05) -> dict[str, Any]:
-        """Move the threshold just above false-alarm peaks while staying below true-event peaks."""
-        rec = self.state.get("recent")
-        if rec is None or "__score__" not in rec:
-            return {"changed": False, "reason": "no recent scores"}
-        sc = rec["__score__"]
-        cur = self.pipeline.current_threshold if isinstance(self.pipeline.current_threshold, (int, float)) \
-            else self.pipeline.detector.default_threshold
-        peaks = {"true": [], "false": []}
+    def _tune_threshold(self, apply: bool = True, margin: float = 1.05, max_step: float = 2.0) -> dict[str, Any]:
+        """Move the threshold just above false-alarm peaks while staying below true-event peaks.
+
+        Every label counts, using the peak kept when it was labelled (or recent scores). One tune never moves
+        the threshold by more than ``max_step`` times, up or down, so a single extreme false alarm can't make the
+        monitor deaf. When false and real peaks overlap, real events win: the threshold stays below the lowest
+        real peak and ``conflict`` is set. A threshold set by the alert budget stays a budget threshold (only its
+        value moves), so it is still recalibrated when the monitor is refitted."""
+        p = self.pipeline
+        cur = p.current_threshold if isinstance(p.current_threshold, (int, float)) else p.detector.default_threshold
+        cur = float(cur)
+        peaks: dict[str, list[float]] = {"true": [], "false": []}
         for lab in self.state["labels"]:
-            if lab["label"] in peaks:
-                seg = sc.loc[pd.Timestamp(lab["start"]): pd.Timestamp(lab["end"])]
-                if len(seg):
-                    peaks[lab["label"]].append(float(seg.max()))
+            if lab["label"] not in peaks:
+                continue
+            pk = lab.get("peak")
+            pk = pk if pk is not None else self._peak_in(lab["start"], lab["end"])
+            if pk is not None and np.isfinite(pk):
+                peaks[lab["label"]].append(float(pk))
+        if not peaks["true"] and not peaks["false"]:
+            return {"changed": False, "reason": "no labelled events with scores", "old_threshold": cur,
+                    "new_threshold": cur}
         new = cur
         if peaks["false"]:
             new = max(cur, max(peaks["false"]) * margin)
+        conflict = bool(peaks["true"] and peaks["false"] and min(peaks["true"]) <= max(peaks["false"]))
         if peaks["true"]:
             new = min(new, min(peaks["true"]) / margin)
-        out = {"old_threshold": cur, "new_threshold": new, "changed": bool(new != cur),
-               "false_peaks": peaks["false"], "true_peaks": peaks["true"]}
+        capped = False
+        if cur > 0 and (new > cur * max_step or new < cur / max_step):
+            new, capped = float(np.clip(new, cur / max_step, cur * max_step)), True
+        out = {"old_threshold": cur, "new_threshold": new, "changed": bool(new != cur), "capped": capped,
+               "conflict": conflict, "false_peaks": peaks["false"], "true_peaks": peaks["true"]}
         if apply and new != cur:
-            self.pipeline.threshold = float(new)
+            cal = getattr(p, "calibrated_threshold", None)
+            if (p.threshold is None or p.threshold is cal) and cal is not None and cal.value_ is not None:
+                cal.value_ = float(new)
+                cal.info_ = {**(cal.info_ or {}), "tuned_from_labels": True, "threshold": float(new)}
+            else:
+                p.threshold = float(new)
             self.save()
         return out
 

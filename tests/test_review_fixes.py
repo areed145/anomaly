@@ -174,3 +174,58 @@ def test_refit_leaves_out_windows_labelled_as_real_faults():
     new = _history_with_fault(n=1440, fault=False, seed=9)
     new.iloc[600:690, 1] += 6.0
     assert m.pipeline.detect(new).any_flag.sum() > blunt.detect(new).any_flag.sum()
+
+
+# ---------------------------------------------------------------- label feedback
+
+
+def _tuned_monitor(keep_recent=5000):
+    df = _history_with_fault(fault=False)
+    m = sg.Monitor("t", sg.Pipeline({"name": "robust_z", "params": {"window": "2h"}}), store=sg.MemoryStore(),
+                   keep_recent=keep_recent)
+    m.fit(df.iloc[:3000])
+    m.process(df.iloc[3000:])
+    return m, df
+
+
+def test_labels_keep_counting_after_their_scores_age_out():
+    m, df = _tuned_monitor(keep_recent=200)
+    cur = m.pipeline.current_threshold
+    m.label(df.index[3100], df.index[3110], "false", peak=cur * 1.3)  # outside the 200 recent rows
+    out = m.tune_threshold()
+    assert out["changed"] and out["new_threshold"] == pytest.approx(cur * 1.3 * 1.05)
+
+
+def test_one_huge_false_alarm_cannot_make_the_monitor_deaf():
+    m, df = _tuned_monitor()
+    cur = m.pipeline.current_threshold
+    m.label(df.index[3100], df.index[3110], "false", peak=cur * 50)
+    out = m.tune_threshold()
+    assert out["capped"] and out["new_threshold"] == pytest.approx(cur * 2)
+
+
+def test_real_events_win_a_conflict_and_the_budget_threshold_is_kept():
+    m, df = _tuned_monitor()
+    cur = m.pipeline.current_threshold
+    m.label(df.index[3100], df.index[3110], "false", peak=cur * 1.6)
+    m.label(df.index[3200], df.index[3210], "true", peak=cur * 1.4)
+    out = m.tune_threshold()
+    assert out["conflict"] and out["new_threshold"] < cur * 1.4
+    m2 = sg.Monitor("t", store=m.store)
+    assert m2.pipeline.threshold is None and m2.pipeline.calibrated_threshold.info_["tuned_from_labels"]
+    assert m2.pipeline.current_threshold == pytest.approx(out["new_threshold"])
+
+
+# ---------------------------------------------------------------- ensembles
+
+
+def test_ensemble_scales_members_by_their_own_normal_scores():
+    df = _history_with_fault(fault=False)
+    ens = sg.create_detector({"name": "ensemble", "detectors": [{"name": "pca", "params": {"statistic": "spe"}},
+                                                                 {"name": "mahalanobis"}]}).fit(df)
+    m = ens.member_scores(df)
+    q = m.quantile(0.995)
+    assert ((q > 0.5) & (q < 2.0)).all(), q  # each member sits near 1 at its own 99.5th percentile
+    old = sg.create_detector({"name": "ensemble", "scale": "default", "detectors": [
+        {"name": "pca", "params": {"statistic": "spe"}}, {"name": "mahalanobis"}]}).fit(df)
+    assert old.scales_ == [d.default_threshold for d in old.detectors]
