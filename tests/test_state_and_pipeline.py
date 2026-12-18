@@ -84,7 +84,7 @@ def test_pipeline_operating_and_suppress(compressor):
 
 def test_alerts_lifecycle_and_feedback(spiky):
     got = []
-    m = sg.Monitor("a", {"detector": {"name": "robust_z", "params": {"window": 120}}},
+    m = sg.Monitor("a", {"detector": {"name": "robust_z", "params": {"window": 120}}, "min_history_days": 0},
                    alerts={"clear_after": "5min"}, sinks=[sg.alerts.CallbackSink(got.append)])
     m.fit(spiky.iloc[:300])
     for c in _chunks(spiky.iloc[300:], 200):

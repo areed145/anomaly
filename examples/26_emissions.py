@@ -8,9 +8,9 @@ assumptions (combustion efficiency, methane fraction, GWP) - not a regulatory in
 import pandas as pd
 from _util import header, score
 
-from sigint.emissions import emission_intensity, flare_events, methane_estimate, tank_venting, unlit_flare
 from sigint.scenarios import compressor_station, multi_facility
 from sigint.utils import to_events
+from sigint_domains.emissions import emission_intensity, flare_events, methane_estimate, tank_venting, unlit_flare
 
 scn = compressor_station()
 d, t_end = scn.data, scn.meta["train_end"]

@@ -12,9 +12,9 @@ from _util import header, merge_events, score
 from sigint import Pipeline, resample
 from sigint.detectors.univariate import Flatline
 from sigint.diagnose import tag_deviations
-from sigint.production import facility_step_noise, infer_on_status, plan_step_tests, virtual_well_tests
 from sigint.scenarios import gas_lift_field
 from sigint.spectral import SpectralChange
+from sigint_domains.production import facility_step_noise, infer_on_status, plan_step_tests, virtual_well_tests
 
 scn = gas_lift_field()
 print(scn.summary())

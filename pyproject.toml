@@ -40,7 +40,7 @@ all = ["sigint-ops[service,mcp,pi,fast,redis,kusto,llm,tui]"]
 sigint = "sigint.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/sigint"]
+packages = ["src/sigint", "src/sigint_domains"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

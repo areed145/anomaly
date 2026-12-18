@@ -194,6 +194,12 @@ def build_server(service: core.MonitorService | None = None):
         return svc.label(series_id, start, end, label, note)
 
     @mcp.tool()
+    def shadow_report(series_id: str) -> dict[str, Any]:
+        """Compare a monitor's shadow (candidate) model with its live model: events per day, time in alarm,
+        shared events and a recommendation (promote / watch / reject). Promoting is left to a person or the API."""
+        return svc.shadow_report(series_id)
+
+    @mcp.tool()
     def add_maintenance_window(series_id: str, start: str, end: str, note: str = "") -> dict[str, Any]:
         """Suppress anomaly scoring for a monitor between start and end (planned work, known outages)."""
         return svc.maintenance(series_id, start, end, note)

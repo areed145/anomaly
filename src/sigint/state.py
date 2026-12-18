@@ -27,9 +27,13 @@ Stores: :class:`MemoryStore`, :class:`FileStore` (directory of files),
 
 from __future__ import annotations
 
+import os
+import re
+import socket
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +43,7 @@ import pandas as pd
 from . import serialization
 from .base import DetectionResult, StreamingDetector
 from .pipeline import Pipeline
+from .thresholds import AlertRateThreshold
 
 
 class StateStore:
@@ -53,6 +58,85 @@ class StateStore:
 
     def keys(self) -> list[str]:  # pragma: no cover - interface
         raise NotImplementedError
+
+    # ------------------------------------------------------------------ leases
+    # A lease is a short-lived claim on a name (for example one asset) so that two processes sharing a store
+    # (the console's scheduler and ``sigint serve``, or several fleet workers) never run the same work at once
+    # and overwrite each other's monitor state. Leases live apart from ``keys()``. Every store shared between
+    # processes overrides these with an atomic version; the in-process fallback below only guards threads.
+
+    def acquire(self, name: str, owner: str, ttl: float) -> bool:
+        """Claim ``name`` for ``owner`` for ``ttl`` seconds. True if claimed (or already ours)."""
+        with _fallback_lock:
+            held = _fallback_leases.get((id(self), name))
+            now = time.time()
+            if held and held[0] != owner and held[1] > now:
+                return False
+            _fallback_leases[(id(self), name)] = (owner, now + ttl)
+            return True
+
+    def release(self, name: str, owner: str) -> None:
+        with _fallback_lock:
+            held = _fallback_leases.get((id(self), name))
+            if held and held[0] == owner:
+                _fallback_leases.pop((id(self), name), None)
+
+    def holder(self, name: str) -> str | None:
+        """Who holds ``name`` now, if anyone."""
+        with _fallback_lock:
+            held = _fallback_leases.get((id(self), name))
+            return held[0] if held and held[1] > time.time() else None
+
+    @contextmanager
+    def lease(self, name: str, ttl: float = 900.0, owner: str | None = None):
+        """``with store.lease("asset/COMP-101") as ok:`` - ``ok`` is False when another owner holds it."""
+        owner = owner or lease_owner()
+        ok = self.acquire(name, owner, ttl)
+        try:
+            yield ok
+        finally:
+            if ok:
+                self.release(name, owner)
+
+
+_fallback_lock = threading.Lock()
+_fallback_leases: dict[tuple[int, str], tuple[str, float]] = {}
+
+
+def _like(t: pd.Timestamp, idx: pd.DatetimeIndex) -> pd.Timestamp:
+    """``t`` in the time zone (or naivety) of ``idx``."""
+    tz = getattr(idx, "tz", None)
+    if tz is not None:
+        return t.tz_localize(tz) if t.tzinfo is None else t.tz_convert(tz)
+    return t.tz_convert("UTC").tz_localize(None) if t.tzinfo is not None else t
+
+
+def _drift_reference(pipeline: Pipeline, df: pd.DataFrame) -> Any:
+    """Drift reference: the inputs (and, for batch detectors, scores) a model was fitted on. Best-effort."""
+    try:
+        from .drift import DriftMonitor
+        from .preprocessing import operating_mask
+
+        df = df[operating_mask(df, pipeline.operating)]
+        inputs = df[p_cols] if (p_cols := pipeline.columns) else df
+        ref_scores = None
+        if not isinstance(pipeline.detector, StreamingDetector):
+            sc = pipeline.score_preprocessed(df)
+            ref_scores = sc.max(axis=1) if isinstance(sc, pd.DataFrame) else sc
+        thr = pipeline.current_threshold if isinstance(pipeline.current_threshold, (int, float)) \
+            else pipeline.detector.default_threshold
+        return DriftMonitor().fit(inputs, ref_scores, thr)
+    except Exception:
+        return None
+
+
+def _num(x: Any) -> float | None:
+    return float(x) if isinstance(x, (int, float, np.floating)) else None
+
+
+def lease_owner() -> str:
+    """This process and thread, as a lease owner name."""
+    return f"{socket.gethostname()}:{os.getpid()}:{threading.get_ident()}"
 
 
 class MemoryStore(StateStore):
@@ -103,6 +187,47 @@ class FileStore(StateStore):
 
         return sorted(urllib.parse.unquote(p.stem) for p in self.dir.glob("*.state"))
 
+    def _lease_path(self, name: str) -> Path:
+        d = self.dir / "_leases"
+        d.mkdir(exist_ok=True)
+        return d / (self._p(name).stem + ".lock")
+
+    def _read_lease(self, p: Path) -> tuple[str, float] | None:
+        try:
+            owner, _, exp = p.read_text().rpartition("|")
+            return owner, float(exp)
+        except (OSError, ValueError):
+            return None
+
+    def acquire(self, name, owner, ttl):
+        p = self._lease_path(name)
+        for _ in range(3):
+            held = self._read_lease(p) if p.exists() else None
+            if held is not None:
+                if held[0] == owner or held[1] <= time.time():
+                    p.unlink(missing_ok=True)  # ours (renew) or expired: take it over below
+                else:
+                    return False
+            try:
+                fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                continue  # someone else got there first: look again
+            with os.fdopen(fd, "w") as f:
+                f.write(f"{owner}|{time.time() + ttl}")
+            return True
+        return False
+
+    def release(self, name, owner):
+        p = self._lease_path(name)
+        held = self._read_lease(p) if p.exists() else None
+        if held and held[0] == owner:
+            p.unlink(missing_ok=True)
+
+    def holder(self, name):
+        p = self._lease_path(name)
+        held = self._read_lease(p) if p.exists() else None
+        return held[0] if held and held[1] > time.time() else None
+
 
 class SQLiteStore(StateStore):
     def __init__(self, path: str | Path = "sigint_state.db", table: str = "state"):
@@ -135,6 +260,41 @@ class SQLiteStore(StateStore):
         with self._conn() as c:
             return [r[0] for r in c.execute(f"SELECT key FROM {self.table} ORDER BY key")]
 
+    def _lease_conn(self):
+        c = sqlite3.connect(self.path, timeout=30, isolation_level=None)
+        c.execute("CREATE TABLE IF NOT EXISTS _leases (name TEXT PRIMARY KEY, owner TEXT, expires REAL)")
+        return c
+
+    def acquire(self, name, owner, ttl):
+        c = self._lease_conn()
+        try:
+            c.execute("BEGIN IMMEDIATE")  # one writer at a time across processes
+            now = time.time()
+            row = c.execute("SELECT owner, expires FROM _leases WHERE name=?", (name,)).fetchone()
+            if row and row[0] != owner and row[1] > now:
+                c.execute("COMMIT")
+                return False
+            c.execute("INSERT OR REPLACE INTO _leases VALUES (?,?,?)", (name, owner, now + ttl))
+            c.execute("COMMIT")
+            return True
+        finally:
+            c.close()
+
+    def release(self, name, owner):
+        c = self._lease_conn()
+        try:
+            c.execute("DELETE FROM _leases WHERE name=? AND owner=?", (name, owner))
+        finally:
+            c.close()
+
+    def holder(self, name):
+        c = self._lease_conn()
+        try:
+            row = c.execute("SELECT owner, expires FROM _leases WHERE name=?", (name,)).fetchone()
+        finally:
+            c.close()
+        return row[0] if row and row[1] > time.time() else None
+
 
 class RedisStore(StateStore):  # pragma: no cover - needs a server
     def __init__(self, url: str = "redis://localhost:6379/0", prefix: str = "sigint:"):
@@ -154,6 +314,24 @@ class RedisStore(StateStore):  # pragma: no cover - needs a server
 
     def keys(self):
         return [k.decode()[len(self.prefix):] for k in self.r.scan_iter(self.prefix + "*")]
+
+    def acquire(self, name, owner, ttl):
+        k = "sigint-lease:" + name
+        if self.r.set(k, owner, nx=True, px=int(ttl * 1000)):
+            return True
+        if (self.r.get(k) or b"").decode() == owner:  # ours: renew
+            self.r.pexpire(k, int(ttl * 1000))
+            return True
+        return False
+
+    def release(self, name, owner):
+        # delete only if still ours, atomically
+        self.r.eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0",
+                    1, "sigint-lease:" + name, owner)
+
+    def holder(self, name):
+        v = self.r.get("sigint-lease:" + name)
+        return v.decode() if v else None
 
 
 def make_store(url: str | None, namespace: str | None = None) -> StateStore:
@@ -221,6 +399,14 @@ class Monitor:
                 buffering after a comms outage, slow tags beside fast ones) are scored
                 with the rest. Raw values older than what was already scored are only
                 used as context and counted in ``details["late_points"]``.
+    max_wait:   how long to hold back new rows while one of the monitor's tags is behind the
+                others (default ``"1h"``, the runner's re-read overlap; ``None`` turns it off).
+                A tag is behind when its newest value is older than the newest value of any
+                watched tag by more than 1.5 times that tag's own usual update interval, so a
+                slow-polled tag (hourly, daily) never holds anything back, but a fast tag whose
+                interface is buffering does. Rows are scored once every tag has caught up, or
+                once they are ``max_wait`` old, whichever comes first. ``details["waiting_on"]``
+                names the tags being waited for.
 
     Also: :meth:`drift_report` (is the model still valid?), :meth:`add_maintenance`
     (suppress scoring in a window), :meth:`label` + :meth:`tune_threshold`
@@ -230,7 +416,7 @@ class Monitor:
     def __init__(self, series_id: str, pipeline: Any = None, store: StateStore | None = None,
                  lookback: Any = None, fit_on_first: bool = True, reset: bool = False,
                  alerts: dict | None = None, sinks: list | None = None, keep_recent: int = 5000,
-                 allow_pickle: bool | None = None, settle: Any = None):
+                 allow_pickle: bool | None = None, settle: Any = None, max_wait: Any = "1h"):
         self.series_id = series_id
         self.store = store or MemoryStore()
         self.fit_on_first = fit_on_first
@@ -259,9 +445,13 @@ class Monitor:
         self.state.setdefault("labels", [])
         self.state.setdefault("recent", None)
         self.state.setdefault("drift", None)
+        self.state.setdefault("shadow", None)
+        self.state.setdefault("calib", None)
         if settle is not None:
             self.state["settle"] = settle
         self.state.setdefault("settle", None)
+        if "max_wait" not in self.state or max_wait != "1h":
+            self.state["max_wait"] = max_wait
         if alerts is not None and self.state.get("alert_cfg") != alerts:
             self.state["alert_cfg"] = alerts
             self.state.setdefault("alert_state", {})
@@ -274,12 +464,53 @@ class Monitor:
         self.state["updated"] = time.time()
         self.store.put(self.series_id, serialization.dumps(self.state))
 
+    @contextmanager
+    def _hold(self, wait: float = 30.0):
+        """Hold this monitor's lease while changing its state, so a label or tune made in the console and a
+        scheduled run in another process can't overwrite each other. Waits up to ``wait`` seconds."""
+        name, owner, t0 = f"monitor/{self.series_id}", lease_owner(), time.time()
+        while not self.store.acquire(name, owner, ttl=max(120.0, wait * 4)):
+            if time.time() - t0 > wait:
+                raise RuntimeError(f"monitor {self.series_id!r} is busy in another process "
+                                   f"({self.store.holder(name)}); try again")
+            time.sleep(0.2)
+        try:
+            yield
+        finally:
+            self.store.release(name, owner)
+
+    def _reload(self) -> None:
+        """Pick up changes another process saved since this monitor was loaded (call under ``_hold``)."""
+        raw = self.store.get(self.series_id)
+        if raw is not None:
+            fresh = serialization.loads(raw)
+            if (fresh.get("updated") or 0) > (self.state.get("updated") or 0):
+                for k in ("settle", "max_wait", "alert_cfg"):
+                    if k in self.state:
+                        fresh[k] = self.state[k]
+                fresh.setdefault("labels", [])
+                fresh.setdefault("recent", None)
+                self.state = fresh
+
     def fit(self, X: pd.Series | pd.DataFrame) -> Monitor:
+        with self._hold():
+            return self._fit(X)
+
+    def _fit(self, X: pd.Series | pd.DataFrame) -> Monitor:
         """Fit on known-good history. Also primes the context tail and sets the high-water
         mark to the end of ``X`` (streaming state has already consumed it)."""
         raw = X.to_frame(X.name or "value") if isinstance(X, pd.Series) else X
         raw = raw.sort_index()
-        self.pipeline.fit(raw)
+        train = raw
+        real = [lab for lab in self.state.get("labels", []) if lab.get("label") == "true"]
+        if real and isinstance(raw.index, pd.DatetimeIndex):  # never learn a confirmed fault as normal
+            drop = np.zeros(len(raw), dtype=bool)
+            for lab in real:
+                a, b = _like(pd.Timestamp(lab["start"]), raw.index), _like(pd.Timestamp(lab["end"]), raw.index)
+                drop |= np.asarray((raw.index >= a) & (raw.index <= b))
+            if drop.any() and (~drop).sum() >= 0.5 * len(raw):
+                train = raw[~drop]
+        self.pipeline.fit(train)
         df = self.pipeline.preprocess(raw)
         if len(df):
             if self.pipeline.resample:
@@ -287,64 +518,101 @@ class Monitor:
                 df = df[df.index + pd.Timedelta(self.pipeline.resample["freq"]) <= last_raw]
             self.state["watermark"] = df.index[-1] if len(df) else None
         self.state["tail"] = self._trim(raw, self.state["watermark"])
-        # drift reference: the inputs (and, for batch detectors, scores) the model was fitted on
-        try:
-            from .drift import DriftMonitor
-            from .preprocessing import operating_mask
-
-            df = df[operating_mask(df, self.pipeline.operating)]
-            inputs = df[p_cols] if (p_cols := self.pipeline.columns) else df
-            ref_scores = None
-            if not isinstance(self.pipeline.detector, StreamingDetector):
-                sc = self.pipeline.score_preprocessed(df)
-                ref_scores = sc.max(axis=1) if isinstance(sc, pd.DataFrame) else sc
-            thr = self.pipeline.current_threshold if isinstance(self.pipeline.current_threshold, (int, float)) \
-                else self.pipeline.detector.default_threshold
-            self.state["drift"] = DriftMonitor().fit(inputs, ref_scores, thr)
-        except Exception:  # drift tracking is best-effort
-            self.state["drift"] = None
+        self.state["drift"] = _drift_reference(self.pipeline, df)
         self.state["recent"] = None
         self.save()
         return self
 
     # ------------------------------------------------------------------ feedback, maintenance, drift
     def add_maintenance(self, start: Any, end: Any, note: str = "") -> None:
+        with self._hold():
+            self._reload()
+            return self._add_maintenance(start, end, note)
+
+    def _add_maintenance(self, start: Any, end: Any, note: str = "") -> None:
         """Suppress scoring (scores = 0) between start and end - planned work, known outages."""
         self.pipeline.suppress = [*(self.pipeline.suppress or []), {"start": str(start), "end": str(end),
                                                                      "note": note}]
         self.save()
 
-    def label(self, start: Any, end: Any, label: str, note: str = "") -> None:
-        """Record feedback on an event: ``true`` (real), ``false`` (false alarm) or ``known`` (expected)."""
+    def label(self, start: Any, end: Any, label: str, note: str = "", peak: float | None = None) -> None:
+        with self._hold():
+            self._reload()
+            return self._label(start, end, label, note, peak)
+
+    def _label(self, start: Any, end: Any, label: str, note: str = "", peak: float | None = None) -> None:
+        """Record feedback on an event: ``true`` (real), ``false`` (false alarm) or ``known`` (expected).
+
+        The event's peak score is kept with the label (``peak``, or read from recent scores), so the label still
+        counts in :meth:`tune_threshold` after those scores have aged out."""
         if label not in ("true", "false", "known"):
             raise ValueError("label must be 'true', 'false' or 'known'")
+        if peak is None:
+            peak = self._peak_in(start, end)
         self.state["labels"].append({"start": str(start), "end": str(end), "label": label, "note": note,
-                                     "at": time.time()})
+                                     "at": time.time(), "peak": None if peak is None else float(peak)})
         self.save()
 
-    def tune_threshold(self, apply: bool = True, margin: float = 1.05) -> dict[str, Any]:
-        """Move the threshold just above false-alarm peaks while staying below true-event peaks."""
+    def _peak_in(self, start: Any, end: Any) -> float | None:
         rec = self.state.get("recent")
-        if rec is None or "__score__" not in rec:
-            return {"changed": False, "reason": "no recent scores"}
+        if rec is None or "__score__" not in rec or not len(rec):
+            return None
         sc = rec["__score__"]
-        cur = self.pipeline.current_threshold if isinstance(self.pipeline.current_threshold, (int, float)) \
-            else self.pipeline.detector.default_threshold
-        peaks = {"true": [], "false": []}
+        try:
+            a, b = pd.Timestamp(start), pd.Timestamp(end)
+            if isinstance(sc.index, pd.DatetimeIndex):
+                a, b = _like(a, sc.index), _like(b, sc.index)
+            seg = sc.loc[a:b]
+        except (TypeError, ValueError, KeyError):
+            return None
+        seg = seg[np.isfinite(seg.to_numpy(dtype=float))]
+        return float(seg.max()) if len(seg) else None
+
+    def tune_threshold(self, apply: bool = True, margin: float = 1.05, max_step: float = 2.0) -> dict[str, Any]:
+        with self._hold():
+            self._reload()
+            return self._tune_threshold(apply, margin, max_step)
+
+    def _tune_threshold(self, apply: bool = True, margin: float = 1.05, max_step: float = 2.0) -> dict[str, Any]:
+        """Move the threshold just above false-alarm peaks while staying below true-event peaks.
+
+        Every label counts, using the peak kept when it was labelled (or recent scores). One tune never moves
+        the threshold by more than ``max_step`` times, up or down, so a single extreme false alarm can't make the
+        monitor deaf. When false and real peaks overlap, real events win: the threshold stays below the lowest
+        real peak and ``conflict`` is set. A threshold set by the alert budget stays a budget threshold (only its
+        value moves), so it is still recalibrated when the monitor is refitted."""
+        p = self.pipeline
+        cur = p.current_threshold if isinstance(p.current_threshold, (int, float)) else p.detector.default_threshold
+        cur = float(cur)
+        peaks: dict[str, list[float]] = {"true": [], "false": []}
         for lab in self.state["labels"]:
-            if lab["label"] in peaks:
-                seg = sc.loc[pd.Timestamp(lab["start"]): pd.Timestamp(lab["end"])]
-                if len(seg):
-                    peaks[lab["label"]].append(float(seg.max()))
+            if lab["label"] not in peaks:
+                continue
+            pk = lab.get("peak")
+            pk = pk if pk is not None else self._peak_in(lab["start"], lab["end"])
+            if pk is not None and np.isfinite(pk):
+                peaks[lab["label"]].append(float(pk))
+        if not peaks["true"] and not peaks["false"]:
+            return {"changed": False, "reason": "no labelled events with scores", "old_threshold": cur,
+                    "new_threshold": cur}
         new = cur
         if peaks["false"]:
             new = max(cur, max(peaks["false"]) * margin)
+        conflict = bool(peaks["true"] and peaks["false"] and min(peaks["true"]) <= max(peaks["false"]))
         if peaks["true"]:
             new = min(new, min(peaks["true"]) / margin)
-        out = {"old_threshold": cur, "new_threshold": new, "changed": bool(new != cur),
-               "false_peaks": peaks["false"], "true_peaks": peaks["true"]}
+        capped = False
+        if cur > 0 and (new > cur * max_step or new < cur / max_step):
+            new, capped = float(np.clip(new, cur / max_step, cur * max_step)), True
+        out = {"old_threshold": cur, "new_threshold": new, "changed": bool(new != cur), "capped": capped,
+               "conflict": conflict, "false_peaks": peaks["false"], "true_peaks": peaks["true"]}
         if apply and new != cur:
-            self.pipeline.threshold = float(new)
+            cal = getattr(p, "calibrated_threshold", None)
+            if (p.threshold is None or p.threshold is cal) and cal is not None and cal.value_ is not None:
+                cal.value_ = float(new)
+                cal.info_ = {**(cal.info_ or {}), "tuned_from_labels": True, "threshold": float(new)}
+            else:
+                p.threshold = float(new)
             self.save()
         return out
 
@@ -374,6 +642,10 @@ class Monitor:
         return info
 
     def process(self, X: pd.Series | pd.DataFrame) -> DetectionResult:
+        with self._hold():
+            return self._process(X)
+
+    def _process(self, X: pd.Series | pd.DataFrame) -> DetectionResult:
         """Score only the points newer than anything seen before, then persist state."""
         st = self.state
         p = self.pipeline
@@ -398,6 +670,10 @@ class Monitor:
             else:
                 last_raw = raw.dropna(how="all").index.max()
                 emit = emit & (df.index <= last_raw - pd.Timedelta(settle))
+        cut, waiting = self._tags_cutoff(raw)
+        if cut is not None and len(df):
+            step = pd.Timedelta(p.resample["freq"]) if p.resample else pd.Timedelta(0)
+            emit = emit & (df.index + step <= cut)
         emit_idx = df.index[emit]
 
         det = p.detector
@@ -431,7 +707,10 @@ class Monitor:
             chunk = inputs.assign(__score__=sc.to_numpy())[operating_mask(df.loc[emit_idx], p.operating).to_numpy()]
             prev = st.get("recent")
             st["recent"] = (chunk if prev is None else pd.concat([prev, chunk])).iloc[-self.keep_recent:]
-            if st.get("alert_cfg") is not None:
+            if p.provisional:  # too little history to trust the threshold: keep events, raise no alerts
+                res.details["provisional"] = True
+                self._learn_threshold(sc, df.loc[emit_idx])
+            elif st.get("alert_cfg") is not None:
                 from .alerts import AlertManager
 
                 am = AlertManager(sinks=self.sinks, **st["alert_cfg"])
@@ -441,9 +720,210 @@ class Monitor:
                 res.details["alerts"] = [a.to_dict() for a in am.update(self.series_id, res, details=details)]
                 st["alert_state"] = am.get_state()
         res.details["late_points"] = n_late
+        res.details["waiting_on"] = waiting
+        if st.get("shadow") is not None and len(emit_idx):
+            res.details["shadow"] = self._shadow_step(raw, emit_idx, res)
         st["tail"] = self._trim(raw, st["watermark"])
         self.save()
         return res
+
+    # ------------------------------------------------------------------ provisional thresholds
+    def _learn_threshold(self, scores: pd.Series, df: pd.DataFrame, max_points: int = 20000) -> None:
+        """Keep live scores while the threshold is provisional, and recalibrate once there are enough days."""
+        from .preprocessing import operating_mask
+
+        p = self.pipeline
+        cal = p.calibrated_threshold
+        sc = scores.where(operating_mask(df, p.operating).to_numpy(), 0.0)
+        buf = self.state.get("calib")
+        buf = sc if buf is None else pd.concat([buf, sc])
+        buf = buf[~buf.index.duplicated(keep="last")]
+        if len(buf) > max_points and isinstance(buf.index, pd.DatetimeIndex):
+            span = buf.index[-1] - buf.index[0]
+            width = max(span / max_points, pd.Timedelta("1s"))
+            buf = buf.resample(width).max().dropna()  # keep the peaks, which are what calibration reads
+        self.state["calib"] = buf
+        days = cal._days(buf) if isinstance(buf.index, pd.DatetimeIndex) and len(buf) > 1 else 0.0
+        if days >= cal.min_days:
+            new = AlertRateThreshold(per_day=cal.per_day, merge_gap=cal.merge_gap, min_duration=cal.min_duration,
+                                     base_quantile=cal.base_quantile, min_events=cal.min_events, floor=cal.floor,
+                                     samples_per_day=cal.samples_per_day, min_days=cal.min_days)
+            try:
+                new.calibrate(buf)
+            except ValueError:
+                return
+            new.info_["from_live_scores"] = True
+            p.calibrated_threshold = new
+            self.state["calib"] = None
+
+    # ------------------------------------------------------------------ shadow mode
+    def start_shadow(self, history: pd.Series | pd.DataFrame, pipeline: Any = None, note: str = "") -> dict[str, Any]:
+        """Fit a candidate model and run it beside the live one without raising anything.
+
+        ``pipeline`` is a :class:`Pipeline` or config (default: the live pipeline's config, refitted on
+        ``history``, for example recent known-good data after a drift report). From the next :meth:`process`
+        the candidate scores the same points as the live model; its events are only counted. Compare with
+        :meth:`shadow_report`, then :meth:`promote_shadow` or :meth:`drop_shadow`."""
+        with self._hold():
+            self._reload()
+            cfg = pipeline if pipeline is not None else self.pipeline.to_config()
+            cand = cfg if isinstance(cfg, Pipeline) else Pipeline.from_config(cfg) if isinstance(cfg, dict) \
+                and "detector" in cfg else Pipeline(detector=cfg)
+            raw = history.to_frame(history.name or "value") if isinstance(history, pd.Series) else history
+            raw = raw.sort_index()
+            cand.fit(raw)
+            self.state["shadow"] = {"pipeline": cand, "drift": _drift_reference(cand, cand.preprocess(raw)),
+                                    "started": time.time(), "note": note,
+                                    "fitted_through": str(raw.index.max()), "first": None, "last": None,
+                                    "points": 0, "flagged": 0, "live_flagged": 0, "events": [], "live_events": []}
+            self.save()
+            return self.shadow_report()
+
+    def _shadow_step(self, raw: pd.DataFrame, emit_idx: pd.Index, live: DetectionResult) -> dict[str, Any]:
+        from .utils import to_events
+
+        sh = self.state["shadow"]
+        cand: Pipeline = sh["pipeline"]
+        try:
+            cdf = cand.preprocess(raw)
+            lo, hi = emit_idx[0], emit_idx[-1]
+            if isinstance(cand.detector, StreamingDetector):
+                r = cand.detect_preprocessed(cdf.loc[lo:hi])
+            else:
+                r = cand.detect_preprocessed(cdf)
+            flags = r.any_flag.loc[lo:hi]
+            scores = r.max_score.loc[lo:hi]
+        except Exception as e:  # a broken candidate must never stop the live monitor
+            sh["error"] = f"{type(e).__name__}: {e}"[:300]
+            return {"error": sh["error"]}
+        ev = to_events(flags, scores, **(cand.events or {}))
+        lev = live.details.get("events")
+        sh["first"] = sh["first"] or str(lo)
+        sh["last"] = str(hi)
+        sh["points"] += int(len(flags))
+        sh["flagged"] += int(flags.sum())
+        sh["live_flagged"] += int(live.any_flag.sum())
+        for dest, frame in (("events", ev), ("live_events", lev)):
+            if frame is not None and len(frame):
+                sh[dest] = (sh[dest] + [[str(a), str(b), float(pk)] for a, b, pk in
+                                        zip(frame["start"], frame["end"], frame["peak_score"])])[-500:]
+        return {"events": int(len(ev)), "points": int(len(flags))}
+
+    def shadow_report(self, min_days: float = 3.0, tolerance: float = 1.5) -> dict[str, Any]:
+        """How the shadow candidate compares with the live model over the same points.
+
+        ``recommendation`` is ``promote`` once the shadow has run ``min_days``, raises no more events than
+        ``tolerance`` times the alert budget (or than the live model, if that is over budget) and spends no
+        more time in alarm than the live model; ``reject`` when it fails both; otherwise ``watch``."""
+        sh = self.state.get("shadow")
+        if sh is None:
+            return {"status": "none"}
+        p = self.pipeline
+        days = 0.0
+        if sh["first"] and sh["last"]:
+            days = (pd.Timestamp(sh["last"]) - pd.Timestamp(sh["first"])) / pd.Timedelta("1D")
+        budget = float(p.alerts_per_day or (1 / 7))
+        n_sh, n_live = len(sh["events"]), len(sh["live_events"])
+
+        def per_day(n: int) -> float | None:
+            return n / days if days > 0 else None
+
+        def overlap(a, b):
+            if not a:
+                return None
+            hits = sum(any(pd.Timestamp(x0) <= pd.Timestamp(y1) and pd.Timestamp(y0) <= pd.Timestamp(x1)
+                           for y0, y1, _ in b) for x0, x1, _ in a)
+            return hits / len(a)
+
+        rate_sh, rate_live = per_day(n_sh), per_day(n_live)
+        share_sh = sh["flagged"] / sh["points"] if sh["points"] else None
+        share_live = sh["live_flagged"] / sh["points"] if sh["points"] else None
+        # a model stuck in one long alarm raises few events but is useless: count time in alarm too
+        within = rate_sh is not None and rate_sh <= max(budget * tolerance, rate_live or 0.0)
+        quieter = share_sh is not None and share_live is not None and share_sh <= share_live
+        if "error" in sh:
+            rec = "reject"
+        elif days < min_days:
+            rec = "watch"
+        elif within and quieter:
+            rec = "promote"
+        elif not within and not quieter:
+            rec = "reject"
+        else:
+            rec = "watch"
+        cand = sh["pipeline"]
+        return {"status": "running", "days": round(days, 3), "note": sh.get("note", ""),
+                "fitted_through": sh.get("fitted_through"), "points": sh["points"],
+                "shadow": {"events": n_sh, "per_day": rate_sh, "alarm_share": share_sh,
+                           "threshold": _num(cand.current_threshold),
+                           "provisional": cand.provisional, "screened": (cand.screen_info or {}).get("excluded", [])},
+                "live": {"events": n_live, "per_day": rate_live, "alarm_share": share_live,
+                         "threshold": _num(p.current_threshold)},
+                "budget_per_day": budget,
+                "live_events_also_in_shadow": overlap(sh["live_events"], sh["events"]),
+                "shadow_events_also_live": overlap(sh["events"], sh["live_events"]),
+                "error": sh.get("error"), "recommendation": rec}
+
+    def promote_shadow(self) -> dict[str, Any]:
+        """Make the shadow candidate the live model. Monitor state (tail, watermark, alerts, labels) is kept."""
+        with self._hold():
+            self._reload()
+            sh = self.state.get("shadow")
+            if sh is None:
+                raise RuntimeError("no shadow model to promote")
+            report = self.shadow_report()
+            self.state["pipeline"] = sh["pipeline"]
+            self.state["lookback"] = sh["pipeline"].lookback
+            self.state["drift"] = sh.get("drift")
+            self.state["shadow"] = None
+            self.state["calib"] = None
+            self.state["recent"] = None  # recent scores came from the old model
+            self.state.setdefault("history", []).append({"promoted": time.time(), "report": report})
+            self.save()
+            return report
+
+    def drop_shadow(self) -> None:
+        with self._hold():
+            self._reload()
+            self.state["shadow"] = None
+            self.save()
+
+    def _watched_columns(self, raw: pd.DataFrame) -> list[str]:
+        p = self.pipeline
+        cols = [c for c in (p.columns or list(raw.columns)) if c in raw.columns]
+        if p.operating:  # tags named in the operating expression gate scoring too
+            names = set(re.findall(r"[A-Za-z_][A-Za-z0-9_.]*|`[^`]+`", str(p.operating)))
+            cols += [c for c in raw.columns if (c in names or f"`{c}`" in names) and c not in cols]
+        return cols
+
+    def _tags_cutoff(self, raw: pd.DataFrame) -> tuple[Any, list[str]]:
+        """Latest time every watched tag has reported up to, floored at ``max_wait`` before the newest value.
+
+        Returns ``(None, [])`` when no tag is behind (or the check does not apply)."""
+        wait = self.state.get("max_wait")
+        if not wait or not isinstance(raw.index, pd.DatetimeIndex) or raw.shape[1] < 2 or not len(raw):
+            return None, []
+        cols = self._watched_columns(raw)
+        if len(cols) < 2:
+            return None, []
+        sub = raw[cols]
+        seen = sub.notna()
+        if not seen.any().any():
+            return None, []
+        newest = sub.index[seen.any(axis=1).to_numpy()].max()
+        cut, behind = newest, []
+        for c in cols:
+            ts = sub.index[seen[c].to_numpy()]
+            if not len(ts):
+                continue
+            last = ts[-1]
+            usual = pd.Series(ts[1:] - ts[:-1]).median() if len(ts) > 3 else pd.Timedelta(0)
+            if newest - last > usual * 1.5:
+                behind.append(str(c))
+                cut = min(cut, last)
+        if not behind:
+            return None, []
+        return max(cut, newest - pd.Timedelta(wait)), behind
 
     def _carry_events(self, res: DetectionResult, emit_idx: pd.Index, max_carry: int = 20000) -> None:
         """Group events across batch edges, so ``min_duration`` and ``merge_gap`` mean the same at any cadence.
@@ -496,3 +976,7 @@ class Monitor:
 
     def delete(self) -> None:
         self.store.delete(self.series_id)
+
+
+for _name in ("fit", "process", "label", "tune_threshold", "add_maintenance"):
+    getattr(Monitor, _name).__doc__ = getattr(Monitor, f"_{_name}").__doc__

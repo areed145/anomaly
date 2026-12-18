@@ -5,13 +5,21 @@ Run:  ``sigint serve --port 8000``  or  ``uvicorn sigint.service.app:app``
 Environment:
   SIGINT_STATE_URL  where monitor state lives (``sqlite:///sigint_state.db`` default,
                      ``file:///dir``, ``redis://host:6379/0``, ``memory://``)
-  SIGINT_API_KEY    if set, every request must send ``X-API-Key``
+  SIGINT_API_KEY    if set, every request must send it, as ``X-API-Key: <key>`` or
+                     ``Authorization: Bearer <key>``. WebSocket clients send the same headers, or the
+                     subprotocol ``sigint-key.<key>`` from a browser; ``?api_key=`` in the URL still works
+                     but is deprecated, because URLs end up in proxy and server logs.
+
+Without a key anyone who can reach the port can read monitors and change thresholds:
+:func:`exposure_warning` says so for a host that isn't loopback, and the service logs it at startup.
 
 OpenAPI docs are served at ``/docs``.
 """
 
 from __future__ import annotations
 
+import hmac
+import logging
 import os
 from importlib import resources
 from typing import Any
@@ -25,11 +33,50 @@ from .. import __version__
 from . import core
 from .api_docs import API_DESCRIPTION, TAGS, route
 
+log = logging.getLogger("sigint.service")
+_LOOPBACK = {"127.0.0.1", "localhost", "::1", ""}
 
-def _auth(x_api_key: str | None = Header(default=None)) -> None:
+
+def _same(given: str | None, key: str) -> bool:
+    return given is not None and hmac.compare_digest(given.encode(), key.encode())
+
+
+def _bearer(authorization: str | None) -> str | None:
+    if authorization and authorization[:7].lower() == "bearer ":
+        return authorization[7:].strip()
+    return None
+
+
+def _auth(x_api_key: str | None = Header(default=None), authorization: str | None = Header(default=None)) -> None:
     key = os.environ.get("SIGINT_API_KEY")
-    if key and x_api_key != key:
+    if key and not (_same(x_api_key, key) or _same(_bearer(authorization), key)):
         raise HTTPException(status_code=401, detail="invalid or missing X-API-Key")
+
+
+def exposure_warning(host: str | None) -> str | None:
+    """A warning when the service would listen beyond this machine with no API key, else None."""
+    if os.environ.get("SIGINT_API_KEY") or (host or "").strip("[]") in _LOOPBACK:
+        return None
+    return (f"sigint is listening on {host} with no SIGINT_API_KEY: anyone who can reach this port can read "
+            "monitors and change thresholds. Set SIGINT_API_KEY, or bind to 127.0.0.1.")
+
+
+def ws_key_ok(ws: WebSocket) -> tuple[bool, str | None]:
+    """Check a WebSocket's key. Returns (ok, subprotocol to accept with)."""
+    key = os.environ.get("SIGINT_API_KEY")
+    if not key:
+        return True, None
+    if _same(ws.headers.get("x-api-key"), key) or _same(_bearer(ws.headers.get("authorization")), key):
+        return True, None
+    for proto in (ws.headers.get("sec-websocket-protocol") or "").split(","):
+        proto = proto.strip()
+        if proto.startswith("sigint-key.") and _same(proto[len("sigint-key."):], key):
+            return True, proto
+    if _same(ws.query_params.get("api_key"), key):
+        log.warning("WebSocket key sent in the URL (?api_key=); URLs end up in logs. Send the X-API-Key header "
+                    "or the sigint-key.<key> subprotocol instead.")
+        return True, None
+    return False, None
 
 
 class DetectRequest(BaseModel):
@@ -173,6 +220,12 @@ class MonitorCreate(BaseModel):
 class ProcessRequest(BaseModel):
     data: dict[str, Any]
     include_scores: bool = True
+
+
+class ShadowRequest(BaseModel):
+    data: dict[str, Any] = Field(..., description="history to fit the candidate on (recent known-good data)")
+    pipeline: dict[str, Any] | None = Field(None, description="candidate pipeline config (default: the live one)")
+    note: str = ""
 
 
 _STATIC = resources.files(__package__) / "static"
@@ -342,6 +395,24 @@ def create_app(service: core.MonitorService | None = None) -> FastAPI:
     def monitor_maintenance(series_id: str, req: WindowRequest):
         return guard(svc.maintenance, series_id, req.start, req.end, req.note)
 
+    @app.post("/monitors/{series_id:path}/shadow/promote", dependencies=deps,
+              **route("POST /monitors/{series_id}/shadow/promote"))
+    def monitor_shadow_promote(series_id: str):
+        return guard(svc.shadow_promote, series_id)
+
+    @app.post("/monitors/{series_id:path}/shadow", dependencies=deps, **route("POST /monitors/{series_id}/shadow"))
+    def monitor_shadow_start(series_id: str, req: ShadowRequest):
+        return guard(svc.shadow_start, series_id, req.data, req.pipeline, req.note)
+
+    @app.get("/monitors/{series_id:path}/shadow", dependencies=deps, **route("GET /monitors/{series_id}/shadow"))
+    def monitor_shadow_report(series_id: str):
+        return guard(svc.shadow_report, series_id)
+
+    @app.delete("/monitors/{series_id:path}/shadow", dependencies=deps, status_code=204,
+                **route("DELETE /monitors/{series_id}/shadow"))
+    def monitor_shadow_drop(series_id: str):
+        guard(svc.shadow_drop, series_id)
+
     @app.delete("/monitors/{series_id:path}", dependencies=deps, status_code=204, **route("DELETE /monitors/{series_id}"))
     def monitor_delete(series_id: str):
         svc.delete(series_id)
@@ -349,11 +420,11 @@ def create_app(service: core.MonitorService | None = None) -> FastAPI:
     @app.websocket("/monitors/{series_id:path}/ws")
     async def monitor_ws(ws: WebSocket, series_id: str):
         """Send ``{"data": {...}}`` messages; receive the processed result for each."""
-        key = os.environ.get("SIGINT_API_KEY")
-        if key and ws.headers.get("x-api-key") != key and ws.query_params.get("api_key") != key:
+        ok, proto = ws_key_ok(ws)
+        if not ok:
             await ws.close(code=4401)
             return
-        await ws.accept()
+        await ws.accept(subprotocol=proto)
         try:
             while True:
                 msg = await ws.receive_json()

@@ -127,6 +127,9 @@ def serve(host: str = "0.0.0.0", port: int = 8000, **kw) -> int:
     from .console import console
 
     h = build(**kw)
+    from .service.app import exposure_warning
+
+    warn = exposure_warning(host)
     parts = [f"API on http://{host}:{port}/docs"]
     if kw.get("ui"):
         parts.append(f"diagnostics UI on http://{host}:{port}/ui")
@@ -135,6 +138,8 @@ def serve(host: str = "0.0.0.0", port: int = 8000, **kw) -> int:
     console.print("[sig.title]sigint serve[/]  " + "  ·  ".join(parts))
     h.start()
     try:
+        if warn:
+            console.print(f"[sig.warn]{warn}[/]")
         uvicorn.run(h.app, host=host, port=port)
     finally:
         h.close()

@@ -169,10 +169,11 @@ class EventLog:
         self.store.put(rec.id, json.dumps(rec.to_dict(), default=str).encode())
 
     def record(self, asset: str, monitor: Any, events: pd.DataFrame | None, threshold: Any = None,
-               tags: list[str] | None = None, through: Any = None) -> list[tuple[str, EventRecord]]:
+               tags: list[str] | None = None, through: Any = None, notify: bool = True
+               ) -> list[tuple[str, EventRecord]]:
         """Add one monitor's events from one run. ``through`` is the last timestamp scored: an event that reaches
         it is left open. Returns the transitions, ``("open" | "escalate" | "close", record)``, already sent to
-        the sinks."""
+        the sinks (unless ``notify`` is False: a provisional monitor's events are kept but not sent)."""
         name, mid = getattr(monitor, "name", str(monitor)), getattr(monitor, "monitor_id", str(monitor))
         thr = float(threshold) if isinstance(threshold, (int, float, np.floating)) and np.isfinite(threshold) else None
         through_t = _ts(through)
@@ -221,7 +222,8 @@ class EventLog:
                 self.put(last)
                 out.append(("close", last))
             self._prune()
-        self._emit(out)
+        if notify:
+            self._emit(out)
         return out
 
     def set_label(self, event_id: str, label: str | None, note: str = "", monitor_store: StateStore | None = None
@@ -238,7 +240,7 @@ class EventLog:
         if label and monitor_store is not None and monitor_store.get(rec.monitor_id) is not None:
             from .state import Monitor
 
-            Monitor(rec.monitor_id, store=monitor_store).label(rec.start, rec.end, label, note)
+            Monitor(rec.monitor_id, store=monitor_store).label(rec.start, rec.end, label, note, peak=rec.peak_score)
         return rec
 
     def similar(self, rec: EventRecord, n: int = 5, signatures: dict[str, dict[str, float]] | None = None

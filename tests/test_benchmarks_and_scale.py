@@ -309,7 +309,12 @@ def test_every_module_has_a_stability_tier():
 
     mods = [m.name.removeprefix("sigint.") for m in pkgutil.walk_packages(sg.__path__, "sigint.")]
     packages = {"detectors", "connectors", "service", "benchmarks"}
-    missing = [m for m in mods if m not in packages and not any(m == k or m.startswith(k + ".") for k in STABILITY)]
+    moved = {f"sigint_domains.{m}" for m in mods} & set(STABILITY)  # deprecated aliases of moved modules
+    missing = [m for m in mods if m not in packages and f"sigint_domains.{m}" not in moved
+               and not any(m == k or m.startswith(k + ".") for k in STABILITY)]
     assert missing == []
+    import sigint_domains
+
+    assert all(f"sigint_domains.{m}" in STABILITY for m in sigint_domains.MODULES)
     assert tier("sigint.leaks") == "experimental" and tier("scenarios.wells") == "beta"
     assert list(stability_table()["tier"].unique()) == ["stable", "beta", "experimental"]

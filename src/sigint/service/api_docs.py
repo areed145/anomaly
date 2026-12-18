@@ -122,29 +122,30 @@ have no tag. Returns `issues` (each with severity, detail, suggestion and
 confidence) and per-element `elements` with a quality score.
 """),
     "POST /production/virtual-well-tests": _d("Production", "Virtual well tests",
-                                              "sigint.production.virtual_well_tests", """
+                                              "sigint_domains.production.virtual_well_tests", """
 Estimates per-well rates from a facility meter. `status` maps a well to its on/off tag; wells without one get
-on/off inferred from `pressure` (well to tubing-pressure tag) with `sigint.production.infer_on_status`.
+on/off inferred from `pressure` (well to tubing-pressure tag) with `sigint_domains.production.infer_on_status`.
 `drivers` is `{driver_name: {well: tag}}` for signals that move a well's rate (lift-gas injection, ...), and
 `tests` is `[{well, date, rate, condition?}]`, used as the prior. Returns `wells` (each well's estimated rate,
 highest first, beside its test rate), driver `sensitivities`, and `fit` (r2, residual spread, facility mean and
 the sum of the tests).
 """),
-    "POST /production/deferment": _d("Production", "Deferment events and Pareto", "sigint.deferment.deferment_events",
+    "POST /production/deferment": _d("Production", "Deferment events and Pareto", "sigint_domains.deferment.deferment_events",
                                      """
 Finds lost production on one `rate` tag. The potential rate is the `potential` tag if given, else the rolling
-90th percentile of the rate over `window` (`sigint.deferment.potential_rate`). Events lose at least `min_loss` of potential
+90th percentile of the rate over `window` (`sigint_domains.deferment.potential_rate`).
+Events lose at least `min_loss` of potential
 for at least `min_duration`. `causes` maps a cause name to a pandas `eval` rule that is true while it is active
 (e.g. `{"compressor down": "`GLC.speed` < 300"}`). Returns the `events` and a Pareto of lost volume by cause,
-with the unexplained share (`sigint.deferment.deferment_summary`).
+with the unexplained share (`sigint_domains.deferment.deferment_summary`).
 """),
-    "POST /air/system": _d("Utilities and batches", "Compressed air system", "sigint.air", """
+    "POST /air/system": _d("Utilities and batches", "Compressed air system", "sigint_domains.air", """
 Instrument or utility air. `loads` maps a compressor to its load-state tag and `capacity` to its rated capacity.
 Returns load `cycles` per compressor (`load_cycles`), the `demand_floor` (`baseline_demand`, from `flow` if
 metered, else air made), the N+1 margin (`spare_capacity`) and, with `dew_point` (and optionally the dryer
 `tower` tag), a dryer check against `dew_limit` and the expected `switch_every` interval (`dryer_check`).
 """),
-    "POST /batches/compare": _d("Utilities and batches", "Compare batches", "sigint.batch", """
+    "POST /batches/compare": _d("Utilities and batches", "Compare batches", "sigint_domains.batch", """
 Splits the data into batches and phases from a batch-id tag (`batch_tag`) and optional phase tag
 (`batches_from_tag`), aligns them to `n_points` per phase (`align`), builds a golden envelope of mean plus or
 minus `k` sigma from the `reference` batches (default: the first third, `golden_envelope`), scores each batch
@@ -208,6 +209,25 @@ With `apply=false` it only reports the threshold it would set.
                                                  "sigint.state.Monitor.add_maintenance", """
 Suppresses scoring between `start` and `end` (planned work, known outages): no alerts and no learning from that
 data. Returns the monitor's suppress windows.
+"""),
+    "POST /monitors/{series_id}/shadow": _d("Monitors", "Start a shadow model", "sigint.state.Monitor.start_shadow", """
+Fits a candidate model on `data` (default: the live pipeline refitted, for example on recent known-good data after
+a drift report, or pass `pipeline`) and runs it beside the live model from the next `/process`. The shadow raises
+no alerts and writes nothing downstream; it only counts what it would have flagged.
+"""),
+    "GET /monitors/{series_id}/shadow": _d("Monitors", "Compare the shadow with the live model",
+                                           "sigint.state.Monitor.shadow_report", """
+Events per day and time in alarm for the shadow and the live model over the same points, how many events they
+share, and a `recommendation`: `promote`, `watch` or `reject`.
+"""),
+    "POST /monitors/{series_id}/shadow/promote": _d("Monitors", "Promote the shadow model",
+                                                    "sigint.state.Monitor.promote_shadow", """
+Makes the shadow candidate the live model. Labels, alerts and the watermark are kept; the comparison is saved in the
+monitor's history.
+"""),
+    "DELETE /monitors/{series_id}/shadow": _d("Monitors", "Drop the shadow model", "sigint.state.Monitor.drop_shadow",
+                                              """
+Stops and discards the shadow candidate.
 """),
     "DELETE /monitors/{series_id}": _d("Monitors", "Delete a monitor", "sigint.state.StateStore.delete", """
 Deletes the monitor and its saved state.

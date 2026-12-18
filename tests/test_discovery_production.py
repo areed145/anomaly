@@ -7,8 +7,8 @@ import pytest
 from sigint import Pipeline
 from sigint.discovery import discover, fit_fopdt, infer_running
 from sigint.metadata_qc import apply_fixes, qc_mapping
-from sigint.production import infer_on_status, virtual_well_tests
 from sigint.scenarios import SCENARIOS, corrupt_metadata, esp_wells, three_stage_compressor
+from sigint_domains.production import infer_on_status, virtual_well_tests
 
 
 @pytest.mark.parametrize("name", sorted(SCENARIOS))

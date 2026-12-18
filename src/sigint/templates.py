@@ -264,7 +264,7 @@ TEMPLATES: dict[str, dict[str, Any]] = {
         "forecasts": ["header_p", "dew_point", "dryer_dp"],
         "signatures": [
             {"name": "Air demand above supply (leaks, new user, lost capacity)", "monitors": ["header"],
-             "down": ["header_p", "receiver_p"], "checks": ["Duty and starts per hour (sigint.air.load_cycles)",
+             "down": ["header_p", "receiver_p"], "checks": ["Duty and starts per hour (sigint_domains.air.load_cycles)",
                                                          "Leak survey", "Loaded amps vs. baseline"]},
             {"name": "Dryer not regenerating (dew point rising)", "monitors": ["dew_point"], "up": ["dew_point"],
              "checks": ["Tower switching", "Purge valve", "Pre-filter drain"]},

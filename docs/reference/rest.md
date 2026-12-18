@@ -159,15 +159,15 @@ Upstream production: virtual well tests and deferment.
 
 | Method | Path | What it does | Wraps |
 |---|---|---|---|
-| `POST` | `/production/virtual-well-tests` | Virtual well tests | `sigint.production.virtual_well_tests` |
-| `POST` | `/production/deferment` | Deferment events and Pareto | `sigint.deferment.deferment_events` |
+| `POST` | `/production/virtual-well-tests` | Virtual well tests | `sigint_domains.production.virtual_well_tests` |
+| `POST` | `/production/deferment` | Deferment events and Pareto | `sigint_domains.deferment.deferment_events` |
 
 ### `POST /production/virtual-well-tests`
 
-Wraps `sigint.production.virtual_well_tests`.
+Wraps `sigint_domains.production.virtual_well_tests`.
 
 Estimates per-well rates from a facility meter. `status` maps a well to its on/off tag; wells without one get
-on/off inferred from `pressure` (well to tubing-pressure tag) with `sigint.production.infer_on_status`.
+on/off inferred from `pressure` (well to tubing-pressure tag) with `sigint_domains.production.infer_on_status`.
 `drivers` is `{driver_name: {well: tag}}` for signals that move a well's rate (lift-gas injection, ...), and
 `tests` is `[{well, date, rate, condition?}]`, used as the prior. Returns `wells` (each well's estimated rate,
 highest first, beside its test rate), driver `sensitivities`, and `fit` (r2, residual spread, facility mean and
@@ -175,13 +175,14 @@ the sum of the tests).
 
 ### `POST /production/deferment`
 
-Wraps `sigint.deferment.deferment_events`.
+Wraps `sigint_domains.deferment.deferment_events`.
 
 Finds lost production on one `rate` tag. The potential rate is the `potential` tag if given, else the rolling
-90th percentile of the rate over `window` (`sigint.deferment.potential_rate`). Events lose at least `min_loss` of potential
+90th percentile of the rate over `window` (`sigint_domains.deferment.potential_rate`).
+Events lose at least `min_loss` of potential
 for at least `min_duration`. `causes` maps a cause name to a pandas `eval` rule that is true while it is active
 (e.g. `{"compressor down": "`GLC.speed` < 300"}`). Returns the `events` and a Pareto of lost volume by cause,
-with the unexplained share (`sigint.deferment.deferment_summary`).
+with the unexplained share (`sigint_domains.deferment.deferment_summary`).
 
 ## Utilities and batches
 
@@ -189,12 +190,12 @@ Compressed air systems and batch-to-batch comparison.
 
 | Method | Path | What it does | Wraps |
 |---|---|---|---|
-| `POST` | `/air/system` | Compressed air system | `sigint.air` |
-| `POST` | `/batches/compare` | Compare batches | `sigint.batch` |
+| `POST` | `/air/system` | Compressed air system | `sigint_domains.air` |
+| `POST` | `/batches/compare` | Compare batches | `sigint_domains.batch` |
 
 ### `POST /air/system`
 
-Wraps `sigint.air`.
+Wraps `sigint_domains.air`.
 
 Instrument or utility air. `loads` maps a compressor to its load-state tag and `capacity` to its rated capacity.
 Returns load `cycles` per compressor (`load_cycles`), the `demand_floor` (`baseline_demand`, from `flow` if
@@ -203,7 +204,7 @@ metered, else air made), the N+1 margin (`spare_capacity`) and, with `dew_point`
 
 ### `POST /batches/compare`
 
-Wraps `sigint.batch`.
+Wraps `sigint_domains.batch`.
 
 Splits the data into batches and phases from a batch-id tag (`batch_tag`) and optional phase tag
 (`batches_from_tag`), aligns them to `n_points` per phase (`align`), builds a golden envelope of mean plus or
@@ -270,6 +271,10 @@ Persistent, stateful monitors for streaming use: create, fit, process new data, 
 | `POST` | `/monitors/{series_id}/labels` | Label an event | `sigint.state.Monitor.label` |
 | `POST` | `/monitors/{series_id}/tune` | Tune the threshold | `sigint.state.Monitor.tune_threshold` |
 | `POST` | `/monitors/{series_id}/maintenance` | Add a maintenance window | `sigint.state.Monitor.add_maintenance` |
+| `POST` | `/monitors/{series_id}/shadow/promote` | Promote the shadow model | `sigint.state.Monitor.promote_shadow` |
+| `POST` | `/monitors/{series_id}/shadow` | Start a shadow model | `sigint.state.Monitor.start_shadow` |
+| `GET` | `/monitors/{series_id}/shadow` | Compare the shadow with the live model | `sigint.state.Monitor.shadow_report` |
+| `DELETE` | `/monitors/{series_id}/shadow` | Drop the shadow model | `sigint.state.Monitor.drop_shadow` |
 | `DELETE` | `/monitors/{series_id}` | Delete a monitor | `sigint.state.StateStore.delete` |
 
 ### `GET /monitors`
@@ -337,6 +342,34 @@ Wraps `sigint.state.Monitor.add_maintenance`.
 
 Suppresses scoring between `start` and `end` (planned work, known outages): no alerts and no learning from that
 data. Returns the monitor's suppress windows.
+
+### `POST /monitors/{series_id}/shadow/promote`
+
+Wraps `sigint.state.Monitor.promote_shadow`.
+
+Makes the shadow candidate the live model. Labels, alerts and the watermark are kept; the comparison is saved in the
+monitor's history.
+
+### `POST /monitors/{series_id}/shadow`
+
+Wraps `sigint.state.Monitor.start_shadow`.
+
+Fits a candidate model on `data` (default: the live pipeline refitted, for example on recent known-good data after
+a drift report, or pass `pipeline`) and runs it beside the live model from the next `/process`. The shadow raises
+no alerts and writes nothing downstream; it only counts what it would have flagged.
+
+### `GET /monitors/{series_id}/shadow`
+
+Wraps `sigint.state.Monitor.shadow_report`.
+
+Events per day and time in alarm for the shadow and the live model over the same points, how many events they
+share, and a `recommendation`: `promote`, `watch` or `reject`.
+
+### `DELETE /monitors/{series_id}/shadow`
+
+Wraps `sigint.state.Monitor.drop_shadow`.
+
+Stops and discards the shadow candidate.
 
 ### `DELETE /monitors/{series_id}`
 

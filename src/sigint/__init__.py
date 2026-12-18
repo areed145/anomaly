@@ -23,7 +23,6 @@ from .forecast import SetpointForecaster
 from .metadata_qc import qc_mapping
 from .pipeline import Pipeline
 from .preprocessing import clean_pi_values, find_gaps, infer_sampling, long_to_wide, operating_mask, resample
-from .production import infer_on_status, virtual_well_tests
 from .regime import RegimeAware, RegimeModel
 from .registry import REGISTRY, create_detector, describe_detectors, register
 from .spectral import SpectralChange
@@ -40,6 +39,15 @@ __all__ = [
     "StateStore", "StaticThreshold", "StreamingDetector", "clean_pi_values", "create_detector",
     "describe_detectors", "find_gaps", "infer_sampling", "long_to_wide", "make_store", "make_threshold",
     "operating_mask", "register", "resample", "ProcessMap", "discover", "infer_running", "qc_mapping",
-    "infer_on_status", "virtual_well_tests", "AlertRateThreshold", "Fleet", "FleetResult", "migrate_store",
+    "AlertRateThreshold", "Fleet", "FleetResult", "migrate_store",
     *_det_all,
 ]
+
+
+def __getattr__(name: str):
+    # moved to the sigint_domains add-on; kept reachable from the top level so existing code keeps working
+    if name in ("infer_on_status", "virtual_well_tests"):
+        from sigint_domains import production
+
+        return getattr(production, name)
+    raise AttributeError(f"module 'sigint' has no attribute {name!r}")

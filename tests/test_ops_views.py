@@ -145,7 +145,8 @@ def test_alerts_label_and_explain(site):
     recs = log.query()
     out = _text(alerts_view(recs, width=120), 120)
     assert "Alerts" in out and "ESP-0" in out and "peak / threshold" in out
-    eid = recs[0].id
+    # an event long enough to have a baseline before it (deviations need a few samples on 15-minute data)
+    eid = next(r.id for r in recs if pd.Timestamp(r.end) - pd.Timestamp(r.start) >= pd.Timedelta("30min"))
     log.set_label(eid[:7], "true", monitor_store=make_store(url))
     assert [r.id for r in log.query(label="true")] == [eid]
     ex = explain_event(log.get(eid), AssetRegistry.from_url(url), make_store(url), log, file=site["file"])

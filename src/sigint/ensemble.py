@@ -12,8 +12,14 @@ from .utils import as_frame
 class Ensemble(BaseDetector):
     """Run several detectors and combine their scores.
 
-    Each member's score is divided by that member's own threshold, so 1.0
-    means "at threshold" for every member and the ensemble threshold is 1.
+    Each member's score is divided by that member's own scale, so 1.0 means
+    "at threshold" for every member and the ensemble threshold is 1. With
+    ``scale="calibrated"`` (the default) the scale is learned in ``fit``: the
+    ``scale_quantile`` of the member's out-of-sample scores on the training data
+    (never below a small positive value), so a member whose built-in default is
+    loose or tight for this data can't drown out or vanish beside the others.
+    ``scale="default"`` uses each detector's ``default_threshold`` (the old
+    behaviour). Explicit ``thresholds`` always win.
     Univariate members applied to several columns contribute their worst
     column. ``combine`` is ``max`` (any detector fires), ``mean`` or
     ``vote`` (fraction of members at/above threshold).
@@ -25,17 +31,40 @@ class Ensemble(BaseDetector):
     default_threshold = 1.0
 
     def __init__(self, detectors: list[BaseDetector], combine: str = "max", weights: list[float] | None = None,
-                 thresholds: list[float] | None = None):
+                 thresholds: list[float] | None = None, scale: str = "calibrated", scale_quantile: float = 0.995):
         self.detectors = detectors
         self.combine = combine
         self.weights = weights
         self.thresholds = thresholds
+        self.scale = scale
+        self.scale_quantile = scale_quantile
 
     def fit(self, X):
+        from .pipeline import fit_with_calibration_scores
+
+        scales = []
         for d in self.detectors:
-            d.fit(X if d.multivariate or isinstance(X, pd.Series) else X)
+            if self.scale == "calibrated" and not self.thresholds:
+                sc = fit_with_calibration_scores(d, X, min_holdout_rows=50)
+                fin = np.asarray(sc, dtype=float)
+                fin = fin[np.isfinite(fin)]
+                q = float(np.quantile(fin, self.scale_quantile)) if fin.size >= 20 else float(d.default_threshold)
+                floor = 0.25 * float(d.default_threshold) if d.default_threshold > 0 else 1e-9
+                scales.append(max(q, floor))  # a member that is ~0 on normal data must not become a hair trigger
+            else:
+                d.fit(X)
+                scales.append(float(d.default_threshold))
+        self.scales_ = scales
         self._fitted = True
         return self
+
+    def _scale(self, i: int, d: BaseDetector) -> float:
+        if self.thresholds:
+            return float(self.thresholds[i])
+        sc = getattr(self, "scales_", None)
+        if sc is not None and i < len(sc):
+            return float(sc[i])
+        return float(d.default_threshold)
 
     @property
     def requires_fit(self) -> bool:  # type: ignore[override]
@@ -47,7 +76,7 @@ class Ensemble(BaseDetector):
             s = d.score(X)
             if isinstance(s, pd.DataFrame):
                 s = s.max(axis=1)
-            thr = self.thresholds[i] if self.thresholds else d.default_threshold
+            thr = self._scale(i, d)
             label = f"{i}:{d.name}"
             cols[label] = s / thr
         return pd.DataFrame(cols, index=as_frame(X).index)

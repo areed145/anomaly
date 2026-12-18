@@ -188,10 +188,16 @@ class RunReport:
     def stale(self) -> list[str]:
         return [r["asset"] for r in self.rows if r.get("stale")]
 
+    @property
+    def busy(self) -> list[str]:
+        """Assets skipped because another process sharing the store was running them (not a failure)."""
+        return [r["asset"] for r in self.rows if r.get("busy")]
+
     def summary(self) -> dict[str, Any]:
         return {"started": self.started, "seconds": round(self.seconds, 2), "source": self.source, "every": self.every,
                 "assets": len(self.rows), "ran": sum(r.get("ran", 0) > 0 for r in self.rows),
-                "events": sum(r.get("events", 0) for r in self.rows), "failed": self.failed, "stale": self.stale}
+                "events": sum(r.get("events", 0) for r in self.rows), "failed": self.failed, "stale": self.stale,
+                "busy": self.busy}
 
     def to_dict(self) -> dict[str, Any]:
         return {**self.summary(), "rows": self.rows}
@@ -213,13 +219,23 @@ class Runner:
     keep_runs:     run-log entries kept.
     events:        an :class:`~sigint.events.EventLog` to keep every event in (``from_url`` uses the state store's).
     every:         the cadence, recorded in the run log so the Health tab can tell when a run is overdue.
+    lease_ttl:     seconds an asset stays claimed while it runs. Each asset is claimed on the monitor store
+                   before it is read, so two runners sharing a store (the console's scheduler and
+                   ``sigint serve``, or two hosts on one Redis) never run the same asset at once and overwrite
+                   each other's monitor state. An asset claimed elsewhere is skipped with ``busy`` set on its
+                   row, which is not a failure. A crashed runner's claim lapses after ``lease_ttl``.
+    auto_shadow:   when a monitor's drift report says ``drift``, refit a candidate on the last
+                   ``shadow_history`` of data and run it in shadow beside the live model (see
+                   :meth:`~sigint.state.Monitor.start_shadow`). Nothing is promoted automatically: the row's
+                   ``shadow`` entry and the monitor's shadow report say when a candidate looks better.
     """
 
     def __init__(self, registry: AssetRegistry, monitor_store: StateStore, source: Source, overlap: str = "1h",
                  first_lookback: str = "1D", max_window: str = "1D", max_lookback: str = "7D",
                  stale_after: str = "6h", retries: int = 2, backoff: float = 2.0, workers: int = 4,
                  include_review: bool = False, keep_runs: int = 500, run_log: StateStore | None = None,
-                 sleep: Any = time.sleep, events: Any = None, every: str | None = None):
+                 sleep: Any = time.sleep, events: Any = None, every: str | None = None, lease_ttl: float = 900.0,
+                 auto_shadow: bool = False, shadow_history: str = "7D"):
         self.registry, self.store, self.source = registry, monitor_store, source
         self.overlap, self.first_lookback = pd.Timedelta(overlap), pd.Timedelta(first_lookback)
         self.max_window, self.max_lookback = pd.Timedelta(max_window), pd.Timedelta(max_lookback)
@@ -229,6 +245,8 @@ class Runner:
         self.runs = run_log if run_log is not None else MemoryStore()
         self._sleep = sleep
         self.events, self.every = events, every
+        self.lease_ttl = float(lease_ttl)
+        self.auto_shadow, self.shadow_history = auto_shadow, pd.Timedelta(shadow_history)
 
     @classmethod
     def from_url(cls, state_url: str | None, source: str | Source, sinks: list | None = None, **kw) -> Runner:
@@ -263,6 +281,15 @@ class Runner:
         raise last  # type: ignore[misc]
 
     def run_asset(self, asset_id: str, now: pd.Timestamp) -> dict[str, Any]:
+        with self.store.lease(f"asset/{asset_id}", ttl=self.lease_ttl) as ok:
+            if not ok:
+                holder = self.store.holder(f"asset/{asset_id}")
+                return {"asset": asset_id, "status": "busy", "busy": True, "ran": 0, "events": 0, "alerts": 0,
+                        "errors": 0, "rows_read": 0, "note": f"running elsewhere ({holder})" if holder
+                        else "running elsewhere"}
+            return self._run_asset(asset_id, now)
+
+    def _run_asset(self, asset_id: str, now: pd.Timestamp) -> dict[str, Any]:
         a = self.registry.get(asset_id)
         if a is None:
             return {"asset": asset_id, "status": "removed", "ran": 0, "events": 0, "alerts": 0, "errors": 0,
@@ -288,6 +315,13 @@ class Runner:
             newest = data.index.max()
             a.cursor = str(max(newest, _aware(a.cursor)) if a.cursor else newest)
             a.last_data = a.cursor
+        if self.auto_shadow and row["rows_read"] and not row.get("read_error"):
+            try:
+                started = self._start_shadows(a, now)
+                if started:
+                    row["shadow_started"] = started
+            except Exception as e:  # shadows are advisory: never fail the asset for them
+                row["shadow_error"] = f"{type(e).__name__}: {e}"[:300]
         if not row["rows_read"] and not row.get("read_error"):
             row["note"] = "no new data"
         last = _aware(a.last_data) if a.last_data else None
@@ -299,6 +333,36 @@ class Runner:
             a.status = latest.status
             self.registry.put(a)
         return row
+
+    def _start_shadows(self, a: Asset, now: pd.Timestamp) -> list[str]:
+        """Start a refitted shadow for each of the asset's monitors whose drift report says ``drift``."""
+        from .assets import align_tz
+        from .state import Monitor
+        from .templates import AssetMonitor
+
+        todo = []
+        for m in a.monitors:
+            if m.status != "fitted" or self.store.get(m.monitor_id) is None:
+                continue
+            mon = Monitor(m.monitor_id, store=self.store)
+            if mon.state.get("shadow") is None and mon.drift_report().get("status") == "drift":
+                todo.append((m, mon))
+        if not todo:
+            return []
+        hist = self._read(list(a.tags.values()), now - self.shadow_history, now)
+        if hist is None or hist.empty:
+            return []
+        raw = align_tz(_utc(hist).dropna(how="all"), a.tz)
+        frame = None
+        if a.template and any(m.source != "discovered" for m, _ in todo):
+            frame = AssetMonitor(a.id, a.template, a.tag_map, setpoints=a.setpoints, params=a.params,
+                                 store=self.store).frame(raw)
+        out = []
+        for m, mon in todo:
+            X = raw if (frame is None or m.source == "discovered") else frame
+            mon.start_shadow(X, note=f"auto: drift on {now.isoformat(timespec='minutes')}")
+            out.append(m.name)
+        return out
 
     # ------------------------------------------------------------------ runs
     def run_once(self, now: Any = None, ids: list[str] | None = None) -> RunReport:

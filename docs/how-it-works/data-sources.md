@@ -41,6 +41,29 @@ the console's onboarding screen.
 `sigint.connectors.pi_sim.PISimulator` is a small PI Web API (AF plus a data archive) built from a frame and a
 hierarchy, for demos and tests. See [Live from PI, set up in the console](../use-cases/32-live-pi-console.md#the-simulator).
 
+### Recording a real server for tests
+
+The simulator behaves the way we think PI behaves. To test against what a real server actually sends, record a
+*cassette* once and replay it in tests:
+
+```bash
+python -m sigint.connectors.pi_replay record --url https://pi.example.com/piwebapi --auth kerberos \
+    --tag '\\PISRV\COMP101.SUCT_P' --tag '\\PISRV\COMP101.DISCH_P' --since 2d --out site.jsonl
+```
+
+```python
+from sigint.connectors.pi_replay import ReplaySession
+pi = PIWebAPIClient("https://pi.recorded/piwebapi", session=ReplaySession("site.jsonl"))
+```
+
+A cassette keeps request paths and JSON bodies only, never headers, so no credentials; host names are replaced
+unless `--keep-host` is given. Tag names and values are still your plant's data, so check one before committing it.
+`tests/data/pi_quirks.jsonl` is a hand-written cassette of the documented quirks: system states such as
+"I/O Timeout", `Good: false`, string values, digital state sets, fractional-second timestamps and a 207 response in
+which one tag failed. Such a tag is listed in `frame.attrs["errors"]` rather than read as "no data", and a read in
+which every tag failed raises. Times without an offset are sent as UTC (PI would read them as the server's local
+time).
+
 ## ADX / Fabric Eventhouse (for example from Fusion Data Hub)
 
 `KustoSource` reads time series and the AF hierarchy from KQL tables and writes scores and events back.
