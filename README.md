@@ -140,7 +140,7 @@ Metadata is rarely clean, so check the mapping first with `qc_mapping` (see [Met
 | `forecast.SetpointForecaster` | Probability and ETA of crossing high, high-high, low and low-low within a horizon. |
 | `alarms` | Alarm state machine, deadband and delay studies, ISA-18.2 KPIs. |
 | `loops` | Control-loop performance assessment. |
-| `diagnose` | Tag deviation ranking, signature matching, and `narrate()` with Claude (`claude-opus-5-5`). |
+| `diagnose` | Tag deviation ranking, likely causes on a lead/lag graph (`CauseModel`: what a tag's drivers don't explain, with the path to the alarmed tag), signature matching, and `narrate()` with Claude (`claude-opus-5-5`). |
 | `alerts` | Open, escalate and close alerts, sent to log, JSONL, webhook, Kafka, MQTT or PI. |
 | `connectors` | PI Web API (recorded, interpolated, poll), ADX / Fabric Eventhouse (`KustoSource`, `KustoSchema`, AF hierarchy), and files. |
 | `scenarios` | Simulated oil and gas assets with ground truth, plus `corrupt_metadata`. |

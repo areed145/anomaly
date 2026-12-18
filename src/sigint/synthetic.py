@@ -6,14 +6,20 @@
   process fault that breaks a relationship).
 * :func:`make_well_daily` - daily well production with hyperbolic decline,
   shut-ins, a sudden rate loss and water breakthrough.
+* :func:`make_causal_process` - a random process network with known cause and
+  effect (dead times, first-order lags) and faults injected at known tags, for
+  scoring root-cause ranking.
 * :func:`compress` - PI-style exception/deadband compression to turn a regular
   signal into an irregular one.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
 import numpy as np
 import pandas as pd
+from scipy.signal import lfilter
 
 
 def compress(s: pd.Series, deadband: float, max_interval: str | None = "1h") -> pd.Series:
@@ -146,3 +152,106 @@ def make_well_daily(days: int = 730, seed: int = 1, start: str = "2024-01-01",
         events.append({"tag": "water", "type": "water_breakthrough", "start": idx[a + 10], "end": idx[-1]})
     labels["any"] = labels.any(axis=1)
     return df, labels, events
+
+
+@dataclass
+class CausalProcess:
+    """Result of :func:`make_causal_process`.
+
+    ``data`` is the wide frame, ``graph`` the true links (``source, target, gain, deadtime, tau``, times in
+    samples), ``faults`` one row per injected fault (``cause, type, start, end, size``), and ``train_end`` the
+    last timestamp before the first fault.
+    """
+
+    data: pd.DataFrame
+    graph: pd.DataFrame
+    faults: pd.DataFrame
+    train_end: pd.Timestamp
+    meta: dict = field(default_factory=dict)
+
+
+def make_causal_process(n_tags: int = 14, days: float = 10, freq: str = "1min", n_faults: int = 8,
+                        seed: int = 0, start: str = "2026-01-01", n_roots: int = 3,
+                        fault_types: tuple[str, ...] = ("shift", "drift", "gain", "noise")) -> CausalProcess:
+    """A random process network with known cause and effect, and faults injected at known tags.
+
+    Like PyRCA's simulator, but with process dynamics: every link has a dead time and a first-order lag,
+    root tags get setpoint-style steps so the links can be identified, and every tag carries its own slow
+    disturbance and measurement noise. A fault enters at one tag (its *cause*) and propagates downstream
+    through the links, so downstream tags often move more than the cause does. Types: ``shift`` (step in the
+    tag's own term), ``drift`` (ramp), ``gain`` (one of its incoming links changes strength: a broken
+    relationship) and ``noise`` (its own noise grows). The first 40 % of the record is fault-free.
+    """
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range(start, periods=int(pd.Timedelta(days=days) / pd.Timedelta(freq)), freq=freq)
+    n = len(idx)
+    names = [f"t{i:02d}" for i in range(n_tags)]
+    parents: dict[int, list[dict]] = {j: [] for j in range(n_tags)}
+    for j in range(n_roots, n_tags):
+        cand = list(range(j))
+        k = min(len(cand), 1 + int(rng.random() < 0.45))
+        for p in rng.choice(cand, size=k, replace=False):
+            parents[j].append({"p": int(p), "gain": float(rng.choice([-1, 1]) * rng.uniform(0.6, 1.4)),
+                               "deadtime": int(rng.integers(1, 12)), "tau": float(rng.uniform(2, 15))})
+
+    def fo(x: np.ndarray, tau: float, dead: int) -> np.ndarray:
+        a = np.exp(-1.0 / tau)
+        x = np.concatenate([np.full(dead, x[0]), x[:n - dead]]) if dead else x
+        return lfilter([1 - a], [1, -a], x - x[0], zi=None) + x[0]
+
+    own = np.zeros((n, n_tags))
+    noise_sd = rng.uniform(0.05, 0.25, n_tags)
+    for j in range(n_tags):
+        if j < n_roots:  # setpoint-like steps plus slow wander
+            steps = np.repeat(rng.normal(0, 1, n // 240 + 1), 240)[:n]
+            own[:, j] = fo(steps, rng.uniform(3, 10), 0) + 0.2 * np.cumsum(rng.normal(0, 0.02, n))
+        else:
+            e = rng.normal(0, 0.03, n)
+            own[:, j] = lfilter([1.0], [1.0, -0.98], e)
+    own_scale = own.std(axis=0)
+
+    # faults after the training period, non-overlapping, at tags that have something downstream
+    has_child = {p["p"] for j in parents for p in parents[j]}
+    t0 = int(0.4 * n)
+    slots = np.linspace(t0, n - 1, n_faults + 1).astype(int)
+    rows, gain_mult = [], {}
+    eff = own.copy()
+    noise_mult = np.ones((n, n_tags))
+    for f in range(n_faults):
+        lo, hi = slots[f], slots[f + 1]
+        dur = int(rng.integers(max(30, (hi - lo) // 6), max(31, (hi - lo) // 3)))
+        a = int(rng.integers(lo + (hi - lo) // 4, max(lo + (hi - lo) // 4 + 1, hi - dur - 60)))
+        b = a + dur
+        kind = str(rng.choice(list(fault_types)))
+        pool = [j for j in range(n_tags) if j in has_child] or list(range(n_tags))
+        if kind == "gain":
+            pool = [j for j in pool if parents[j]] or [j for j in range(n_tags) if parents[j]]
+        c = int(rng.choice(pool))
+        size = float(rng.uniform(3, 6)) * max(own_scale[c], noise_sd[c])
+        if kind == "shift":
+            eff[a:b, c] += rng.choice([-1, 1]) * size
+        elif kind == "drift":
+            eff[a:b, c] += rng.choice([-1, 1]) * size * 1.5 * np.linspace(0, 1, b - a)
+        elif kind == "noise":
+            noise_mult[a:b, c] = 6.0
+        else:
+            k = int(rng.integers(len(parents[c])))
+            gain_mult[(c, k)] = (a, b, float(rng.choice([0.0, 2.5])))
+        rows.append({"cause": names[c], "type": kind, "start": idx[a], "end": idx[b - 1], "size": size})
+
+    X = np.zeros((n, n_tags))
+    for j in range(n_tags):
+        x = eff[:, j].copy()
+        for k, pr in enumerate(parents[j]):
+            g = np.full(n, pr["gain"])
+            if (j, k) in gain_mult:
+                a, b, m = gain_mult[(j, k)]
+                g[a:b] *= m
+            x += g * fo(X[:, pr["p"]], pr["tau"], pr["deadtime"])
+        X[:, j] = x
+    X += rng.normal(0, 1, (n, n_tags)) * noise_sd * noise_mult
+    data = pd.DataFrame(X, index=idx, columns=names).round(5)
+    graph = pd.DataFrame([{"source": names[p["p"]], "target": names[j], "gain": p["gain"], "deadtime": p["deadtime"],
+                           "tau": p["tau"]} for j in parents for p in parents[j]])
+    faults = pd.DataFrame(rows)
+    return CausalProcess(data, graph, faults, idx[t0 - 1], {"seed": seed, "freq": freq})

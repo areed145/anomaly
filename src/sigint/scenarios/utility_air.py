@@ -63,7 +63,8 @@ def instrument_air(days_: float = 14, freq: str = "10s", seed: int = 5, start: s
     tr.add("lag_maintenance", "operational", "maintenance", ["C2.running"], at(5.5), at(5.5 + 8 / 24),
            "C2 isolated for planned service.")
     tr.add("c2_trip", "fault", "trip", ["C2.running", "HDR.p", "RCV.p"], at(13.3), at(13.3 + 1.5 / 24),
-           "C2 trips on high discharge temperature; C1 alone (already weak) can't hold the header.")
+           "C2 trips on high discharge temperature; C1 alone (already weak) can't hold the header.",
+           cause="C2.running")
 
     V, P_ATM = 400.0, 14.7
     p = 112.0

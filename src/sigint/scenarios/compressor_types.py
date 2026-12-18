@@ -87,7 +87,7 @@ def compressor_fleet(days_: float = 21, freq: str = "1min", seed: int = 8, start
     s_amps = 40 + 1.1 * s_load + 0.9 * (sep - 4) + 0.4 * (s_pd - 60) + ar1(n, 0.98, 1.2, rng)
     stuck = window(d, 16.5, 18.0, rise=0.15)
     tr.add("s_thermal_valve", "fault", "thermal_valve", ["S.oil_t", "S.discharge_t"], at(16.5), at(18.0),
-           "Oil thermal valve stuck bypassing the cooler: oil and discharge temperatures climb toward the trip.")
+           "Oil thermal valve stuck bypassing the cooler: oil and discharge temperatures climb toward the trip.", cause="S.oil_t")
     s_oil = lag(140 + 0.25 * (amb - 68) + 0.06 * s_load + 32 * stuck, 20) + ar1(n, 0.99, 0.6, rng)
     out.update({
         "S.load": s_load, "S.motor_amps": s_amps, "S.suction_p": s_ps, "S.discharge_p": s_pd + 0.5 * (sep - 4),
@@ -103,7 +103,7 @@ def compressor_fleet(days_: float = 21, freq: str = "1min", seed: int = 8, start
     c_ps = 420 - 115 * ramp(d, 8.0, 13.0) + 115 * ramp(d, 13.5, 14.0) + ar1(n, 0.998, 3, rng)
     tr.add("c_toward_surge", "fault", "surge_approach", ["C.flow", "C.recycle", "C.suction_p"], at(8.0), at(14.0),
            "Upstream supply falls; suction pressure drops, the unit runs back to its surge control line and the "
-           "anti-surge valve opens (recycle wastes power).")
+           "anti-surge valve opens (recycle wastes power).", cause="C.suction_p")
     c_pd = 900 + ar1(n, 0.998, 4, rng)
     ratio = (c_pd + 14.7) / (c_ps + 14.7)
     supply = 60 * (speed / 9000) ** 1.2 * (c_ps / 420) ** 1.5 + ar1(n, 0.99, 0.6, rng)

@@ -64,6 +64,21 @@ it, or, with under 100 clean samples, on the prefix with the whole series scored
 above 200,000 samples when `stumpy` is installed and above 25,000 without it. The full run takes about two and a
 half hours on four cores. Results: [TSB-AD and UCR results](#tsb-ad-and-ucr-results).
 
+## Root-cause ranking
+
+`benchmarks/rca.py` scores how often the tag where a fault entered is ranked first, as PyRCA does (PR@k). It
+compares the order `diagnose` lists first movers in, the largest raw deviation, and `CauseModel` (each tag
+predicted from the tags that lead it; see `sigint.diagnose`). The faults come from the library's own simulators: random
+process networks from `make_causal_process`, and the scenario faults whose truth names a measured `cause`. That
+makes this a smoke test under the rules above. The `CauseModel` defaults have not been checked on a public
+root-cause benchmark yet.
+
+```bash
+python benchmarks/rca.py --seeds 20
+```
+
+Results are at the end of this page.
+
 ## The CI gate
 
 The `benchmark-gate` job runs
@@ -81,3 +96,5 @@ with `--write-baseline benchmarks/ci_baseline.json` and say why in the pull requ
 --8<-- "benchmarks/RESULTS.md"
 
 --8<-- "benchmarks/PUBLIC_RESULTS.md"
+
+--8<-- "benchmarks/RCA.md"

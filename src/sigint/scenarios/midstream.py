@@ -51,7 +51,8 @@ def pipeline_linepack(days_: float = 21, freq: str = "5min", seed: int = 9, star
     r2_nom = np.full(n, 80.0)
     r1_nom = d1_nom + d2_nom + d3_nom - r2_nom
     tr.add("station_trip", "fault", "station_trip", ["R1.flow", "STN.units_running", "LP.linepack"], at(4.5),
-           at(4.5 + 2 / 24), "One of three inlet compressor units trips for 2 h.")
+           at(4.5 + 2 / 24), "One of three inlet compressor units trips for 2 h.",
+           cause="STN.units_running")
     con = window(d, 8.0, 8.0 + 10 / 24)
     tr.add("D2_offtake_constraint", "fault", "offtake_constraint", ["D2.flow", "LP.linepack", "P.inlet", "STN.recycle"],
            at(8.0), at(8.0 + 12 / 24), "Power-plant delivery restricted to 40 % of nomination for 10 h.")

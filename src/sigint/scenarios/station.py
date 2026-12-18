@@ -62,7 +62,8 @@ def compressor_station(days_: float = 30, freq: str = "5min", seed: int = 21, st
     trip = window(d, 10.2, 10.2 + 3 / 24)
     running["U1"] = 1 - trip
     tr.add("u1_trip", "fault", "unit_trip", ["U1.running", "U1.power", "FLR.flow"], at(10.2), at(10.2 + 3 / 24),
-           "U1 trips on high vibration for 3 h; station blows down to flare, remaining units take the load.")
+           "U1 trips on high vibration for 3 h; station blows down to flare, remaining units take the load.",
+           cause="U1.running")
     n_run = sum(running.values())
     out: dict[str, np.ndarray] = {}
     station_power = np.zeros(n)

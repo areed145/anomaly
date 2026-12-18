@@ -66,11 +66,12 @@ def three_stage_compressor(days_: float = 10, freq: str = "30s", seed: int = 1,
     # faults --------------------------------------------------------------
     leak = ramp(d, 6.0, 7.6)  # s2 discharge valve leak severity 0..1
     tr.add("s2_valve_leak", "fault", "valve_leak", ["s2_dvc_t", "s2_discharge_t", "s2_suction_p", "flow"],
-           at(6.0), at(days_), "Stage-2 discharge valve leaking (progressive); recirculation heats the cylinder.")
+           at(6.0), at(days_), "Stage-2 discharge valve leaking (progressive); recirculation heats the cylinder.",
+           cause="s2_dvc_t")
     fan = window(d, 8.2, 8.2 + 6 / 24)
     tr.add("cooler2_fan_trip", "fault", "cooler_fan", ["cooler2_fan_vib", "cooler2_out_t", "s3_suction_t",
                                                        "s3_discharge_t"], at(8.2), at(8.2 + 6 / 24),
-           "Stage-2 aftercooler fan tripped for 6 h.")
+           "Stage-2 aftercooler fan tripped for 6 h.", cause="cooler2_fan_vib")
     bearing = ramp(d, 7.0, days_) ** 1.6
     tr.add("main_bearing_wear", "fault", "bearing_wear", ["frame_vib_1", "frame_vib_2"], at(7.0), at(days_),
            "Main bearing wear: frame vibration trending up toward the 0.6 ips trip.")
