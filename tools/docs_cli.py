@@ -1,7 +1,7 @@
 """Capture real command-line runs as terminal screenshots (SVG) for the docs.
 
 Run from the repository root:  python tools/docs_cli.py   (or  python tools/docs_cli.py assets  for the
-onboarding and registry captures only)
+onboarding and registry captures only, or  python tools/docs_cli.py view  for the terminal charts and help)
 Writes docs/assets/cli/*.svg. Commands run in a scratch directory on a CSV exported from a scenario.
 """
 
@@ -77,6 +77,21 @@ def assets(work: Path):
     shot("asset-show", "sigint assets show", ["sigint assets show U1"], work, max_lines=60)
 
 
+def view(work: Path):
+    """Terminal charts from `sigint view` on the compressor export (needs compressor.csv in work)."""
+    pca = "--detector pca --train-fraction 0.3"
+    shot("view", "sigint view", [f"sigint view compressor.csv -t exh_t_left,lube_oil_p {pca} --scores --height 8"],
+         work, max_lines=70)
+    shot("view-overview", "sigint view --overview", [f"sigint view compressor.csv --overview {pca} --no-events"],
+         work, max_lines=40)
+    shot("view-overlay", "sigint view --overlay",
+         [f"sigint view compressor.csv -t 'exh_t_*,lube_oil_p' --overlay --normalize {pca} --no-events"], work)
+    shot("view-heatmap", "sigint view --heatmap",
+         [f"sigint view compressor.csv -t jacket_water_t --heatmap {pca} --no-events"], work)
+    shot("view-hist", "sigint view --hist",
+         [f"sigint view compressor.csv -t engine_vib --hist {pca} --no-events --width 100"], work)
+
+
 def main():
     work = Path(tempfile.mkdtemp(prefix="sigint-cli-"))
     sys.path.insert(0, str(ROOT / "src"))
@@ -88,6 +103,10 @@ def main():
     d = three_stage_compressor().data.iloc[:, :12].resample("5min").mean()
     d.index.name = "timestamp"
     d.to_csv(work / "compressor.csv")
+    if sys.argv[1:] == ["view"]:
+        view(work)
+        shot("help", "sigint", ["sigint"], work, max_lines=60)
+        return
     d.iloc[:1440].to_csv(work / "monday.csv")
     d.iloc[1440:].to_csv(work / "friday.csv")
 
@@ -95,6 +114,7 @@ def main():
     shot("list", "sigint list", ["sigint list"], work, max_lines=60)
     shot("stability", "sigint stability", ["sigint stability"], work, max_lines=60)
     shot("profile", "sigint profile", ["sigint profile compressor.csv"], work, max_lines=60)
+    view(work)
     shot("detect", "sigint detect", ["sigint detect compressor.csv --detector pca --train-fraction 0.3 --out scores.csv",
                                       "head -4 scores.csv"], work)
     shot("incremental", "sigint detect, resumable",

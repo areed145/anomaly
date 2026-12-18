@@ -150,6 +150,88 @@ def _assets_cmd(a) -> int:
     return 1
 
 
+def _view_cmd(a) -> int:
+    import os
+    import time
+
+    import pandas as pd
+    from rich.console import Console
+
+    from .console import THEME, console
+    from .view import ViewOptions, detect, render, select_tags, window
+
+    def load():
+        if bool(a.file) == bool(a.source):
+            raise SystemExit("sigint view: give a file or --source, not both")
+        patterns = list(a.tags or [])
+        if a.asset:
+            from .assets import AssetRegistry
+
+            reg = AssetRegistry.from_url(_state_url(a.state))
+            if a.asset not in reg:
+                raise SystemExit(f"sigint view: no asset named {a.asset!r}. Run `sigint assets list` to see them.")
+            patterns = patterns or list(reg.get(a.asset).tags.values())
+        if a.source:
+            from .runner import read_history, source_from_url
+
+            if not patterns:
+                raise SystemExit("sigint view: with --source, name the tags with -t or --asset")
+            df = read_history(source_from_url(a.source), [p for x in patterns for p in x.split(",")], since=a.since)
+        else:
+            from .connectors.files import read_timeseries
+
+            df = read_timeseries(a.file)
+        df = df.apply(lambda c: c if c.dtype.kind in "fiub" else pd.to_numeric(c, errors="coerce"))
+        df = df[select_tags(df.columns, patterns)]
+        if a.resample:
+            df = df.resample(a.resample).mean()
+        return window(df, a.start, a.end, a.last)
+
+    def frame(con_width: int):
+        try:
+            df = load()
+        except KeyError as e:
+            raise SystemExit(f"sigint view: {e.args[0]}") from None
+        res = None
+        if not a.no_detect and len(df):
+            res = detect(df, a.detector, _load_config(a.config, a.detector) if a.config else None, a.train_fraction)
+        mode = next((m for m in ("overview", "overlay", "heatmap", "hist") if getattr(a, m)), "charts")
+        opts = ViewOptions(mode=mode, width=a.width or con_width, height=a.height, scores=a.scores,
+                           normalize=a.normalize, events=not a.no_events, max_charts=a.max_charts, bins=a.bins,
+                           max_events=a.max_events)
+        return render(df, res, opts, title=a.file or a.asset or "view")
+
+    if a.save:
+        rec = Console(theme=THEME, record=True, width=a.width or 120, force_terminal=True, color_system="truecolor",
+                      file=open(os.devnull, "w"))
+        rec.print(frame(rec.width))
+        if a.save.endswith(".svg"):
+            rec.save_svg(a.save, title=f"sigint view {a.file or a.asset or ''}".strip())
+        elif a.save.endswith((".html", ".htm")):
+            rec.save_html(a.save)
+        else:
+            rec.save_text(a.save)
+        console.print(f"[sig.dim]saved to[/] {a.save}")
+        return 0
+    if a.width:
+        console.width = a.width
+    if not a.follow:
+        console.print(frame(console.width))
+        return 0
+    from rich.live import Live
+
+    with Live(frame(console.width), console=console, auto_refresh=False, screen=False) as live:
+        n = 0
+        try:
+            while a.max_refreshes is None or n < a.max_refreshes:
+                time.sleep(a.follow)
+                live.update(frame(console.width), refresh=True)
+                n += 1
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
 def _wants_banner(argv: list[str]) -> bool:
     return not argv or argv[0] in ("-h", "--help", "help")
 
@@ -251,6 +333,48 @@ def build_parser() -> argparse.ArgumentParser:
         x.add_argument("asset")
     rm = asub.add_parser("remove", help="delete an asset and its monitors' state", formatter_class=fmt)
     rm.add_argument("asset")
+
+    v = sub.add_parser(
+        "view", help="chart tags in the terminal with anomalies marked: trends, scores, overview, heatmaps, histograms",
+        epilog="Examples: sigint view data.csv -t 'stage1_*' --scores  ·  sigint view data.csv --overview  ·  "
+               "sigint view data.csv -t flow --heatmap  ·  sigint view --source pi+https://srv/piwebapi -t FI-101 "
+               "--since 2D --follow 60")
+    v.add_argument("file", nargs="?", help="CSV/Parquet, wide or long (or use --source)")
+    v.add_argument("-t", "--tags", action="append", help="tag name or glob, comma lists allowed, repeatable "
+                   "(default: every tag)")
+    v.add_argument("--source", help=src_help)
+    v.add_argument("--since", default="7D", help="with --source: history to read (default 7D)")
+    v.add_argument("--asset", help="the tags of this registered asset")
+    v.add_argument("--state", default=None, help=state_help + " (for --asset)")
+    vw = v.add_argument_group("time range")
+    vw.add_argument("--start", help="first timestamp to show")
+    vw.add_argument("--end", help="last timestamp to show")
+    vw.add_argument("--last", help="only the final stretch of the data, e.g. 6h or 3D")
+    vw.add_argument("--resample", help="average to this interval first, e.g. 5min")
+    vd = v.add_argument_group("detection")
+    vd.add_argument("--detector", default="robust_z", help="detector that marks anomalies (default robust_z)")
+    vd.add_argument("--config", help="pipeline YAML/JSON instead of --detector")
+    vd.add_argument("--train-fraction", type=float, default=None, help="fit on this leading share of the range")
+    vd.add_argument("--no-detect", action="store_true", help="just plot the data")
+    vl = v.add_argument_group("layout (default: one chart per tag)")
+    lay = vl.add_mutually_exclusive_group()
+    lay.add_argument("--overview", action="store_true", help="one sparkline row per tag (default above --max-charts)")
+    lay.add_argument("--overlay", action="store_true", help="every tag on one chart")
+    lay.add_argument("--heatmap", action="store_true", help="day by time-of-day heatmap per tag")
+    lay.add_argument("--hist", action="store_true", help="value histogram per tag, flagged share in red")
+    vl.add_argument("--scores", action="store_true", help="anomaly score under each chart, with the threshold")
+    vl.add_argument("--normalize", action="store_true", help="with --overlay: z-score each tag")
+    vl.add_argument("--height", type=int, default=10, help="chart height in lines (default 10)")
+    vl.add_argument("--width", type=int, default=None, help="chart width in characters (default: terminal)")
+    vl.add_argument("--bins", type=int, default=12, help="histogram bins (default 12)")
+    vl.add_argument("--max-charts", type=int, default=8, help="above this many tags, show the overview (default 8)")
+    vl.add_argument("--no-events", action="store_true", help="leave out the events table")
+    vl.add_argument("--max-events", type=int, default=15, help="events table rows, strongest first (default 15)")
+    vo = v.add_argument_group("output")
+    vo.add_argument("--follow", type=float, default=None, metavar="SECONDS",
+                    help="re-read and redraw every SECONDS until Ctrl-C (live tail)")
+    vo.add_argument("--max-refreshes", type=int, default=None, help=argparse.SUPPRESS)
+    vo.add_argument("--save", help="write the view to .svg, .html or .txt instead of the terminal")
 
     s = sub.add_parser("serve", help="run the REST service")
     s.add_argument("--host", default="0.0.0.0")
@@ -358,6 +482,9 @@ def main(argv: list[str] | None = None) -> int:
             res.to_frame().to_csv(a.out)
             console.print(f"[sig.dim]scores and flags written to[/] {a.out}")
         return 0
+
+    if a.cmd == "view":
+        return _view_cmd(a)
 
     if a.cmd in ("onboard", "assets"):
         return _assets_cmd(a)
