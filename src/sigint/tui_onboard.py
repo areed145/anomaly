@@ -13,6 +13,9 @@
 scheduler runs in the console's process and stops when it quits; for production run
 ``sigint serve --source URL`` headless.
 
+Every step goes through the console's operations layer (:mod:`sigint.ops`), so with ``sigint --connect URL`` the
+server reads the source and fits; the source and AF paths are then the server's.
+
 Like the rest of the console, this writes only Sigint's own state: the asset registry and fitted monitors.
 """
 
@@ -77,7 +80,7 @@ class OnboardScreen(Screen):
     def __init__(self, source: str = "", hierarchy: str = "", since: str = "30D"):
         super().__init__()
         self.defaults = (source, hierarchy, since)
-        self.data = self.hier = self.ref = None
+        self.plan_id: str | None = None  # the plan kept by the operations layer (here or on the server)
         self.source = ""
         self.plan: list[tuple[Any, bool]] = []
         self.include: dict[str, bool] = {}
@@ -155,24 +158,15 @@ class OnboardScreen(Screen):
 
     @work(thread=True, exclusive=True, group="onboard")
     def _plan_worker(self, src: str, hier: str | None, since: str) -> None:
-        from .assets import plan_onboarding
-        from .runner import onboarding_history
-
         app: Any = self.app
         try:
-            data, h, ref = onboarding_history(src, hier, since=since)
-            if data is None or data.empty:
-                raise ValueError(f"no data in the last {since} from {src}")
-            self.app.call_from_thread(self._msg, f"read {len(data):,} rows × {data.shape[1]} tags  ·  checking the "
-                                                 "mapping and running discovery…")
-            plan = plan_onboarding(data, app.registry, app.store, hierarchy=h,
-                                   progress=lambda el, i, n: self.app.call_from_thread(
-                                       self._msg, f"discovering {el}  ({i + 1}/{n})…"))
+            pid, plan = app.ops.onboard_plan(src, hier, since,
+                                             progress=lambda msg: self.app.call_from_thread(self._msg, msg))
         except Exception as e:
             msg = e.args[0] if e.args else type(e).__name__
             self.app.call_from_thread(self._plan_failed, str(msg))
             return
-        self.data, self.hier, self.ref, self.source = data, h, ref, src
+        self.plan_id, self.source = pid, src
         self.app.call_from_thread(self._plan_ready, plan)
 
     def _plan_failed(self, msg: str) -> None:
@@ -284,12 +278,9 @@ class OnboardScreen(Screen):
 
     @work(thread=True, exclusive=True, group="onboard")
     def _replan(self, a, template: str | None) -> None:
-        from .assets import onboard_asset
-
         app: Any = self.app
         try:
-            new = onboard_asset(a.id, self.data, a.tags, app.store, template_hint=a.template_hint, template=template,
-                                fit=False, qc=a.qc)
+            new = app.ops.onboard_replan(self.plan_id, a.id, template)
         except Exception as e:
             self.app.call_from_thread(self._replan_done, None, f"{type(e).__name__}: {e}")
             return
@@ -320,21 +311,18 @@ class OnboardScreen(Screen):
 
     @work(thread=True, exclusive=True, group="onboard")
     def _fit_worker(self, only: list[str]) -> None:
-        from .assets import onboard
-
         app: Any = self.app
         done: list[str] = []
 
-        def progress(el, i, n):
-            done.append(el)
+        def progress(msg: str) -> None:
+            done.append(msg)
             self.app.call_from_thread(self.query_one("#fit-panel", Panel).show, lambda w: Text.assemble(
-                (f"fitting {el}  ({i + 1}/{n})\n\n", f"bold {ACCENT}"),
-                ("done: " + ", ".join(done[:-1]) if len(done) > 1 else "", DIM_C)))
+                (f"{msg}\n\n", f"bold {ACCENT}"),
+                (f"{len(done) - 1} step{'s' if len(done) != 2 else ''} done" if len(done) > 1 else "", DIM_C)))
 
         try:
-            rows = onboard(self.data, app.registry, app.store, hierarchy=self.hier, only=only,
-                           templates={k: v for k, v in self.override.items() if k in only}, source=self.ref,
-                           progress=progress)
+            rows = app.ops.onboard_fit(self.plan_id, only, {k: v for k, v in self.override.items() if k in only},
+                                       progress=progress)
         except Exception as e:
             self.app.call_from_thread(self._fit_failed, f"{type(e).__name__}: {e}")
             return
@@ -351,8 +339,8 @@ class OnboardScreen(Screen):
         self.busy = False
         self.done = True
         app: Any = self.app
-        if not app.source:
-            app.source = self.source  # for charts
+        if not app.ops.remote and not app.ops.source:
+            app.ops.source = self.source  # for charts
         app.last_source = self.source
         fitted = sum(r.get("fitted", 0) for r in rows)
         self._step("3 / 3  done", f"{_short(len(rows), 'asset')} registered, {fitted} monitors fitted  ·  "
@@ -369,6 +357,9 @@ class OnboardScreen(Screen):
             return
         self.dismiss(True)
         app: Any = self.app
+        if app.ops.remote:
+            app.notify("the server schedules its own assets (sigint serve --source)")
+            return
         app.push_screen(ScheduleScreen(self.source, getattr(app, "last_every", "15min")))
 
     @on(Button.Pressed, "#ob-cancel")

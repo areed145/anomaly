@@ -6,11 +6,17 @@ There are two ways to run Sigint, and the `sigint` command starts either:
 |---|---|---|
 | To work with it by hand | `sigint` | The [keyboard console](operate.md): onboard assets, run the scheduler, read and label alerts, chart tags, tune thresholds, map the process, test sinks |
 | To leave it running | `sigint serve` | Headless: the REST API, plus the scheduler with `--source`, plus the [diagnostics UI](operate.md#headless-the-diagnostics-ui) with `--ui` |
+| To work on a server from your laptop | `sigint --connect https://host:8000` | The same console, driving a running `sigint serve` |
+| To script it, or run it from cron or CI | `sigint serve --source … --once`, or the `/ops` JSON API | One scheduled pass with a JSON report, or every console action as an HTTP call |
 | To give it to an agent | `sigint mcp` | Headless: the same functions as MCP tools |
 
 There are no other subcommands. Everything that used to be a one-shot command (`alerts`, `health`, `tune`,
-`discover`, `view`, `onboard`, `assets`, `sinks test` and the rest) is a tab or a key in the console, and everything a
-script needs is in the [REST API](../screens/api.md) or the Python library.
+`discover`, `view`, `onboard`, `assets`, `sinks test` and the rest) is a tab or a key in the console, and the same
+action is an endpoint under [`/ops`](#scripts-and-ci) for scripts.
+
+One operations layer (`sigint.ops`) reads the state, acts on it and draws every panel. The console calls it directly,
+or over HTTP with `--connect`; `/ops` exposes it as JSON; the diagnostics UI draws its pages with it. So the three
+always agree, and a new capability is added once.
 
 ![sigint --help](../assets/cli/help.svg)
 
@@ -31,6 +37,7 @@ sigint --sink "teams+https://…" --sink jsonl:/share/sigint/alerts.jsonl
 | `--sink URL`, `--sinks FILE` | Where the console's scheduler forwards events, and what the Sinks tab tests (else `SIGINT_SINKS`) |
 | `--refresh 30` | Seconds between automatic refreshes |
 | `--no-splash` | Skip the banner at launch |
+| `--connect URL`, `--api-key KEY` | Drive a running `sigint serve` instead of a local state store (else `SIGINT_CONNECT`, `SIGINT_API_KEY`); see [Remote](#remote-the-console-on-a-server) |
 
 It needs `pip install 'sigint-ops[tui]'` ([Textual](https://textual.textualize.io)). It runs in any terminal and over
 SSH, with no server or browser. [The console](operate.md) page walks through every tab and key.
@@ -70,13 +77,61 @@ sigint serve --source "pi+https://pi.example.com/piwebapi?auth=kerberos" --every
 | `--stale-after 6h` | Report an asset stale after this long without data |
 | `--workers 4` | Assets read in parallel |
 | `--include-review` | Also run assets still waiting for review |
+| `--once` | Make one pass, print the run report as JSON and exit: 0, or 2 if an asset failed. Needs `--source` |
 
 `SIGINT_API_KEY`, when set, protects the API (send `X-API-Key`) and the UI (open `/ui?key=…` once). The Docker image
 runs `sigint serve`; see [Deployment](../how-it-works/deployment.md).
 
-A typical site runs one `sigint serve --source … --ui` as a service, and engineers open the console against the same
-state URL (Redis or a shared SQLite file) to onboard, label and tune. The console can also run its own scheduler
-(`p`), which stops when it quits; use that to try a source before you deploy.
+A typical site runs one `sigint serve --source … --ui` as a service, and engineers open the console on it with
+`sigint --connect` (or against the same state URL, Redis or a shared SQLite file) to onboard, label and tune. The
+console can also run its own scheduler (`p`), which stops when it quits; use that to try a source before you deploy.
+
+## Scripts and CI
+
+For cron or a CI job, `--once` makes one scheduled pass over every active asset and exits with a JSON report:
+
+```bash
+sigint serve --state sqlite:///site.db --source /data/drop --once > run.json || echo "an asset failed"
+```
+
+```json
+{"started": "2026-12-18T06:00:00+00:00", "seconds": 4.1, "source": "/data/drop", "assets": 6, "ran": 6,
+ "events": 1, "failed": [], "stale": [], "rows": [{"asset": "ESP-01", "rows": 96, "events": 0, ...}, ...]}
+```
+
+Everything else a script needs is an endpoint under `/ops` on a running `sigint serve`. These are the console's own
+calls, so a script sees exactly what the console shows:
+
+```bash
+H="X-API-Key: $SIGINT_API_KEY"; S=http://sigint:8000/ops
+curl -s -H "$H" "$S/events?open=true&severity=high" | jq '.[] | {id, asset, monitor, peak_score}'
+curl -s -H "$H" "$S/health" | jq '.assets[] | select(.state != "ok")'
+curl -s -H "$H" -X POST "$S/events/3f9c2a1/label" -H 'Content-Type: application/json' \
+     -d '{"label": "false", "note": "compressor wash"}'
+curl -s -H "$H" -X POST "$S/assets/ESP-04/status" -H 'Content-Type: application/json' -d '{"status": "active"}'
+curl -s -H "$H" "$S/explore/tune?target=asset:ESP-04&i=0" | jq '{monitor, current, recommended, why}'
+curl -s -H "$H" -X POST "$S/sinks/test" | jq '.[] | {sink, delivered}'
+curl -s -H "$H" -X POST "$S/onboard" -H 'Content-Type: application/json' \
+     -d '{"source": "pi+https://pi.example.com/piwebapi?auth=kerberos", "hierarchy": "\\\\AFSRV\\Permian"}'
+#   -> {"job": "8d1e…"}; poll GET $S/jobs/8d1e… until "state" is "done"
+curl -s -H "$H" "$S/view/health?width=120"     # any console panel, as ANSI text
+```
+
+[REST endpoints](../reference/rest.md#operations-ops) lists every route, and `/docs` on the server documents them.
+
+## Remote: the console on a server
+
+```bash
+sigint --connect https://sigint.example.com:8000          # with SIGINT_API_KEY set if the server needs one
+```
+
+`--connect` opens the same console, with the same tabs and keys, on a running `sigint serve`. The server reads the
+state and the historian, runs the detections, back-tests and discovery, and draws each panel at your terminal's
+width; the console needs only to reach the server over HTTP. Labels, approvals, thresholds, sink tests and
+onboarding go to the server, so the source and AF paths you give when onboarding are the server's. The status line
+shows the server's scheduler; `p` does nothing, because the server schedules.
+
+![The console connected to a server](../assets/cli/console-connect.svg)
 
 ## Agents
 

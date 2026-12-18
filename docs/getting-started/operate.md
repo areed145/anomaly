@@ -4,8 +4,9 @@
 screen: what fired and why, is the runner keeping up, would a different threshold be quieter, how does the process
 hang together, and do the alerts reach anyone. It also takes an empty state all the way to live monitoring.
 
-It runs in the terminal and over SSH, with no server or browser. Install it with `pip install 'sigint-ops[tui]'`
-(built on [Textual](https://textual.textualize.io)). The other way to run Sigint is
+It runs in the terminal and over SSH, with no server or browser, or from your laptop against a running server with
+`sigint --connect URL` ([Remote](cli.md#remote-the-console-on-a-server)). Install it with
+`pip install 'sigint-ops[tui]'` (built on [Textual](https://textual.textualize.io)). The other way to run Sigint is
 [headless](cli.md#headless), with an optional [diagnostics UI](#headless-the-diagnostics-ui) in the browser.
 
 | Where | Question it answers |
@@ -267,7 +268,8 @@ The console can take an empty state all the way to live monitoring. Press `n` to
 ![Starting the scheduler](../assets/cli/live-schedule.svg)
 
 The scheduler runs inside the console and stops when you quit; the status line shows it. For production, run
-`sigint serve --source …` as a service and open the console against the same state to watch, label and tune.
+`sigint serve --source …` as a service and open the console on it with `sigint --connect URL` to watch, label and
+tune. Onboarding with `--connect` runs on the server, so the source and AF paths are the server's.
 
 `examples/32_live_feed.py` makes a live ESP pad to try this on, behind a simulated PI Web API with an AF database,
 and injects faults a few minutes in. [Live from PI, set up in the console](../use-cases/32-live-pi-console.md) walks
@@ -306,5 +308,7 @@ downstream, where the sinks forward them. With `SIGINT_API_KEY` set, open `/ui?k
 cookie.
 
 The console reads data and writes only Sigint's own state: labels, asset status, thresholds, and the assets and
-monitors it onboards. From Python, every view is a function in `sigint.panels` that returns a rich renderable, so it
-prints in a notebook with `console.print(...)`.
+monitors it onboards. The console, the UI and the [`/ops` API](cli.md#scripts-and-ci) all go through one operations
+layer, `sigint.ops.Ops`, so they show the same thing. From Python, `Ops(url).view("health")` returns any panel as a
+rich renderable, and every view is also a function in `sigint.panels`, so it prints in a notebook with
+`console.print(...)`.

@@ -346,3 +346,33 @@ Deletes the monitor and its saved state.
 
 The websocket `/monitors/{series_id}/ws` streams samples in and scores out for streaming detectors.
 
+## Operations (`/ops`)
+
+`sigint serve` adds the operations API: the same calls the console makes, as JSON, for scripts and CI, and for the console itself with `sigint --connect URL`. Each route is one method of `sigint.ops.Ops`, the layer the console and the diagnostics UI draw from, so all three read the same state the same way. Onboarding runs as a background job: `POST /ops/onboard` returns `{"job": id}`; poll `GET /ops/jobs/{id}` until `state` is `done` (the result is in `result`) or `failed` (`error`). Errors are 404 for an unknown asset, event, job or view, 409 when there is nothing to act on (no data, an expired plan) and 422 for a bad value. See [scripting](../getting-started/cli.md#scripts-and-ci).
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/ops/info` | State URL, version and scheduler status |
+| `GET` | `/ops/assets` | Every registered asset: tags, monitors, methods, discovery, QC, last run |
+| `GET` | `/ops/assets/{asset_id}` | One asset |
+| `DELETE` | `/ops/assets/{asset_id}` | Remove an asset and its monitors' state (its events stay) |
+| `POST` | `/ops/assets/{asset_id}/status` | Approve (active), pause or send an asset back to review |
+| `POST` | `/ops/assets/{asset_id}/monitors/{monitor}/threshold` | Save a monitor's threshold |
+| `GET` | `/ops/events` | Events, newest first, filtered |
+| `GET` | `/ops/events/{event_id}` | One event (the first 4+ characters of its id are enough) |
+| `POST` | `/ops/events/{event_id}/label` | Mark an event real (true), a false alarm (false), expected (known) or clear the label |
+| `GET` | `/ops/events/{event_id}/explain` | Why an event fired: what moved, score breakdown, similar events |
+| `GET` | `/ops/runs` | The run log, newest first |
+| `GET` | `/ops/health` | Runner health: scheduler, and per asset the last pull, lag, state and events |
+| `GET` | `/ops/scheduler` | The scheduler in this process (sigint serve --source) |
+| `GET` | `/ops/sinks` | Where events are forwarded |
+| `POST` | `/ops/sinks/test` | Send a test alert through each sink and report delivery |
+| `GET` | `/ops/explore` | Load the data behind asset:ID or file:PATH |
+| `GET` | `/ops/explore/tune` | Back-test the i-th monitor of an asset (or detector on a file) over a threshold grid |
+| `POST` | `/ops/onboard` | Onboard from a source in one go (plan, then fit), as a background job |
+| `POST` | `/ops/onboard/plan` | Find the assets and plan their monitors, without fitting (a job) |
+| `POST` | `/ops/onboard/{plan_id}/replan` | Plan one asset of a plan again with another template |
+| `POST` | `/ops/onboard/{plan_id}/fit` | Fit and register the assets of a plan (a job) |
+| `GET` | `/ops/jobs/{job_id}` | A background job: state, progress and result |
+| `GET` | `/ops/view/{name}` | A console panel drawn as ANSI text at ?width= (for `sigint --connect`) |
+

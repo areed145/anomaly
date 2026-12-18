@@ -1,8 +1,9 @@
 # Deployment
 
 Sigint runs one of two ways: the [console](../getting-started/operate.md) (`sigint`) for people, or headless
-(`sigint serve`) as a service. A deployment is headless; engineers open the console against the same state store to
-onboard, label and tune.
+(`sigint serve`) as a service. A deployment is headless; engineers open the console on it with
+`sigint --connect https://host:8000` (or against the same state store) to onboard, label and tune, and scripts use
+its [`/ops` JSON API](../getting-started/cli.md#scripts-and-ci).
 
 ## Headless service
 
@@ -15,7 +16,9 @@ One process serves the REST API and, with `--source`, runs the scheduler: every 
 active asset's tags since its own cursor from PI Web API, ADX or a drop folder, feeds them to its monitors and
 forwards events to the sinks ([Scheduled runs](assets.md#scheduled-runs-against-a-historian)). `--ui` adds the
 read-only [diagnostics UI](../getting-started/operate.md#headless-the-diagnostics-ui) at `/ui`, and
-`/health/scheduler` reports whether the scheduler is running. Leave `--source` off for an API-only instance.
+`/health/scheduler` reports whether the scheduler is running. Leave `--source` off for an API-only instance. For cron
+instead of a long-running process, `sigint serve --source … --once` makes one pass, prints a JSON report and exits
+non-zero if an asset failed.
 
 From Python, use `sigint.runner.Runner` (`run_once()` from cron, `loop()` as a process), or `Monitor.process` /
 `AssetMonitor.process` directly. State goes in Redis or SQLite.
@@ -26,6 +29,7 @@ From Python, use `sigint.runner.Runner` (`run_once()` from cron, `loop()` as a p
 | `SIGINT_API_KEY` | if set, every request needs an `X-API-Key` header |
 | `ANTHROPIC_API_KEY` | optional, enables `narrate()` root-cause summaries |
 | `SIGINT_SINKS` | comma-separated sink URLs, used when `--sink` is not given |
+| `SIGINT_CONNECT` | for the console: the server to drive, as `--connect` |
 
 Monitors are locked per series id, so concurrent requests for different assets run in parallel. Scale out
 horizontally with Redis as the shared store.

@@ -64,27 +64,73 @@ def paint(renderable: Any, width: int) -> Text:
 
 
 class Panel(Static):
-    """A Static that re-renders its panel at its own width (on resize too)."""
+    """A Static that re-renders its panel at its own width (on resize too).
+
+    :meth:`show` draws a renderable made here; :meth:`fetch` draws one of the operations layer's views
+    (:meth:`sigint.ops.Ops.view`) in a worker thread, so a slow view (data to load, a back-test, a server across the
+    network) never holds the console up.
+    """
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self._make = None
+        self._req: tuple | None = None
+        self._gen = 0
+
+    def _width(self) -> int:
+        return (self.size.width or self.app.size.width) - 1
 
     def show(self, make) -> None:
+        self._req = None
+        self._gen += 1
         self._make = make
         self._paint()
+
+    def fetch(self, ops: Any, name: str, wait: Any = None, done: Any = None, **params) -> None:
+        """Draw ``ops.view(name, width, **params)`` here; ``wait`` shows meanwhile, ``done()`` runs once drawn."""
+        self._make = None
+        self._gen += 1
+        self._req = (ops, name, params, done)
+        if wait is not None:
+            self.update(paint(wait, self._width()))
+        self._fetch()
+
+    def _fetch(self) -> None:
+        if self._req is None:
+            return
+        ops, name, params, _ = self._req
+        self._fetch_worker(self._gen, ops, name, params, self._width())
+
+    @work(thread=True, exclusive=True, group="panel")
+    def _fetch_worker(self, gen: int, ops: Any, name: str, params: dict, w: int) -> None:
+        try:
+            out = paint(ops.view(name, w, **params), w)
+        except Exception as e:
+            out = Text(f"could not draw this: {e.args[0] if e.args else type(e).__name__}", "#f87171")
+        self.app.call_from_thread(self._fetched, gen, out)
+
+    def _fetched(self, gen: int, out: Text) -> None:
+        if gen != self._gen or self._req is None:
+            return  # something newer was asked for meanwhile
+        self.update(out)
+        done = self._req[3]
+        if done is not None:
+            done()
 
     def _paint(self) -> None:
         if self._make is None:
             return
-        w = (self.size.width or self.app.size.width) - 1
+        w = self._width()
         try:
             self.update(paint(self._make(w), w))
         except Exception as e:  # keep the console up whatever one panel does
             self.update(Text(f"could not draw this: {type(e).__name__}: {e}", "#f87171"))
 
     def on_resize(self) -> None:
-        self._paint()
+        if self._req is not None:
+            self._fetch()
+        else:
+            self._paint()
 
 
 FOCUS = {"home": "#home-scroll", "alerts": "#alerts-table", "assets": "#assets-table", "health": "#health-scroll",
@@ -230,25 +276,32 @@ class SigintTUI(App):
         Binding("T", "test_sinks", "test sinks", show=False),
     ]
 
-    def __init__(self, state_url: str, file: str | None = None, source: str | None = None, refresh: float = 30.0,
-                 now: Any = None, splash: bool = True, sinks: list[str] | None = None, sinks_file: str | None = None):
+    def __init__(self, state_url: str | None = None, file: str | None = None, source: str | None = None,
+                 refresh: float = 30.0, now: Any = None, splash: bool = True, sinks: list[str] | None = None,
+                 sinks_file: str | None = None, ops: Any = None):
         super().__init__()
-        from .assets import AssetRegistry
-        from .events import EventLog
-        from .state import make_store
+        from .ops import Ops
 
-        self.url, self.file, self.source, self.every, self.now = state_url, file, source, refresh, now
-        self.splash = splash
-        self.sink_urls, self.sinks_file = list(sinks or []), sinks_file
-        self.sink_results: list[dict] | None = None
+        # everything the console reads, writes and draws goes through one operations layer: this process's state,
+        # or a running `sigint serve` (sigint --connect URL)
+        self.ops = ops if ops is not None else Ops(state_url, file=file, source=source, sinks=sinks,
+                                                   sinks_file=sinks_file, now=now)
+        self.url = self.ops.url
+        self.every, self.splash = refresh, splash
         self.last_source, self.last_every = source or "", "15min"
-        self.sched: dict[str, Any] | None = None
-        self.registry, self.store, self.event_log = AssetRegistry.from_url(state_url), make_store(state_url), \
-            EventLog.from_url(state_url)
+        self.sched: dict[str, Any] | None = None  # the scheduler running in this console
+        self.server_sched: dict | None = None  # the server's, with --connect
         self.events: list = []
+        self.assets: list = []
         self.open_only, self.min_sev = False, None
-        self._explained: dict[str, Any] = {}
-        self._data: dict[str, Any] = {}
+
+    @property
+    def remote(self) -> bool:
+        return bool(self.ops.remote)
+
+    @property
+    def sink_results(self) -> list[dict] | None:
+        return self.ops.sink_results
 
     # ------------------------------------------------------------------ layout
     def compose(self) -> ComposeResult:
@@ -283,7 +336,12 @@ class SigintTUI(App):
         yield Footer()
 
     def on_mount(self) -> None:
-        self.sub_title = self.url
+        if self.remote:
+            try:
+                self.ops.info()
+            except Exception as e:
+                self.notify(f"can't reach {self.url}: {e}", severity="error", timeout=10)
+        self.sub_title = self.ops.name
         at = self.query_one("#alerts-table", DataTable)
         for c in ("id", "asset", "monitor", "severity", "start", "lasted", "peak / thr", "state", "label"):
             at.add_column(c, key=c)
@@ -322,8 +380,14 @@ class SigintTUI(App):
     def action_refresh(self) -> None:
         if len(self.screen_stack) > 1:
             return
-        self._load_alerts()
-        self._load_assets()
+        try:
+            if self.remote:
+                self.server_sched = self.ops.scheduler()
+            self._load_alerts()
+            self._load_assets()
+        except Exception as e:  # a server that went away: say so and keep the last lists
+            self._status(f"can't refresh: {e.args[0] if e.args else type(e).__name__}")
+            return
         self._draw_health()
         self._draw_runs()
         self._draw_sinks()
@@ -336,7 +400,7 @@ class SigintTUI(App):
 
         t = self.query_one("#alerts-table", DataTable)
         keep = t.cursor_row
-        self.events = self.event_log.query(open_only=self.open_only, severity=self.min_sev)
+        self.events = self.ops.events(open_only=self.open_only, severity=self.min_sev)
         t.clear()
         for r in self.events:
             peak = Text(fmt_num(r.peak_score), SEV_HEX.get(r.severity, ""))
@@ -361,7 +425,7 @@ class SigintTUI(App):
         t = self.query_one("#assets-table", DataTable)
         keep = t.cursor_row
         t.clear()
-        assets = self.registry.all()
+        self.assets = assets = self.ops.assets()
         for a in assets:
             fitted = sum(m.status == "fitted" for m in a.monitors)
             ev = (a.last_run or {}).get("events", 0)
@@ -373,21 +437,10 @@ class SigintTUI(App):
             self._show_asset(assets[t.cursor_row].id)
 
     def _draw_health(self) -> None:
-        from .incidents import health
-        from .panels import health_view
-        from .runner import last_runs
-
-        h = health(self.registry, last_runs(self.url, 40), self.event_log, now=self.now)
-        self.query_one("#health-panel", Panel).show(lambda w: health_view(h, width=w))
+        self.query_one("#health-panel", Panel).fetch(self.ops, "health")
 
     def _draw_home(self) -> None:
-        from .incidents import health
-        from .panels import home_view
-        from .runner import last_runs
-
-        h = health(self.registry, last_runs(self.url, 40), self.event_log, now=self.now)
-        recs = self.event_log.all()
-        self.query_one("#home-panel", Panel).show(lambda w: home_view(h, recs, self.url, width=w))
+        self.query_one("#home-panel", Panel).fetch(self.ops, "home")
 
     # ------------------------------------------------------------------ onboarding and scheduling
     def action_onboard(self) -> None:
@@ -396,10 +449,13 @@ class SigintTUI(App):
         self.push_screen(OnboardScreen(source=self.last_source), lambda _r: self._back_to_main())
 
     def _back_to_main(self) -> None:
-        self.sub_title = self.url
+        self.sub_title = self.ops.name
         self.call_after_refresh(self.action_refresh)
 
     def action_scheduler(self) -> None:
+        if self.remote:
+            self._status("the server runs its own scheduler: sigint serve --source URL")
+            return
         if self.sched is not None and self.sched["thread"].is_alive():
             self.stop_scheduler()
             return
@@ -407,7 +463,7 @@ class SigintTUI(App):
 
         src = self.last_source
         if not src:  # an asset onboarded from a historian remembers where
-            refs = [(a.source or {}).get("ref") for a in self.registry.all()]
+            refs = [(a.source or {}).get("ref") for a in self.ops.assets()]
             src = next((r[5:] if r.startswith("file:") else r for r in refs if r), "")
         self.push_screen(ScheduleScreen(src, self.last_every), lambda _r: self._back_to_main())
 
@@ -415,10 +471,12 @@ class SigintTUI(App):
         """Start the in-console scheduler; returns an error message, or None."""
         from .runner import Runner
 
-        if not any(a.status == "active" for a in self.registry.all()):
+        if self.remote:
+            return "the server runs its own scheduler: sigint serve --source URL"
+        if not any(a.status == "active" for a in self.ops.assets()):
             return "no active assets yet: press n to onboard some first"
         try:
-            sinks = self._sinks()
+            sinks = self.ops._sinks()
             runner = Runner.from_url(self.url, source, every=every, sinks=[s for _, s in sinks] or None)
         except Exception as e:
             return f"can't open {source}: {e.args[0] if e.args else type(e).__name__}"
@@ -434,8 +492,8 @@ class SigintTUI(App):
         self.sched = {"thread": th, "stop": stop, "source": source, "every": every, "runs": 0, "last": None,
                       "error": None}
         self.last_source, self.last_every = source, every
-        if not self.source:
-            self.source = source  # for charts
+        if not self.ops.source:
+            self.ops.source = source  # for charts
         th.start()
         self._status(f"scheduler started: every {every} from {source}")
         return None
@@ -458,6 +516,15 @@ class SigintTUI(App):
         self._status(f"scheduler stopped: {msg}")
 
     def _sched_text(self) -> Text:
+        if self.remote:
+            s = self.server_sched or {}
+            if s.get("scheduler") == "running":
+                t = Text(f"● server scheduling every {s.get('every')}", ACCENT)
+                t.append(f"  ·  {s.get('runs', 0)} runs", DIM_C)
+                return t
+            if s.get("scheduler") == "failed":
+                return Text(f"■ server scheduler failed: {s.get('error')}", "#f87171")
+            return Text("○ server not scheduling (sigint serve --source)", DIM_C)
         s = self.sched
         if s is None or not s["thread"].is_alive() or s["stop"].is_set():
             if s is not None and s.get("error"):
@@ -477,43 +544,8 @@ class SigintTUI(App):
             self.sched["stop"].set()
 
     # ------------------------------------------------------------------ sinks and detectors
-    def _sinks(self) -> list:
-        from .alerts import load_sinks
-
-        return load_sinks(self.sink_urls or None, self.sinks_file)
-
     def _draw_sinks(self) -> None:
-        from rich.console import Group
-        from rich.table import Table
-
-        from .alerts import redact
-        from .panels import sinks_view
-
-        try:
-            sinks = self._sinks()
-            err = None
-        except (ValueError, KeyError, OSError) as e:
-            sinks, err = [], str(e)
-        results = self.sink_results
-
-        def make(w):
-            if err:
-                return Text(f"can't read the sinks: {err}", "#f87171")
-            if not sinks:
-                return Text("No sinks configured. Events stay in Sigint's event log until one is: start the console "
-                            "with --sink URL (repeatable) or --sinks FILE, or set SIGINT_SINKS.", DIM_C)
-            t = Table(title=f"Sinks  ·  {len(sinks)} configured", title_style="sig.title", header_style="sig.key",
-                      border_style="#2c3036")
-            t.add_column("sink", style="sig.accent")
-            t.add_column("type")
-            for name, s in sinks:
-                t.add_row(redact(name), type(s).__name__)
-            parts = [t, Text("\n  T sends a test alert (kind=test, severity=low) through each one.\n", DIM_C)]
-            if results is not None:
-                parts.append(sinks_view(results))
-            return Group(*parts)
-
-        self.query_one("#sinks-panel", Panel).show(make)
+        self.query_one("#sinks-panel", Panel).fetch(self.ops, "sinks")
 
     def action_test_sinks(self) -> None:
         if self.query_one("#tabs", TabbedContent).active != "sinks":
@@ -523,38 +555,27 @@ class SigintTUI(App):
 
     @work(thread=True, exclusive=True, group="sinks")
     def _test_sinks(self) -> None:
-        from .alerts import check_sinks
-
         try:
-            res = check_sinks(self._sinks())
+            res = self.ops.test_sinks()
         except Exception as e:
             self.call_from_thread(self._status, f"sink test failed: {e}")
             return
-        self.sink_results = res
         ok = sum(r["delivered"] for r in res)
         self.call_from_thread(self._draw_sinks)
         self.call_from_thread(self._status, f"test alert: {ok}/{len(res)} delivered")
 
     def _draw_detectors(self) -> None:
-        from rich.console import Group
-
-        from .console import detectors_table, stability_table
-        from .registry import describe_detectors
-        from .stability import stability_table as rows
-
-        dets, st = describe_detectors(), rows()
-        self.query_one("#detectors-panel", Panel).show(
-            lambda w: Group(detectors_table(dets), Text(""), stability_table(st.itertuples(index=False))))
+        self.query_one("#detectors-panel", Panel).fetch(self.ops, "detectors")
 
     # ------------------------------------------------------------------ explore and asset actions
     def _selected_asset(self) -> str | None:
         tab = self.query_one("#tabs", TabbedContent).active
         if tab == "alerts":
             rec = self._current()
-            return rec.asset if rec is not None and rec.asset in self.registry else None
+            return rec.asset if rec is not None and any(a.id == rec.asset for a in self.assets) else None
         if tab == "assets":
             t = self.query_one("#assets-table", DataTable)
-            assets = self.registry.all()
+            assets = self.assets
             if assets and t.cursor_row is not None and t.cursor_row < len(assets):
                 return assets[t.cursor_row].id
         return None
@@ -563,12 +584,11 @@ class SigintTUI(App):
         from .tui_explore import ExploreScreen
 
         aid = self._selected_asset()
-        if aid is None and not self.file:
+        file = self.ops.file
+        if aid is None and not file:
             self._status("highlight an asset on the Assets tab (or start with --file) to explore")
             return
-        self.push_screen(ExploreScreen(self.url, asset_id=aid, file=self.file, source=self.source,
-                                       registry=self.registry, store=self.store, event_log=self.event_log),
-                         lambda _r: self._back_to_main())
+        self.push_screen(ExploreScreen(self.ops, asset_id=aid, file=file), lambda _r: self._back_to_main())
 
     def action_asset_status(self, status: str) -> None:
         if self.query_one("#tabs", TabbedContent).active != "assets":
@@ -576,7 +596,11 @@ class SigintTUI(App):
         aid = self._selected_asset()
         if aid is None:
             return
-        self.registry.set_status(aid, status)
+        try:
+            self.ops.set_status(aid, status)
+        except Exception as e:
+            self._status(f"can't: {e.args[0] if e.args else type(e).__name__}")
+            return
         self._load_assets()
         self._status(f"{aid} {'approved: active' if status == 'active' else 'paused'}")
 
@@ -589,9 +613,11 @@ class SigintTUI(App):
 
         def done(yes: bool | None) -> None:
             if yes:
-                self.registry.delete(aid, monitor_store=self.store)
-                self._data.pop(aid, None)
-                self._status(f"removed {aid} and its monitors")
+                try:
+                    self.ops.remove(aid)
+                    self._status(f"removed {aid} and its monitors")
+                except Exception as e:
+                    self._status(f"can't remove {aid}: {e.args[0] if e.args else type(e).__name__}")
             self._back_to_main()
 
         self.push_screen(ConfirmScreen(f"Remove [b]{aid}[/] and its monitors' state?\n\n"
@@ -599,12 +625,7 @@ class SigintTUI(App):
                          done)
 
     def _draw_runs(self) -> None:
-        from .console import runs_table
-        from .runner import last_runs
-
-        runs = last_runs(self.url, 50)
-        self.query_one("#runs-panel", Panel).show(
-            lambda w: runs_table(runs) if runs else Text("no runs logged yet", DIM_C))
+        self.query_one("#runs-panel", Panel).fetch(self.ops, "runs")
 
     # ------------------------------------------------------------------ alerts
     def _current(self):
@@ -622,51 +643,21 @@ class SigintTUI(App):
     def _show_event(self, rec) -> None:
         from rich.console import Group
 
-        from .panels import event_header, explain_view
-
-        ex = self._explained.get(rec.id)
-        pane = self.query_one("#alert-detail", Panel)
-        if ex is not None:
-            pane.show(lambda w: explain_view(ex, width=w, height=5))
-            return
-        pane.show(lambda w: Group(event_header(rec), Text("\n  loading the data around this event…", DIM_C)))
-        self._explain(rec)
-
-    @work(thread=True, exclusive=True, group="explain")
-    def _explain(self, rec) -> None:
-        from .incidents import explain_event
-
-        try:
-            ex = explain_event(rec, self.registry, self.store, self.event_log, file=self.file, source=self.source)
-        except Exception as e:
-            msg = e.args[0] if e.args else type(e).__name__
-            self.call_from_thread(self._explain_failed, rec, str(msg))
-            return
-        self._explained[rec.id] = ex
-        self.call_from_thread(self._explained_ready, rec)
-
-    def _explained_ready(self, rec) -> None:
-        cur = self._current()
-        if cur is not None and cur.id == rec.id:
-            self._show_event(rec)
-
-    def _explain_failed(self, rec, msg: str) -> None:
-        from rich.console import Group
-
         from .panels import event_header
 
-        cur = self._current()
-        if cur is not None and cur.id == rec.id:
-            self.query_one("#alert-detail", Panel).show(
-                lambda w: Group(event_header(rec), Text(f"\n  can't chart it: {msg}", "#fbbf24")))
+        self.query_one("#alert-detail", Panel).fetch(
+            self.ops, "event", id=rec.id, height=5,
+            wait=Group(event_header(rec), Text("\n  loading the data around this event…", DIM_C)))
 
     def action_label(self, label: str) -> None:
         rec = self._current()
         if rec is None or self.query_one("#tabs", TabbedContent).active != "alerts":
             return
-        lab = None if label == "clear" else label
-        self.event_log.set_label(rec.id, lab, monitor_store=self.store)
-        self._explained.pop(rec.id, None)
+        try:
+            self.ops.label(rec.id, None if label == "clear" else label)
+        except Exception as e:
+            self._status(f"can't label it: {e.args[0] if e.args else type(e).__name__}")
+            return
         self._load_alerts()
         word = {"true": "real", "false": "a false alarm", "known": "expected", "clear": "unlabelled"}[label]
         self._status(f"{rec.id[:7]} marked {word}")
@@ -691,39 +682,12 @@ class SigintTUI(App):
             self._show_asset(ev.row_key.value)
 
     def _show_asset(self, asset_id: str) -> None:
-        from rich.console import Group
-
         from .console import asset_view
 
-        a = self.registry.get(asset_id)
+        a = next((x for x in self.assets if x.id == asset_id), None)
         if a is None:
             return
-        pane = self.query_one("#asset-detail", Panel)
-        data = self._data.get(asset_id)
-
-        def make(w):
-            parts = [asset_view(a)]
-            if data is not None and len(data):
-                from .termplot import overview_table
-
-                parts.insert(0, overview_table(data.iloc[-2000:], width=max(16, min(60, w - 60)),
-                                               title=f"{a.id}  ·  recent data"))
-            return Group(*parts)
-
-        pane.show(make)
-        if data is None:
-            self._load_asset_data(a)
-
-    @work(thread=True, group="asset-data")
-    def _load_asset_data(self, a) -> None:
-        from .incidents import load_asset_data
-
-        try:
-            df = load_asset_data(a, file=self.file)
-        except Exception:
-            df = None
-        self._data[a.id] = df if df is not None else []
-        self.call_from_thread(self._show_asset, a.id)
+        self.query_one("#asset-detail", Panel).fetch(self.ops, "asset", id=asset_id, wait=asset_view(a))
 
     # ------------------------------------------------------------------ navigation
     def action_tab(self, tab: str) -> None:
@@ -755,8 +719,9 @@ class SigintTUI(App):
             self.action_tab(self.query_one("#tabs", TabbedContent).active)
 
 
-def run_tui(state_url: str, file: str | None = None, source: str | None = None, refresh: float = 30.0,
-            splash: bool = True, sinks: list[str] | None = None, sinks_file: str | None = None) -> int:
+def run_tui(state_url: str | None = None, file: str | None = None, source: str | None = None, refresh: float = 30.0,
+            splash: bool = True, sinks: list[str] | None = None, sinks_file: str | None = None, ops: Any = None) -> int:
+    """Open the console on ``state_url``, or, with ``ops`` (a :class:`sigint.ops.RemoteOps`), on a running server."""
     SigintTUI(state_url, file=file, source=source, refresh=refresh, splash=splash, sinks=sinks,
-              sinks_file=sinks_file).run()
+              sinks_file=sinks_file, ops=ops).run()
     return 0
