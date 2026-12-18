@@ -495,11 +495,12 @@ def onboard(data: pd.DataFrame, registry: AssetRegistry, monitor_store: StateSto
 
 # ---------------------------------------------------------------------------- running
 def run_assets(data: pd.DataFrame, registry: AssetRegistry, monitor_store: StateStore,
-               ids: list[str] | None = None, include_review: bool = False) -> list[dict[str, Any]]:
+               ids: list[str] | None = None, include_review: bool = False, events: Any = None) -> list[dict[str, Any]]:
     """Feed new data to every active asset (``include_review`` adds those awaiting review).
 
     Each monitor only scores rows newer than what it has already seen, so the same extract can be
-    passed twice safely. Returns one row per asset with events, open alerts and failures.
+    passed twice safely. Returns one row per asset with events, open alerts and failures. With ``events`` (an
+    :class:`~sigint.events.EventLog`) every event is also kept, for ``sigint alerts``.
     """
     rows = []
     for a in registry.all():
@@ -508,7 +509,7 @@ def run_assets(data: pd.DataFrame, registry: AssetRegistry, monitor_store: State
         if not runnable(a, include_review):
             rows.append(_row(a, note="skipped"))
             continue
-        rows.append(run_asset(a, data, monitor_store, registry))
+        rows.append(run_asset(a, data, monitor_store, registry, events=events))
     return rows
 
 
@@ -536,15 +537,17 @@ def align_tz(data: pd.DataFrame, tz: str | None) -> pd.DataFrame:
 
 
 def run_asset(a: Asset, data: pd.DataFrame, monitor_store: StateStore,
-              registry: AssetRegistry | None = None) -> dict[str, Any]:
-    """Feed ``data`` to one asset's fitted monitors, record the run on the asset and return a summary row."""
+              registry: AssetRegistry | None = None, events: Any = None) -> dict[str, Any]:
+    """Feed ``data`` to one asset's fitted monitors, record the run on the asset and return a summary row.
+
+    With ``events`` (an :class:`~sigint.events.EventLog`) each monitor's events are added to the log."""
     from .templates import AssetMonitor
 
     present = [t for t in a.tags.values() if t in data.columns]
     if not present or data.empty:
         return _row(a, note="no tags in this data" if not present else "no new data")
     raw = align_tz(data[present], a.tz)
-    ran = events = alerts = errors = 0
+    ran = n_events = alerts = errors = 0
     per: dict[str, Any] = {}
     frame = None
     if a.template and any(m.source != "discovered" for m in a.monitors):
@@ -560,15 +563,19 @@ def run_asset(a: Asset, data: pd.DataFrame, monitor_store: StateStore,
             n_ev = 0 if ev is None else len(ev)
             n_al = len(res.details.get("alerts", []))
             per[m.name] = {"points": int(len(res.scores)), "events": n_ev}
-            ran, events, alerts = ran + 1, events + n_ev, alerts + n_al
+            ran, n_events, alerts = ran + 1, n_events + n_ev, alerts + n_al
+            if events is not None and len(res.scores):
+                cols = m.columns or list(a.tags.values())
+                events.record(a.id, m, ev, res.threshold, tags=[c for c in cols if c in raw.columns] or present,
+                              through=res.scores.index.max())
         except Exception as e:  # one failing monitor must not stop the asset
             errors += 1
             per[m.name] = {"error": f"{type(e).__name__}: {e}"[:300]}
     a.last_run = {"at": pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds"), "through": str(raw.index.max()),
-                  "monitors": per, "events": events, "alerts": alerts, "errors": errors}
+                  "monitors": per, "events": n_events, "alerts": alerts, "errors": errors}
     if registry is not None:
         registry.put(a)
-    return _row(a, ran, events, alerts, errors)
+    return _row(a, ran, n_events, alerts, errors)
 
 
 # ---------------------------------------------------------------------------- helpers

@@ -119,6 +119,7 @@ nav:
       - Module stability: reference/stability.md
   - Operations:
       - operations/index.md
+      - Alerts, health and the console: getting-started/operate.md
       - Deployment: how-it-works/deployment.md
   - Project:
       - project/index.md

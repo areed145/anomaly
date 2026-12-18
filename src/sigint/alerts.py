@@ -215,6 +215,9 @@ class KafkaSink:  # pragma: no cover - needs a broker
     def send(self, a: Alert) -> None:
         self.p.send(self.topic, key=a.source.encode(), value=a.to_dict())
 
+    def flush(self, timeout: float | None = None) -> None:
+        self.p.flush(timeout=timeout)
+
 
 class MQTTSink:  # pragma: no cover - needs a broker
     def __init__(self, host: str, topic: str = "sigint/alerts", port: int = 1883, **kw):
@@ -244,3 +247,107 @@ class PIWriteSink:
         ts = a.end if a.transition == "close" else a.start
         self.client.write_value(self.tag_for(a.source, "state"), 0 if a.transition == "close" else 1, ts)
         self.client.write_value(self.tag_for(a.source, "score"), a.peak_score, ts)
+
+
+# ---------------------------------------------------------------------------- sinks from the command line
+def sink_from_url(url: str):
+    """A sink from one string, as ``--sink`` takes it:
+
+    ``log`` · ``jsonl:alerts.jsonl`` (or any path ending ``.jsonl``) · ``https://hooks.example/...`` (JSON) ·
+    ``teams+https://...`` · ``slack+https://...`` · ``mqtt://host:1883/topic`` · ``kafka://host:9092/topic``
+    """
+    from urllib.parse import urlparse
+
+    u = url.strip()
+    if u in ("log", "log:"):
+        return LogSink()
+    if u.startswith("jsonl:"):
+        return JSONLSink(u[len("jsonl:"):])
+    if u.endswith(".jsonl") and "://" not in u:
+        return JSONLSink(u)
+    for style in ("teams", "slack", "json"):
+        if u.startswith(f"{style}+http"):
+            return WebhookSink(u[len(style) + 1:], style=style)
+    if u.startswith(("http://", "https://")):
+        return WebhookSink(u)
+    p = urlparse(u)
+    if p.scheme == "mqtt":
+        return MQTTSink(p.hostname or "localhost", topic=p.path.strip("/") or "sigint/alerts", port=p.port or 1883)
+    if p.scheme == "kafka":
+        return KafkaSink(f"{p.hostname}:{p.port or 9092}", topic=p.path.strip("/") or "sigint-alerts")
+    raise ValueError(f"unknown sink {url!r}: use log, jsonl:PATH, https://..., teams+https://..., slack+https://..., "
+                     "mqtt://host/topic or kafka://host/topic")
+
+
+def load_sinks(urls: list[str] | None = None, path: str | None = None) -> list[tuple[str, Any]]:
+    """``(name, sink)`` pairs from ``--sink`` strings and a YAML file (``sinks: [{name: ..., url: ...}, ...]``,
+    or a plain list of URLs). ``SIGINT_SINKS`` (comma separated) is used when neither is given."""
+    import os
+
+    items: list[tuple[str, str]] = []
+    if path:
+        import yaml
+
+        with open(path) as f:
+            doc = yaml.safe_load(f) or {}
+        for x in (doc.get("sinks", []) if isinstance(doc, dict) else doc):
+            if isinstance(x, str):
+                items.append((x, x))
+            else:
+                items.append((str(x.get("name") or x["url"]), str(x["url"])))
+    items += [(u, u) for u in urls or []]
+    if not items and os.environ.get("SIGINT_SINKS"):
+        items = [(u, u) for u in os.environ["SIGINT_SINKS"].split(",") if u.strip()]
+    return [(name, sink_from_url(url)) for name, url in items]
+
+
+def redact(url: str) -> str:
+    """A sink URL safe to print: webhook paths (which carry the secret) are cut to their host."""
+    from urllib.parse import urlparse
+
+    if "http" not in url:
+        return url
+    pre, _, rest = url.partition("+") if url.split("://")[0].count("+") else ("", "", url)
+    p = urlparse(rest)
+    return f"{pre + '+' if pre else ''}{p.scheme}://{p.hostname}/…" if p.path.strip("/") else url
+
+
+def _short_error(e: Exception, url: str) -> str:
+    """The reason a send failed, without the webhook path (which carries the secret)."""
+    import re
+    from urllib.parse import urlparse
+
+    msg = re.sub(r"with url: \S+", "", str(e))
+    path = urlparse(url.split("+", 1)[-1]).path
+    if path and path != "/":
+        msg = msg.replace(path, "/…")
+    m = re.search(r"(Failed to establish a new connection: \[Errno -?\d+\] [^'\")]+|Tunnel connection failed: "
+                  r"[^'\")]+|Read timed out|\d{3} \w+ Error[^'\")]*)", msg)
+    return f"{type(e).__name__}: {(m.group(1) if m else msg).strip()}"[:200]
+
+
+def sample_alert(source: str = "sigint/sink-test") -> Alert:
+    now = pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds")
+    return Alert(id=f"test-{uuid.uuid4().hex[:8]}", source=source, kind="test", transition="open", severity="low",
+                 start=now, end=None, peak_score=0.0, threshold=None,
+                 message="Test alert from `sigint sinks test`. No action needed.", details={"test": True})
+
+
+def check_sinks(sinks: list[tuple[str, Any]], alert: Alert | None = None) -> list[dict[str, Any]]:
+    """Send one test alert through each sink, returning delivered / failed with the time it took and the error."""
+    import time
+
+    a = alert or sample_alert()
+    out = []
+    for name, sink in sinks:
+        t0 = time.perf_counter()
+        try:
+            sink.send(a)
+            if hasattr(sink, "flush"):
+                sink.flush(10)
+            ok, err = True, ""
+        except Exception as e:
+            ok, err = False, _short_error(e, name)
+        out.append({"sink": redact(name), "type": type(sink).__name__, "delivered": ok,
+                    "ms": round(1000 * (time.perf_counter() - t0), 1), "error": err, "alert_id": a.id})
+    return out

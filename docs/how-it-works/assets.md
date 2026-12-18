@@ -107,6 +107,8 @@ sigint onboard --source "pi+https://pi.example.com/piwebapi?auth=kerberos" --hie
 sigint assets run --source "pi+https://pi.example.com/piwebapi?auth=kerberos"     # once, from cron
 
 sigint assets runs                                  # the run log: duration, events, failed and stale assets
+sigint health --follow 30                           # live status: scheduler, lag, stale and failing assets
+sigint alerts                                       # what the runs found
 ```
 
 | Behaviour | Default | Option |

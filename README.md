@@ -97,6 +97,9 @@ sigint onboard history.csv --hierarchy af.csv    # find assets, check, discover,
 sigint assets list                               # what is monitored, and how
 sigint assets run latest.csv                     # every cycle
 sigint assets schedule --source "adx://cluster.region.kusto.windows.net/db" --every 15min   # or from PI / ADX
+sigint alerts                                    # what fired; `alerts show ID` charts and explains one
+sigint health                                    # is the runner on time; stale, lagging or failing assets
+sigint tui                                       # the same views in a keyboard console
 ```
 
 ## How much configuration does it need?
@@ -118,6 +121,7 @@ Metadata is rarely clean, so check the mapping first with `qc_mapping` (see [Met
 | `state.Monitor` | Resumable, persisted monitoring per series id. Also handles maintenance windows, labels, threshold tuning and drift reports. |
 | `assets` | Asset registry and onboarding: `onboard` finds assets in an extract or AF hierarchy, checks the mapping, discovers each one, picks template or discovered monitors and fits them; `run_assets` feeds new data. CLI: `sigint onboard`, `sigint assets`. |
 | `runner.Runner` | Scheduled runs of registered assets against PI Web API, ADX or a drop folder: per-asset cursor, overlap for late data, retries, catch-up, stale detection and a run log. CLI: `sigint assets schedule`, `sigint assets runs`. |
+| `events.EventLog`, `incidents`, `panels` | Every event the scheduled monitors find, with labels (real, false alarm, expected); explain an event, replay thresholds on history, runner health; terminal panels for each. CLI: `sigint alerts`, `health`, `tune`, `discover`, `sinks test`, `tui`. |
 | `fleet.Fleet` | Fits and runs many monitors across worker processes against one shared store; one failing monitor doesn't stop the run. |
 | `thresholds` | Static, quantile, robust, peaks-over-threshold and `AlertRateThreshold` (the alert budget a fitted pipeline uses by default). |
 | `serialization` | The versioned, pickle-free format for saved detectors and monitor state; `migrate_store` converts older pickled state. |

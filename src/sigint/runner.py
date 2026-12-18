@@ -173,6 +173,7 @@ class RunReport:
     seconds: float
     source: str
     rows: list[dict[str, Any]] = field(default_factory=list)
+    every: str | None = None
 
     @property
     def failed(self) -> list[str]:
@@ -183,7 +184,7 @@ class RunReport:
         return [r["asset"] for r in self.rows if r.get("stale")]
 
     def summary(self) -> dict[str, Any]:
-        return {"started": self.started, "seconds": round(self.seconds, 2), "source": self.source,
+        return {"started": self.started, "seconds": round(self.seconds, 2), "source": self.source, "every": self.every,
                 "assets": len(self.rows), "ran": sum(r.get("ran", 0) > 0 for r in self.rows),
                 "events": sum(r.get("events", 0) for r in self.rows), "failed": self.failed, "stale": self.stale}
 
@@ -205,13 +206,15 @@ class Runner:
     workers:       assets read and run in parallel (threads: the work is mostly waiting on the source).
     include_review: also run assets waiting for review.
     keep_runs:     run-log entries kept.
+    events:        an :class:`~sigint.events.EventLog` to keep every event in (``from_url`` uses the state store's).
+    every:         the cadence, recorded in the run log so ``sigint health`` can tell when a run is overdue.
     """
 
     def __init__(self, registry: AssetRegistry, monitor_store: StateStore, source: Source, overlap: str = "1h",
                  first_lookback: str = "1D", max_window: str = "1D", max_lookback: str = "7D",
                  stale_after: str = "6h", retries: int = 2, backoff: float = 2.0, workers: int = 4,
                  include_review: bool = False, keep_runs: int = 500, run_log: StateStore | None = None,
-                 sleep: Any = time.sleep):
+                 sleep: Any = time.sleep, events: Any = None, every: str | None = None):
         self.registry, self.store, self.source = registry, monitor_store, source
         self.overlap, self.first_lookback = pd.Timedelta(overlap), pd.Timedelta(first_lookback)
         self.max_window, self.max_lookback = pd.Timedelta(max_window), pd.Timedelta(max_lookback)
@@ -220,10 +223,14 @@ class Runner:
         self.include_review, self.keep_runs = include_review, keep_runs
         self.runs = run_log if run_log is not None else MemoryStore()
         self._sleep = sleep
+        self.events, self.every = events, every
 
     @classmethod
-    def from_url(cls, state_url: str | None, source: str | Source, **kw) -> Runner:
+    def from_url(cls, state_url: str | None, source: str | Source, sinks: list | None = None, **kw) -> Runner:
+        from .events import EventLog
+
         src = source_from_url(source) if isinstance(source, str) else source
+        kw.setdefault("events", EventLog.from_url(state_url, sinks=sinks))
         return cls(AssetRegistry.from_url(state_url), make_store(state_url), src,
                    run_log=make_store(state_url, namespace="runs"), **kw)
 
@@ -268,7 +275,7 @@ class Runner:
             if data is None or data.empty or not data.notna().any().any():
                 continue
             data = _utc(data).dropna(how="all")
-            r = run_asset(a, data, self.store)
+            r = run_asset(a, data, self.store, events=self.events)
             row["ran"] = max(row["ran"], r["ran"])  # monitors run, not monitor-windows
             for k in ("events", "alerts", "errors"):
                 row[k] += r[k]
@@ -301,7 +308,8 @@ class Runner:
         else:
             rows = [self.run_asset(i, now) for i in todo]
         rep = RunReport(started=now.isoformat(timespec="seconds"), seconds=time.perf_counter() - t0,
-                        source=getattr(self.source, "name", type(self.source).__name__), rows=rows)
+                        source=getattr(self.source, "name", type(self.source).__name__), rows=rows,
+                        every=self.every)
         self._log(rep)
         return rep
 
@@ -325,6 +333,7 @@ class Runner:
         away by the next one, not by a burst of missed ones. Returns the number of runs made.
         """
         step = pd.Timedelta(every)
+        self.every = every
         stop = stop or threading.Event()
         clock = clock or (lambda: pd.Timestamp.now(tz="UTC"))
         wait = wait or stop.wait

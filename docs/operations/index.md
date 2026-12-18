@@ -1,7 +1,9 @@
 # Operations
 
 Running Sigint for real: how it's deployed, where its state lives, who may call it and how far it scales. The
-details are in [Deployment](../how-it-works/deployment.md); this page is the checklist.
+details are in [Deployment](../how-it-works/deployment.md); this page is the checklist. For the day-to-day views
+(what fired, runner health, tuning, sink checks and the keyboard console), see
+[Alerts, health and the console](../getting-started/operate.md).
 
 ## Deployment
 

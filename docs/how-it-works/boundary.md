@@ -49,5 +49,7 @@ A shorter test: *if the answer would be the same with no history, it isn't Sigin
 | Asset registry | Holds *which monitors watch an asset and how*, keyed by the asset's id. It is not the master list of assets. When an identity service exists, the ids come from it. |
 | Templates | Behavioral expectations for a kind of equipment (derived signals, proxies, fault signatures). Which asset is which kind comes from the identity layer. |
 | Alerts and sinks | Sigint opens, escalates and closes alerts as a state of the signal. Routing to people, acknowledgement and work orders belong downstream. |
+| Event log and labels | Sigint keeps its own events and people's verdicts on them (real, false alarm, expected) as feedback for its thresholds. There is no acknowledge, assign or close-ticket state. |
+| `sigint health`, `alerts`, `tune`, `tui` | Views of Sigint's own state. `tune --apply` changes a monitor's threshold, which is Sigint's output; nothing writes to the plant. |
 | PI / ADX write-back | Writes Sigint's own outputs (scores, flags, estimates) to their own tags or tables. Never writes over measurements or setpoints. |
 | Virtual well tests, deferment, soft sensors, emissions estimates | Sigint, as derived estimates with their evidence. The official figure of record is someone else's. |
