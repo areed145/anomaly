@@ -363,12 +363,18 @@ class CauseModel:
 
 
 def rank_causes(df: pd.DataFrame, start: Any, end: Any, graph: Any = None, target: str | None = None,
-                fit_window: Any = None, lookback: Any = None, max_lag: Any = "1h", **kw) -> pd.DataFrame:
+                fit_window: Any = None, lookback: Any = None, max_lag: Any = "1h", method: str = "cause",
+                **kw) -> pd.DataFrame:
     """One-shot :meth:`CauseModel.rank`, fitted on the stretch before the event.
 
     ``fit_window`` (default 10x the event length, at least 1 day) ends where the lookback starts, so the
     event itself never trains the model. Without a ``graph`` one is learned from that stretch
     (:meth:`CauseModel.learn`). For repeated use, fit a :class:`CauseModel` once on normal data.
+
+    Neither ordering wins everywhere yet (see ``benchmarks/RCA.md``; both sources are Sigint's own simulators),
+    so the result carries both: ``cause_score`` order and ``deviation_rank``, the plain largest-deviation order
+    the console's explain view uses. ``method="largest"`` sorts by ``deviation_rank`` instead. Treat the
+    ranking as a lead to check, not a verdict.
     """
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     dur = max(end - start, pd.Timedelta("10min"))
@@ -376,7 +382,16 @@ def rank_causes(df: pd.DataFrame, start: Any, end: Any, graph: Any = None, targe
     fw = pd.Timedelta(fit_window) if fit_window is not None else max(10 * dur, pd.Timedelta("1D"))
     normal = df[(df.index >= start - look - fw) & (df.index < start - look)]
     model = CauseModel.learn(normal, max_lag=max_lag, **kw) if graph is None else CauseModel(graph, **kw).fit(normal)
-    return model.rank(df, start, end, target=target, lookback=look)
+    out = model.rank(df, start, end, target=target, lookback=look)
+    if len(out):
+        # the plain largest-deviation order beside it: on the built-in scenarios it puts the true cause first more
+        # often (8 of 13 vs 6 of 13), on random process networks far less often (18% vs 79%); show both
+        dev = tag_deviations(df[[c for c in df.columns if c in set(out["tag"])]], start, end, lookback=look)
+        order = {t: i + 1 for i, t in enumerate(dev.sort_values("abs_z", ascending=False)["tag"])} if len(dev) else {}
+        out["deviation_rank"] = [order.get(t) for t in out["tag"]]
+        if method == "largest":
+            out = out.sort_values("deviation_rank", na_position="last").reset_index(drop=True)
+    return out
 
 
 def rank_accuracy(rankings: list[list[str]], causes: list[str | list[str]], k: int = 3) -> dict[str, float]:

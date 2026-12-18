@@ -339,3 +339,21 @@ def test_shadow_over_rest():
     assert rep["points"] > 0 and rep["recommendation"] in ("watch", "promote", "reject")
     assert c.post("/monitors/r/shadow/promote").status_code == 200
     assert c.get("/monitors/r/shadow").json()["status"] == "none"
+
+
+# ---------------------------------------------------------------- root-cause ranking
+
+
+def test_rank_causes_carries_the_largest_deviation_order_too():
+    import warnings
+
+    from sigint.diagnose import rank_causes
+    from sigint.scenarios import SCENARIOS
+
+    warnings.simplefilter("ignore")
+    sc = SCENARIOS["instrument_air"]()
+    e = sc.truth.dropna(subset=["cause"]).iloc[0]
+    df = sc.data.select_dtypes("number")
+    r = rank_causes(df, e.start, e.end, fit_window="3D")
+    assert "deviation_rank" in r and r["deviation_rank"].notna().any()
+    assert rank_causes(df, e.start, e.end, fit_window="3D", method="largest")["tag"].iloc[0] == e.cause
