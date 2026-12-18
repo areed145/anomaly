@@ -57,6 +57,29 @@ The record also lists the **analysis methods** the asset's tags support beyond t
 performance for an ESP with intake, discharge and rate, or loop assessment when discovery found control loops.
 Each method says whether it is ready or which roles it is missing.
 
+### Where the hierarchy comes from
+
+Onboarding takes one table, `element, attribute, tag[, template]`, from whichever provider has it:
+
+| Provider | How |
+|---|---|
+| AF over PI Web API | `--source pi+https://.../piwebapi --root '\\AFSRV\Database'`, or `af=` in the URL; see [Data sources](data-sources.md#the-af-hierarchy) |
+| AF table in ADX | `--source adx://...`; read from the AF table, optionally under `--root` |
+| A CSV export | `--hierarchy af.csv` |
+| Tag names | none: `ESP-01.intake_p` is asset `ESP-01`, attribute `intake_p` |
+
+Sigint reads the hierarchy and never writes it back (see [The boundary](boundary.md)). The longer-term home for it is
+[Lattice](https://github.com/areed145/lattice), the identity and relationship service, which will hold the structure,
+element templates and role mapping, while PI Web API or ADX serve the data.
+
+### Review before fitting
+
+`plan_onboarding()` returns what `onboard()` would do, asset by asset, without fitting or saving: each asset's QC,
+discovery summary, template and planned monitors. `onboard()` then takes `only=` (the assets to onboard) and
+`templates=` (a template per asset, or `""` for none, so the monitors discovery suggests) to apply the decisions.
+The console's onboarding screen is built on these; see
+[Live from PI, set up in the console](../use-cases/32-live-pi-console.md).
+
 ## On the command line
 
 ```bash
@@ -102,7 +125,9 @@ its monitors. `sigint assets run --source` does one run, for cron or a Kubernete
 sigint onboard --source "adx://mycluster.westus.kusto.windows.net/ops?auth=managed_identity" --since 30D
 sigint assets schedule --source "adx://mycluster.westus.kusto.windows.net/ops?auth=managed_identity" --every 15min
 
-# from PI Web API (tags as PI paths in the hierarchy CSV; user and password from SIGINT_PI_USER / _PASSWORD)
+# from PI Web API, the hierarchy read from AF (user and password from SIGINT_PI_USER / _PASSWORD)
+sigint onboard --source "pi+https://pi.example.com/piwebapi?auth=kerberos" --root '\\AFSRV\Permian' --since 30D
+# ...or from an AF export, with tags as PI paths
 sigint onboard --source "pi+https://pi.example.com/piwebapi?auth=kerberos" --hierarchy af.csv --since 30D
 sigint assets run --source "pi+https://pi.example.com/piwebapi?auth=kerberos"     # once, from cron
 

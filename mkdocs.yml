@@ -68,6 +68,7 @@ nav:
   - Getting started:
       - getting-started/index.md
       - Your first monitor: use-cases/01-quickstart.md
+      - Live from PI, set up in the console: use-cases/32-live-pi-console.md
   - Concepts:
       - how-it-works/index.md
       - The boundary: how-it-works/boundary.md

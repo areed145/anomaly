@@ -1,7 +1,8 @@
 """``sigint tui``: a keyboard console over the same panels the commands print.
 
-Four tabs, each a list on top and a detail pane below:
+It opens on a splash of the ``sigint`` banner (any key skips it), then five tabs:
 
+* **Home**: the banner, the site at a glance (assets, runner, events, what needs attention) and the latest events.
 * **Alerts**: events from the event log; the highlighted one is charted and explained below. ``t`` / ``f`` / ``k``
   label it real, false alarm or expected (``u`` clears), ``o`` shows only open events, ``s`` cycles the minimum
   severity.
@@ -9,16 +10,21 @@ Four tabs, each a list on top and a detail pane below:
 * **Assets**: the registry; the highlighted asset's monitors and a sparkline per tag.
 * **Runs**: the run log.
 
-``1``-``4`` switch tabs, the arrow keys move, ``enter`` jumps to the detail pane, ``r`` refreshes, ``?``
-shows the keys and ``q`` quits. Built on `Textual <https://textual.textualize.io>`_ (``pip install
-'sigint-ops[tui]'``); it runs in the terminal, over SSH, with no server.
+``n`` onboards assets (source, review, fit) and ``p`` starts or stops a scheduler inside the console, so a blank
+state can be taken all the way to live monitoring here (see :mod:`sigint.tui_onboard`).
 
-Like the commands, the console reads data and Sigint's own state. Labelling an event is its only write.
+``1``-``5`` switch tabs, the arrow keys move, ``enter`` jumps to the detail pane, ``r`` refreshes, ``?`` shows the
+keys and ``q`` quits. Built on `Textual <https://textual.textualize.io>`_ (``pip install 'sigint-ops[tui]'``); it
+runs in the terminal, over SSH, with no server.
+
+Like the commands, the console reads data and writes only Sigint's own state: labels, and the assets and monitors
+it onboards.
 """
 
 from __future__ import annotations
 
 import io
+import threading
 from typing import Any
 
 from rich.console import Console
@@ -74,10 +80,12 @@ class Panel(Static):
 
 HELP = """[b #4ade80]Keys[/]
 
-  [b]1 2 3 4[/]      Alerts, Health, Assets, Runs
+  [b]1 2 3 4 5[/]    Home, Alerts, Health, Assets, Runs
   [b]↑ ↓ PgUp PgDn[/] move in the list
   [b]enter[/]        jump to the detail pane (tab or esc to come back)
   [b]r[/]            refresh now
+  [b]n[/]            onboard assets: source, review, fit
+  [b]p[/]            start / stop the scheduler (runs in this console)
 
   [b #4ade80]Alerts[/]
   [b]t[/] real   [b]f[/] false alarm   [b]k[/] expected   [b]u[/] clear label
@@ -106,6 +114,35 @@ class HelpScreen(ModalScreen):
         self.dismiss()
 
 
+class SplashScreen(ModalScreen):
+    """The ``sigint`` banner at launch; any key or ``seconds`` later it goes."""
+
+    DEFAULT_CSS = f"""
+    SplashScreen {{ align: center middle; background: {BG}; }}
+    SplashScreen > Static {{ width: auto; height: auto; padding: 1 4; background: {BG}; }}
+    """
+
+    def __init__(self, seconds: float = 2.0):
+        super().__init__()
+        self.seconds = seconds
+
+    def compose(self) -> ComposeResult:
+        from .console import banner
+
+        yield Static(paint(banner(), 100))
+
+    def on_mount(self) -> None:
+        self.set_timer(self.seconds, self._close)
+
+    def _close(self) -> None:
+        if self.is_current:
+            self.dismiss()
+
+    def on_key(self, event) -> None:
+        event.stop()
+        self._close()
+
+
 class SigintTUI(App):
     TITLE = "sigint"
     CSS = f"""
@@ -121,17 +158,20 @@ class SigintTUI(App):
     DataTable > .datatable--cursor {{ background: #1f3a2a; }}
     .detail {{ height: 1fr; border: round {BORDER}; background: {BG}; padding: 0 1; }}
     .detail:focus-within {{ border: round {ACCENT}; }}
-    #health-scroll, #runs-scroll {{ height: 1fr; border: round {BORDER}; padding: 0 1; }}
+    #home-scroll, #health-scroll, #runs-scroll {{ height: 1fr; border: round {BORDER}; padding: 0 1; }}
     #status {{ height: 1; padding: 0 1; background: {PANEL}; color: {DIM_C}; }}
     """
     BINDINGS = [
         Binding("q", "quit", "quit"),
         Binding("question_mark", "help", "keys"),
-        Binding("1", "tab('alerts')", "alerts"),
-        Binding("2", "tab('health')", "health"),
-        Binding("3", "tab('assets')", "assets"),
-        Binding("4", "tab('runs')", "runs"),
+        Binding("1", "tab('home')", "home"),
+        Binding("2", "tab('alerts')", "alerts"),
+        Binding("3", "tab('health')", "health"),
+        Binding("4", "tab('assets')", "assets"),
+        Binding("5", "tab('runs')", "runs"),
         Binding("r", "refresh", "refresh"),
+        Binding("n", "onboard", "onboard"),
+        Binding("p", "scheduler", "schedule"),
         Binding("t", "label('true')", "real", show=False),
         Binding("f", "label('false')", "false alarm", show=False),
         Binding("k", "label('known')", "expected", show=False),
@@ -142,13 +182,16 @@ class SigintTUI(App):
     ]
 
     def __init__(self, state_url: str, file: str | None = None, source: str | None = None, refresh: float = 30.0,
-                 now: Any = None):
+                 now: Any = None, splash: bool = True):
         super().__init__()
         from .assets import AssetRegistry
         from .events import EventLog
         from .state import make_store
 
         self.url, self.file, self.source, self.every, self.now = state_url, file, source, refresh, now
+        self.splash = splash
+        self.last_source, self.last_every = source or "", "15min"
+        self.sched: dict[str, Any] | None = None
         self.registry, self.store, self.event_log = AssetRegistry.from_url(state_url), make_store(state_url), \
             EventLog.from_url(state_url)
         self.events: list = []
@@ -159,21 +202,24 @@ class SigintTUI(App):
     # ------------------------------------------------------------------ layout
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
-        with TabbedContent(initial="alerts", id="tabs"):
-            with TabPane("1 Alerts", id="alerts"):
+        with TabbedContent(initial="home", id="tabs"):
+            with TabPane("1 Home", id="home"):
+                with VerticalScroll(id="home-scroll"):
+                    yield Panel(id="home-panel")
+            with TabPane("2 Alerts", id="alerts"):
                 with Vertical():
                     yield DataTable(id="alerts-table", cursor_type="row", zebra_stripes=False)
                     with VerticalScroll(classes="detail", id="alert-scroll"):
                         yield Panel(id="alert-detail")
-            with TabPane("2 Health", id="health"):
+            with TabPane("3 Health", id="health"):
                 with VerticalScroll(id="health-scroll"):
                     yield Panel(id="health-panel")
-            with TabPane("3 Assets", id="assets"):
+            with TabPane("4 Assets", id="assets"):
                 with Vertical():
                     yield DataTable(id="assets-table", cursor_type="row")
                     with VerticalScroll(classes="detail", id="asset-scroll"):
                         yield Panel(id="asset-detail")
-            with TabPane("4 Runs", id="runs"):
+            with TabPane("5 Runs", id="runs"):
                 with VerticalScroll(id="runs-scroll"):
                     yield Panel(id="runs-panel")
         yield Static(id="status")
@@ -190,7 +236,9 @@ class SigintTUI(App):
         self.action_refresh()
         if self.every:
             self.set_interval(self.every, self.action_refresh)
-        at.focus()
+        self.query_one("#home-scroll").focus()
+        if self.splash:
+            self.push_screen(SplashScreen())
 
     # ------------------------------------------------------------------ data
     def _status(self, msg: str = "") -> None:
@@ -200,17 +248,27 @@ class SigintTUI(App):
         if self.min_sev:
             f.append(f"{self.min_sev}+")
         filt = f"  ·  filter: {', '.join(f)}" if f else ""
-        line = Text.assemble((f"{len(self.events)} events{filt}", ACCENT))
+        line = self._sched_text()
+        line.append("  ·  ", DIM_C)
+        line.append(f"{len(self.events)} events{filt}", ACCENT)
         if msg:
             line.append("  ·  ", DIM_C)
             line.append(msg, DIM_C)
         self.query_one("#status", Static).update(line)
 
+    def check_action(self, action: str, parameters: tuple) -> bool | None:
+        if len(self.screen_stack) > 1 and action not in ("quit",):
+            return False  # the main screen's keys sleep while onboarding or a dialog is open
+        return True
+
     def action_refresh(self) -> None:
+        if len(self.screen_stack) > 1:
+            return
         self._load_alerts()
         self._load_assets()
         self._draw_health()
         self._draw_runs()
+        self._draw_home()
         self._status("t/f/k label  ·  e explain  ·  ? keys")
 
     def _load_alerts(self) -> None:
@@ -262,6 +320,101 @@ class SigintTUI(App):
 
         h = health(self.registry, last_runs(self.url, 40), self.event_log, now=self.now)
         self.query_one("#health-panel", Panel).show(lambda w: health_view(h, width=w))
+
+    def _draw_home(self) -> None:
+        from .incidents import health
+        from .panels import home_view
+        from .runner import last_runs
+
+        h = health(self.registry, last_runs(self.url, 40), self.event_log, now=self.now)
+        recs = self.event_log.all()
+        self.query_one("#home-panel", Panel).show(lambda w: home_view(h, recs, self.url, width=w))
+
+    # ------------------------------------------------------------------ onboarding and scheduling
+    def action_onboard(self) -> None:
+        from .tui_onboard import OnboardScreen
+
+        self.push_screen(OnboardScreen(source=self.last_source), lambda _r: self._back_to_main())
+
+    def _back_to_main(self) -> None:
+        self.sub_title = self.url
+        self.call_after_refresh(self.action_refresh)
+
+    def action_scheduler(self) -> None:
+        if self.sched is not None and self.sched["thread"].is_alive():
+            self.stop_scheduler()
+            return
+        from .tui_onboard import ScheduleScreen
+
+        src = self.last_source
+        if not src:  # an asset onboarded from a historian remembers where
+            refs = [(a.source or {}).get("ref") for a in self.registry.all()]
+            src = next((r[5:] if r.startswith("file:") else r for r in refs if r), "")
+        self.push_screen(ScheduleScreen(src, self.last_every), lambda _r: self._back_to_main())
+
+    def start_scheduler(self, source: str, every: str) -> str | None:
+        """Start the in-console scheduler; returns an error message, or None."""
+        from .runner import Runner
+
+        if not any(a.status == "active" for a in self.registry.all()):
+            return "no active assets yet: press n to onboard some first"
+        try:
+            runner = Runner.from_url(self.url, source, every=every)
+        except Exception as e:
+            return f"can't open {source}: {e.args[0] if e.args else type(e).__name__}"
+        stop = threading.Event()
+
+        def body():
+            try:
+                runner.loop(every=every, stop=stop, on_run=lambda rep: self.call_from_thread(self._on_run, rep))
+            except Exception as e:  # keep the console up; show why it stopped
+                self.call_from_thread(self._sched_failed, f"{type(e).__name__}: {e}")
+
+        th = threading.Thread(target=body, name="sigint-scheduler", daemon=True)
+        self.sched = {"thread": th, "stop": stop, "source": source, "every": every, "runs": 0, "last": None,
+                      "error": None}
+        self.last_source, self.last_every = source, every
+        if not self.source:
+            self.source = source  # for charts
+        th.start()
+        self._status(f"scheduler started: every {every} from {source}")
+        return None
+
+    def stop_scheduler(self) -> None:
+        if self.sched is not None:
+            self.sched["stop"].set()
+            self._status("scheduler stopped")
+
+    def _on_run(self, rep) -> None:
+        if self.sched is None:
+            return
+        self.sched["runs"] += 1
+        self.sched["last"] = rep.summary() if hasattr(rep, "summary") else {}
+        self.action_refresh()
+
+    def _sched_failed(self, msg: str) -> None:
+        if self.sched is not None:
+            self.sched["error"] = msg
+        self._status(f"scheduler stopped: {msg}")
+
+    def _sched_text(self) -> Text:
+        s = self.sched
+        if s is None or not s["thread"].is_alive() or s["stop"].is_set():
+            if s is not None and s.get("error"):
+                return Text("■ scheduler failed  ·  p restart", "#f87171")
+            return Text("○ scheduler off  ·  p start", DIM_C)
+        t = Text(f"● scheduling every {s['every']}", ACCENT)
+        last = s.get("last") or {}
+        t.append(f"  ·  {s['runs']} run{'s' if s['runs'] != 1 else ''}", DIM_C)
+        if last.get("events"):
+            t.append(f"  ·  {last['events']} event{'s' if last['events'] != 1 else ''} last run", "#fbbf24")
+        if last.get("failed"):
+            t.append(f"  ·  {len(last['failed'])} failing", "#f87171")
+        return t
+
+    def on_unmount(self) -> None:
+        if self.sched is not None:  # widgets are gone: just tell the thread to stop
+            self.sched["stop"].set()
 
     def _draw_runs(self) -> None:
         from .console import runs_table
@@ -393,7 +546,7 @@ class SigintTUI(App):
     # ------------------------------------------------------------------ navigation
     def action_tab(self, tab: str) -> None:
         self.query_one("#tabs", TabbedContent).active = tab
-        self.query_one({"alerts": "#alerts-table", "assets": "#assets-table", "health": "#health-scroll",
+        self.query_one({"home": "#home-scroll", "alerts": "#alerts-table", "assets": "#assets-table", "health": "#health-scroll",
                         "runs": "#runs-scroll"}[tab]).focus()
 
     def action_detail(self) -> None:
@@ -405,7 +558,8 @@ class SigintTUI(App):
     @on(TabbedContent.TabActivated)
     def _tab_activated(self, ev: TabbedContent.TabActivated) -> None:
         pane = ev.pane.id if ev.pane is not None else None
-        target = {"alerts": "#alerts-table", "assets": "#assets-table", "health": "#health-scroll",
+        target = {"home": "#home-scroll", "alerts": "#alerts-table", "assets": "#assets-table",
+                  "health": "#health-scroll",
                   "runs": "#runs-scroll"}.get(pane)
         if target and not (self.focused and ev.pane in self.focused.ancestors):
             self.query_one(target).focus()
@@ -422,6 +576,7 @@ class SigintTUI(App):
             self.action_tab(self.query_one("#tabs", TabbedContent).active)
 
 
-def run_tui(state_url: str, file: str | None = None, source: str | None = None, refresh: float = 30.0) -> int:
-    SigintTUI(state_url, file=file, source=source, refresh=refresh).run()
+def run_tui(state_url: str, file: str | None = None, source: str | None = None, refresh: float = 30.0,
+            splash: bool = True) -> int:
+    SigintTUI(state_url, file=file, source=source, refresh=refresh, splash=splash).run()
     return 0

@@ -303,9 +303,11 @@ def asset_view(a) -> Group:
     for c in ("monitor", "source", "detector", "kind", "inputs", "threshold", "status"):
         m.add_column(c, style="sig.accent" if c == "monitor" else "", overflow="fold",
                      justify="right" if c == "threshold" else "left")
+    attr_of = {str(t): str(k) for k, t in (a.tags or {}).items()}  # tag -> its attribute name
     for e in a.monitors:
         cols = e.columns or []
-        inputs = ", ".join(c.split(".", 1)[-1] for c in cols[:4]) + (f" +{len(cols) - 4}" if len(cols) > 4 else "")
+        inputs = ", ".join(attr_of.get(c, c.split(".", 1)[-1]) for c in cols[:4]) + \
+            (f" +{len(cols) - 4}" if len(cols) > 4 else "")
         st = _status(e.status)
         if e.error:
             st.append(f" {e.error[:60]}", "sig.dim")

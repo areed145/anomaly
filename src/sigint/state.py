@@ -420,6 +420,7 @@ class Monitor:
             res.details["events"] = res.events(**p.events)
 
         if len(emit_idx):
+            self._carry_events(res, emit_idx)
             st["watermark"] = emit_idx[-1]
             st["n_processed"] += len(emit_idx)
             # recent inputs + scores for drift checks / threshold tuning
@@ -443,6 +444,38 @@ class Monitor:
         st["tail"] = self._trim(raw, st["watermark"])
         self.save()
         return res
+
+    def _carry_events(self, res: DetectionResult, emit_idx: pd.Index, max_carry: int = 20000) -> None:
+        """Group events across batch edges, so ``min_duration`` and ``merge_gap`` mean the same at any cadence.
+
+        A run of flags still going at the end of one batch is kept (flags and scores) and grouped with the next
+        batch, so an event is found once it lasts ``min_duration`` even when no single batch is that long. Only
+        events that reach into this batch are reported, with ``n_points`` counting this batch's points, so the
+        event log extends an open event rather than counting it twice."""
+        from .utils import is_time_window, to_events
+
+        kw = dict(self.pipeline.events or {})
+        flags = res.any_flag.reindex(emit_idx).fillna(False).astype(bool)
+        cur = pd.DataFrame({"flag": flags.to_numpy(), "score": res.max_score.reindex(emit_idx).to_numpy(dtype=float)},
+                           index=emit_idx)
+        carry = self.state.get("ev_carry")
+        both = cur if carry is None or not len(carry) else pd.concat([carry[carry.index < emit_idx[0]], cur])
+        if carry is not None and len(carry) and both["flag"].any():
+            ev = to_events(both["flag"], both["score"], **kw)
+            ev = ev[pd.to_datetime(ev["end"]) >= emit_idx[0]] if len(ev) else ev
+            if len(ev):
+                new_flags = both["flag"].loc[emit_idx[0]:]
+                ev = ev.assign(n_points=[int(new_flags.loc[max(pd.Timestamp(s), emit_idx[0]):e].sum())
+                                         for s, e in zip(ev["start"], ev["end"])])
+            res.details["events"] = ev.reset_index(drop=True)
+        # keep the flagged run reaching the end (it may still grow), else the last merge_gap of points
+        gap = kw.get("merge_gap")
+        span = pd.Timedelta(gap) if gap is not None and is_time_window(gap) else pd.Timedelta(0)
+        runs = to_events(both["flag"], both["score"], merge_gap=gap)
+        start = both.index[-1] - span
+        if len(runs) and pd.Timestamp(runs["end"].iloc[-1]) >= both.index[-1] - span:
+            start = min(start, pd.Timestamp(runs["start"].iloc[-1]))
+        self.state["ev_carry"] = both.loc[start:].iloc[-max_carry:]
 
     def _trim(self, raw: pd.DataFrame, wm: Any) -> pd.DataFrame:
         lb = self.state["lookback"]

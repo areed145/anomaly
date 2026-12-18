@@ -187,11 +187,12 @@ def add_parsers(sub, fmt, state_help: str, src_help: str) -> None:
     st.add_argument("--width", type=int, default=None, help=argparse.SUPPRESS)
 
     tu = sub.add_parser("tui", help="keyboard console: alerts, event charts, health and assets in one screen",
-                        epilog="Keys: 1-4 switch tabs, arrows move, enter opens, t/f/k label, r refresh, ? help, q quit."
+                        epilog="Keys: 1-5 switch tabs, arrows move, enter opens, t/f/k label, r refresh, ? help, q quit."
                                " Needs `pip install sigint-ops[tui]`.")
     tu.add_argument("--state", default=None, help=state_help)
     data_opts(tu)
     tu.add_argument("--refresh", type=float, default=30.0, help="seconds between automatic refreshes (default 30)")
+    tu.add_argument("--no-splash", action="store_true", help="skip the banner at launch")
 
 
 # ---------------------------------------------------------------------------- commands
@@ -472,4 +473,5 @@ def tui_cmd(a) -> int:
 
         console.print(f"[sig.bad]the keyboard console needs Textual:[/] pip install 'sigint-ops[tui]'  ({e})")
         return 1
-    return run_tui(_state_url(a.state), file=a.file, source=a.source, refresh=a.refresh)
+    return run_tui(_state_url(a.state), file=a.file, source=a.source, refresh=a.refresh,
+                   splash=not a.no_splash)

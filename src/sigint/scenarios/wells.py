@@ -89,8 +89,13 @@ def well_decline(years: float = 4, seed: int = 2, start: str = "2023-01-01") -> 
 
 
 # ====================================================================== ESP wells
+ESP_SCHEDULE = {"esp01_hz_increase": (20, 20.05), "esp03_shutin": (50, 51.5), "esp04_pump_wear": (30, 90),
+                "esp02_gas_interference": (40, 48), "esp06_tubing_leak": (60, 60.3), "esp07_motor_cooling": (70, 71),
+                "esp08_frozen_gauge": (55, 63)}
+
+
 def esp_wells(n_wells: int = 8, days_: float = 90, freq: str = "15min", seed: int = 3,
-              start: str = "2026-01-01") -> Scenario:
+              start: str = "2026-01-01", schedule: dict[str, tuple[float, float]] | None = None) -> Scenario:
     """A pad of ESP wells (VSD frequency, amps, intake/discharge pressure, motor/intake temperature,
     vibration, tubing pressure, rate) at 15-min SCADA resolution with gaps.
 
@@ -98,7 +103,11 @@ def esp_wells(n_wells: int = 8, days_: float = 90, freq: str = "15min", seed: in
     ESP-06 tubing leak (fault), ESP-07 motor cooling loss (fault), ESP-08 frozen
     intake gauge (data), ESP-01 frequency increase and ESP-03 shut-in/restart
     (operational). Training-safe period: the first 25 days.
+
+    ``schedule`` moves events: ``{name: (start_day, end_day)}`` with names from ``ESP_SCHEDULE`` (the defaults).
+    For a ramp (wear, leak, cooling, the frequency change) the pair is the ramp; the fault then persists.
     """
+    sch = {**ESP_SCHEDULE, "esp04_pump_wear": (30, days_), **(schedule or {})}
     rng = np.random.default_rng(seed)
     idx = pd.date_range(start, periods=int(pd.Timedelta(days=days_) / pd.Timedelta(freq)), freq=freq)
     n, d = len(idx), days(idx)
@@ -113,32 +122,36 @@ def esp_wells(n_wells: int = 8, days_: float = 90, freq: str = "15min", seed: in
         hz = np.full(n, rng.uniform(52, 58))
         on = np.ones(n)
         if w == 1:
-            hz = hz + 4 * ramp(d, 20, 20.05)
-            tr.add("esp01_hz_increase", "operational", "setpoint", [f"{name}.frequency"], at(20), at(20.05),
+            a_, b_ = sch["esp01_hz_increase"]
+            hz = hz + 4 * ramp(d, a_, b_)
+            tr.add("esp01_hz_increase", "operational", "setpoint", [f"{name}.frequency"], at(a_), at(b_),
                    "ESP-01 VSD frequency raised 4 Hz (optimisation).")
         if w == 3:
-            on = 1 - window(d, 50, 51.5)
-            tr.add("esp03_shutin", "operational", "shutdown", [f"{name}.frequency"], at(50), at(51.5),
-                   "ESP-03 shut in for 1.5 days (flowline work) and restarted.")
+            a_, b_ = sch["esp03_shutin"]
+            on = 1 - window(d, a_, b_)
+            tr.add("esp03_shutin", "operational", "shutdown", [f"{name}.frequency"], at(a_), at(b_),
+                   "ESP-03 shut in (flowline work) and restarted.")
         hz = hz * on + ar1(n, 0.5, 0.05, rng) * on
         res_p = 1800 - 2.2 * d + ar1(n, 0.999, 8, rng)  # reservoir depletion
         pi = rng.uniform(1.4, 2.2)  # bbl/d/psi
-        wear = ramp(d, 30, days_) if w == 4 else 0 * d
+        wear = ramp(d, *sch["esp04_pump_wear"]) if w == 4 else 0 * d
         if w == 4:
             tr.add("esp04_pump_wear", "fault", "pump_wear", [f"{name}.rate", f"{name}.motor_amps", f"{name}.intake_p"],
-                   at(30), at(days_), "ESP-04 stage wear: less head per Hz, rate falls, intake pressure rises.")
+                   at(sch["esp04_pump_wear"][0]), at(days_),
+                   "ESP-04 stage wear: less head per Hz, rate falls, intake pressure rises.")
         head_factor = (hz / 60) ** 2 * (1 - 0.25 * wear)
         rate = np.clip(pi * (res_p - 450 / np.maximum(head_factor, 0.1)) * 0.6, 0, None) * on
         intake_p = (res_p - rate / pi) * on + (1 - on) * res_p * 0.95
-        gas = window(d, 40, 48) if w == 2 else 0 * d
+        gas = window(d, *sch["esp02_gas_interference"]) if w == 2 else 0 * d
         if w == 2:
             tr.add("esp02_gas_interference", "fault", "gas_interference",
-                   [f"{name}.motor_amps", f"{name}.intake_p", f"{name}.rate"], at(40), at(48),
+                   [f"{name}.motor_amps", f"{name}.intake_p", f"{name}.rate"],
+                   at(sch["esp02_gas_interference"][0]), at(sch["esp02_gas_interference"][1]),
                    "ESP-02 gas interference: erratic low amps, intake pressure dips, rate drops.")
-        leak = ramp(d, 60, 60.3) if w == 6 else 0 * d
+        leak = ramp(d, *sch["esp06_tubing_leak"]) if w == 6 else 0 * d
         if w == 6:
             tr.add("esp06_tubing_leak", "fault", "tubing_leak", [f"{name}.discharge_p", f"{name}.rate",
-                                                                f"{name}.tubing_p"], at(60), at(days_),
+                                                                f"{name}.tubing_p"], at(sch["esp06_tubing_leak"][0]), at(days_),
                    "ESP-06 tubing leak: discharge and tubing pressure fall, surface rate drops; amps fall slightly.")
         cyc = np.sin(2 * np.pi * d * 24 / 1.3) * rng.normal(1, 0.3, n)  # gas slugging, ~1.3 h period
         amps = (32 + 0.9 * (hz - 50) + 0.012 * rate * (1 + 0.15 * wear) - 4 * leak) * on
@@ -147,17 +160,19 @@ def esp_wells(n_wells: int = 8, days_: float = 90, freq: str = "15min", seed: in
         rate = rate * (1 - 0.35 * gas) * (1 - 0.45 * leak)
         discharge_p = (intake_p + 3000 * head_factor) * on * (1 - 0.18 * leak) + ar1(n, 0.9, 10, rng)
         tubing_p = (180 + 0.05 * rate) * (1 - 0.4 * leak) + ar1(n, 0.9, 3, rng)
-        cooling = ramp(d, 70, 71) if w == 7 else 0 * d
+        cooling = ramp(d, *sch["esp07_motor_cooling"]) if w == 7 else 0 * d
         if w == 7:
-            tr.add("esp07_motor_cooling", "fault", "motor_cooling", [f"{name}.motor_t"], at(70), at(days_),
+            tr.add("esp07_motor_cooling", "fault", "motor_cooling", [f"{name}.motor_t"],
+                   at(sch["esp07_motor_cooling"][0]), at(days_),
                    "ESP-07 motor cooling loss (scale / low fluid velocity past motor): motor temperature climbs.")
         intake_t = 175 + ar1(n, 0.99, 0.5, rng)
         motor_t = (intake_t + 35 + 0.4 * (amps - 30) + 45 * cooling) * on + (1 - on) * intake_t + ar1(n, 0.95, 0.7, rng)
         vib = (0.6 + 0.08 * wear + 0.15 * gas * np.abs(cyc)) * on + np.abs(ar1(n, 0.6, 0.04, rng))
         if w == 8:
-            m = window(d, 55, 63) > 0
+            a_, b_ = sch["esp08_frozen_gauge"]
+            m = window(d, a_, b_) > 0
             intake_p = stuck(intake_p, m)
-            tr.add("esp08_frozen_gauge", "data", "stuck_sensor", [f"{name}.intake_p"], at(55), at(63),
+            tr.add("esp08_frozen_gauge", "data", "stuck_sensor", [f"{name}.intake_p"], at(a_), at(b_),
                    "ESP-08 downhole intake gauge frozen (communication fault).")
         rate_meas = rate * np.exp(ar1(n, 0.5, 0.03, rng))
         for tag, v in {"frequency": hz, "motor_amps": amps, "intake_p": intake_p, "discharge_p": discharge_p,

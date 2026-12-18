@@ -21,6 +21,10 @@ It is a Python library first, with the same functions exposed as a REST service,
 * **Operations tooling.** Alarm hygiene (ISA-18.2 KPIs, deadband/delay studies), control-loop performance
   (oscillation, stiction, saturation, Harris index), asset templates, root-cause hints (optionally narrated by Claude),
   and alerts to webhooks, Kafka, MQTT, JSONL or back to PI.
+* **From an empty console to live monitoring.** `sigint tui` onboards from a historian and AF (read the tree, review
+  what discovery and the templates propose, fit) and runs the scheduler, all from the keyboard. A PI Web API simulator
+  (AF and data archive) and a live ESP pad with injected faults let you try it end to end:
+  [Live from PI, set up in the console](https://areed145.github.io/sigint/use-cases/32-live-pi-console/).
 * **Little configuration.** `discover()` works out tag kinds, control loops, lead/lag structure, process units, key
   variables, first-order-plus-dead-time (FOPDT) models and when the equipment is running, then suggests monitors.
   `qc_mapping()` checks an AF/tag mapping against the data before you trust it.
@@ -99,7 +103,7 @@ sigint assets run latest.csv                     # every cycle
 sigint assets schedule --source "adx://cluster.region.kusto.windows.net/db" --every 15min   # or from PI / ADX
 sigint alerts                                    # what fired; `alerts show ID` charts and explains one
 sigint health                                    # is the runner on time; stale, lagging or failing assets
-sigint tui                                       # the same views in a keyboard console
+sigint tui                                       # the same views in a keyboard console; n onboards, p schedules
 ```
 
 ## How much configuration does it need?

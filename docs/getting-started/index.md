@@ -53,6 +53,10 @@ pip install -e ".[service,mcp]"
 5. When it looks useful, follow [Your first monitor](../use-cases/01-quickstart.md) to keep state between runs, and
    [Deployment](../how-it-works/deployment.md) to schedule it.
 
+Or see the whole loop at once: [Live from PI, set up in the console](../use-cases/32-live-pi-console.md) starts
+`sigint tui` on an empty state, reads a (simulated) PI Web API server's AF hierarchy, onboards and schedules a pad of
+wells from the console, and shows the injected faults arriving.
+
 ## How much do you need to configure?
 
 Very little to start. A monitor needs a table of timestamps and tags. Everything else improves the result:

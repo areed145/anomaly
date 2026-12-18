@@ -397,6 +397,82 @@ def health_view(h: dict, width: int = 120) -> Group:
     return Group(*parts)
 
 
+# ---------------------------------------------------------------------------- home
+def home_view(h: dict, recs: list, state_url: str = "", width: int = 120, latest: int = 6) -> Group:
+    """The console's front page: the banner, then the site at a glance (assets, runner, events) and the latest
+    events. ``h`` is :func:`sigint.incidents.health`, ``recs`` the event log's records (any order)."""
+    from .console import banner
+
+    s = h["scheduler"]
+    assets = h["assets"]
+    now = h["now"]
+    g = Table.grid(padding=(0, 2))
+    g.add_column(style="sig.dim", no_wrap=True)
+    g.add_column()
+    if state_url:
+        g.add_row("state", Text(state_url, "sig.key"))
+    by_status: dict[str, int] = {}
+    for a in assets:
+        by_status[a["status"]] = by_status.get(a["status"], 0) + 1
+    fitted, total = sum(a["fitted"] for a in assets), sum(a["monitors"] for a in assets)
+    line = Text.assemble((f"{len(assets)}", "sig.key"), (" registered", "sig.dim"))
+    for st in ("active", "review", "paused"):
+        if by_status.get(st):
+            line.append("  ·  ", "sig.dim")
+            line.append(f"{by_status[st]} {st}", {"active": "sig.ok", "review": "sig.warn"}.get(st, "sig.dim"))
+    line.append("  ·  ", "sig.dim")
+    line.append(f"{fitted}/{total} monitors fitted", "sig.bad" if fitted < total else "sig.dim")
+    g.add_row("assets", line if assets else Text("none yet: press n to onboard (or run `sigint onboard`)", "sig.warn"))
+    if s.get("last"):
+        overdue = s.get("missed", 0) > 0
+        g.add_row("runner", Text.assemble((s["state"], "sig.bad" if overdue else "sig.ok"),
+                                          ("  ·  every ", "sig.dim"),
+                                          (_duration(s["every"]) if s.get("every") is not None else "–", "sig.key"),
+                                          ("  ·  last run ", "sig.dim"), (_ago(s["age"]), "sig.key"),
+                                          ("  ·  from ", "sig.dim"), (str(s.get("source") or "–"), "sig.key")))
+    else:
+        g.add_row("runner", Text("no runs logged yet: press p to schedule (or run `sigint assets schedule`)",
+                                  "sig.warn"))
+    if assets:
+        health_line = Text()
+        for state in ("ok", "stale", "read failing", "monitor errors", "waiting for data", "paused"):
+            if h["counts"].get(state):
+                if health_line:
+                    health_line.append("  ·  ", "sig.dim")
+                health_line.append(f"{h['counts'][state]} {state}", STATE_STYLE.get(state, ""))
+        g.add_row("health", health_line)
+    day = now - pd.Timedelta("1D")
+    open_ = [r for r in recs if r.open]
+    recent = [r for r in recs if (_ts(r.end) or now) >= day]
+    ev = Text.assemble((f"{len(recs)}", "sig.key"), (" in the log", "sig.dim"), ("  ·  ", "sig.dim"),
+                       (f"{len(open_)} open", "sig.alert" if open_ else "sig.dim"), ("  ·  ", "sig.dim"),
+                       (f"{len(recent)} in the last 24h", "sig.key" if recent else "sig.dim"))
+    hi = sum(r.severity == "high" for r in open_)
+    if hi:
+        ev.append("  ·  ", "sig.dim")
+        ev.append(f"{hi} high and open", "sig.alert")
+    g.add_row("events", ev)
+    attention = [a for a in assets if a["state"] not in ("ok", "paused")]
+    if attention:
+        g.add_row("attention", Text(",  ".join(f"{a['asset']} {a['state']}" for a in attention[:8])
+                                    + ("  …" if len(attention) > 8 else ""), "sig.warn"))
+    parts: list[Any] = [banner(), Rule(style=DIM), g, Text("")]
+    newest = sorted(recs, key=lambda r: (_ts(r.start) or now), reverse=True)[:latest]
+    if newest:
+        t = Table(header_style="sig.key", border_style=DIM, title="Latest events", title_style="sig.title",
+                  title_justify="left", box=None, padding=(0, 2, 0, 0))
+        for c in ("id", "asset", "monitor", "severity", "start", "lasted", "state", "label"):
+            t.add_column(c, no_wrap=True)
+        for r in newest:
+            t.add_row(Text(r.id[:7], "sig.accent"), r.asset, r.monitor, severity(r.severity), _when(r.start),
+                      _duration(r.duration), Text("open", "sig.alert") if r.open else Text("closed", "sig.dim"),
+                      label_text(r.label))
+        parts.append(t)
+    parts.append(Text("\nn onboard  ·  p schedule  ·  2 alerts  ·  3 health  ·  4 assets  ·  5 runs  ·  ? keys  ·  "
+                      "q quit", "sig.dim"))
+    return Group(*parts)
+
+
 # ---------------------------------------------------------------------------- tuning
 def tune_view(bt, width: int = 110) -> Group:
     """A threshold sweep on history: alerts per day, time in alarm and labelled hits for each threshold, with the

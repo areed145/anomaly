@@ -56,18 +56,15 @@ def _assets_cmd(a) -> int:
         if bool(a.file) == bool(a.source):
             console.print("[sig.bad]give a file or --source, not both[/]")
             return 1
-        hier = pd.read_csv(a.hierarchy) if a.hierarchy else None
+        hier = pd.read_csv(a.hierarchy) if a.hierarchy and not a.hierarchy.startswith("\\\\") else None
         if a.source:
-            from .runner import read_history, source_from_url
+            from .runner import onboarding_history
 
-            src = source_from_url(a.source)
-            if hier is None and hasattr(src, "hierarchy"):
-                hier = src.hierarchy(a.root)
-            if hier is None:
-                console.print("[sig.bad]this source has no AF table: pass --hierarchy with the tags to onboard[/]")
+            try:
+                df, hier, ref = onboarding_history(a.source, a.hierarchy or None, since=a.since, root=a.root)
+            except ValueError as e:
+                console.print(f"[sig.bad]{e}[/]")
                 return 1
-            df = read_history(src, list(hier["tag"].astype(str).unique()), since=a.since)
-            ref = {"kind": "historian", "ref": src.name}
         else:
             df = read_timeseries(a.file)
             ref = {"kind": "file", "ref": a.file}
@@ -292,7 +289,8 @@ def build_parser() -> argparse.ArgumentParser:
     o.add_argument("file", nargs="?", help="CSV/Parquet history, one column per tag (or use --source)")
     o.add_argument("--source", help=src_help + "; tags come from --hierarchy or the ADX AF table")
     o.add_argument("--since", default="30D", help="with --source: history to read and fit on (default 30D)")
-    o.add_argument("--root", help="with an ADX source: only AF elements under this path")
+    o.add_argument("--root", help="with a PI Web API or ADX source: the AF database or element to onboard "
+                                  "(\\\\server\\database[\\element...])")
     o.add_argument("--hierarchy", help="AF-style mapping CSV with element, attribute, tag[, template] columns")
     o.add_argument("--sep", help="tag-name separator between asset and attribute (default: detected)")
     o.add_argument("--asset", help="treat the whole file as this one asset")

@@ -95,16 +95,20 @@ class FileSource:
 class PISource:
     """PI Web API: raw recorded values, tags given as PI point or AF attribute paths."""
 
-    def __init__(self, client: Any = None, base_url: str | None = None, **client_kw):
+    def __init__(self, client: Any = None, base_url: str | None = None, af: str | None = None, **client_kw):
         if client is None:
             from .connectors.pi_webapi import PIWebAPIClient
 
             client = PIWebAPIClient(base_url, **client_kw)
-        self.client = client
+        self.client, self.af = client, af
         self.name = f"pi:{getattr(client, 'base', base_url)}"
 
     def read(self, tags, start, end):
         return _utc(self.client.recorded_frame(list(tags), start=start, end=end))
+
+    def hierarchy(self, root: str | None = None) -> pd.DataFrame:
+        """The AF element tree under ``root`` (``\\\\server\\database[\\element...]``, default the URL's ``af``)."""
+        return self.client.af_hierarchy(root or self.af)
 
 
 class KustoTimeSeries:
@@ -133,7 +137,8 @@ def source_from_url(url: str) -> Source:
     """Build a source from a URL.
 
     * ``pi+https://server/piwebapi?auth=kerberos`` (``auth`` = kerberos, ntlm or basic; ``verify=false``;
-      user and password from ``SIGINT_PI_USER`` / ``SIGINT_PI_PASSWORD``)
+      user and password from ``SIGINT_PI_USER`` / ``SIGINT_PI_PASSWORD``; ``af=\\\\server\\database`` for the AF
+      hierarchy to onboard from)
     * ``adx://cluster.region.kusto.windows.net/database?auth=managed_identity&interval=1m`` (also
       ``table``, ``time``, ``tag``, ``value`` columns of the time-series table)
     * ``file:///path/to/export.csv`` or a plain path to a file or directory
@@ -144,7 +149,7 @@ def source_from_url(url: str) -> Source:
     q = {k: v[-1] for k, v in parse_qs(u.query).items()}
     if u.scheme.startswith("pi+"):
         base = f"{u.scheme[3:]}://{u.netloc}{u.path}"
-        kw: dict[str, Any] = {"auth": q.get("auth")}
+        kw: dict[str, Any] = {"auth": q.get("auth"), "af": q.get("af")}
         if q.get("verify", "").lower() in ("0", "false", "no"):
             kw["verify"] = False
         if os.environ.get("SIGINT_PI_USER"):
@@ -367,6 +372,29 @@ def read_history(source: Source, tags: list[str], since: str = "30D", until: Any
         return pd.DataFrame(columns=list(tags))
     d = pd.concat(parts).sort_index()
     return d[~d.index.duplicated(keep="last")]
+
+
+def onboarding_history(source: str, hierarchy: str | pd.DataFrame | None = None, since: str = "30D",
+                       root: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame | None, dict[str, Any]]:
+    """History to onboard from: ``(data, hierarchy, source_ref)``.
+
+    The tags come from ``hierarchy`` (an AF-style CSV path or frame), else the source's own AF (PI Web API, ADX)
+    under ``root``. A hierarchy given as an AF path (``\\\\server\\database[\\element...]``) is taken as ``root``.
+    A file or folder source without either gives every column it has, and assets are found from the tag names."""
+    if isinstance(hierarchy, str) and hierarchy.startswith("\\\\"):
+        hierarchy, root = None, hierarchy
+    hier = pd.read_csv(hierarchy) if isinstance(hierarchy, (str, Path)) and str(hierarchy) else hierarchy
+    src = source_from_url(source)
+    if hier is None and hasattr(src, "hierarchy"):
+        hier = src.hierarchy(root)
+    if hier is not None:
+        df = read_history(src, list(hier["tag"].astype(str).unique()), since=since)
+    elif isinstance(src, FileSource):
+        d = _utc(src._load())
+        df = d.loc[d.index >= (d.index.max() - pd.Timedelta(since))] if len(d) else d
+    else:
+        raise ValueError("this source has no AF table: give an AF hierarchy CSV with the tags to onboard")
+    return df, hier, {"kind": "historian", "ref": src.name}
 
 
 def last_runs(state_url: str | None, n: int = 20) -> list[dict[str, Any]]:

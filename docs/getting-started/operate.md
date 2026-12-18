@@ -168,6 +168,11 @@ separated) is used when neither is given.
 `sigint tui` shows these views in one full-screen console in the terminal. It works over SSH and needs no server or
 browser. Install it with `pip install 'sigint-ops[tui]'` (built on [Textual](https://textual.textualize.io)).
 
+It opens on the `sigint` banner for a moment (any key skips it; `--no-splash` turns it off), then on **Home**: the
+banner again, the site at a glance (assets, runner, health, events, what needs attention) and the latest events.
+
+![sigint tui: home](../assets/cli/tui-home.svg)
+
 ![sigint tui: alerts](../assets/cli/tui-alerts.svg)
 
 The **Alerts** tab lists events on top. Moving the cursor charts and explains the highlighted event below; the
@@ -182,13 +187,15 @@ the highlighted asset's monitors and a sparkline per tag. **Runs** is the run lo
 
 | Key | Does |
 |---|---|
-| `1` `2` `3` `4` | Alerts, Health, Assets, Runs |
+| `1` `2` `3` `4` `5` | Home, Alerts, Health, Assets, Runs |
 | `↑` `↓` `PgUp` `PgDn` | Move in the list |
 | `enter` | Jump to the detail pane (`esc` or `tab` to come back) |
 | `t` `f` `k` `u` | Label the highlighted event real, false alarm or expected, or clear the label |
 | `o` | Only open events |
 | `s` | Minimum severity: any, medium, high |
 | `r` | Refresh now |
+| `n` | Onboard assets: source, review, fit |
+| `p` | Start or stop the scheduler inside the console |
 | `?` | The keys |
 | `q` | Quit |
 
@@ -199,6 +206,34 @@ sigint tui                                             # state from SIGINT_STATE
 sigint tui --state sqlite:///site.db --source "pi+https://pi.example.com/piwebapi?auth=kerberos"
 ```
 
-As with the commands, the console only reads data and Sigint's own state. Labelling an event is the only thing it
-writes. From Python, every view is a function in `sigint.panels` that returns a rich renderable, so it prints in a
+### Starting from nothing
+
+The console can take an empty state all the way to live monitoring. Press `n` to onboard:
+
+1. **Source.** A PI Web API or ADX URL, a file or a folder; the AF database to read the hierarchy from
+   (`\\server\database`, PI Web API) or a hierarchy CSV (element, attribute, tag[, template]; optional for an ADX
+   AF table or tags named `ASSET.attribute`); and how much history to learn from.
+2. **Review.** Every asset found, with the template it matched or "discovered" when none fits, its mapping-QC
+   issues and what discovery made of it (tag kinds, loops, running condition). `space` leaves an asset out; `t`
+   cycles its template through the other templates that fit and "discovered". Nothing is fitted or saved yet.
+3. **Fit.** The ticked assets are fitted and registered, then `p` asks for a source and cadence and starts the
+   scheduler.
+
+The scheduler runs inside the console and stops when you quit; the status line shows it. For production, run
+`sigint assets schedule` as a service and use the console to watch it.
+
+`examples/32_live_feed.py` makes a live ESP pad to try this on, behind a simulated PI Web API with an AF database,
+and injects faults a few minutes in. [Live from PI, set up in the console](../use-cases/32-live-pi-console.md) walks
+through it with screenshots of each step.
+
+```bash
+python examples/32_live_feed.py setup live/
+python examples/32_live_feed.py serve live/      # PI Web API at http://127.0.0.1:8440/piwebapi
+sigint tui --state sqlite:///live/state.db      # n: source pi+http://127.0.0.1:8440/piwebapi, AF \\SIGINT-AF\Demo
+```
+
+![Onboarding in the console: review the plan](../assets/cli/live-onboard-review-roles.svg)
+
+As with the commands, the console reads data and writes only Sigint's own state: labels, and the assets and
+monitors it onboards. From Python, every view is a function in `sigint.panels` that returns a rich renderable, so it prints in a
 notebook with `console.print(...)`.
