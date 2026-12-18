@@ -157,7 +157,7 @@ def console(work: Path):
             await pilot.pause(1.5)
             _save(app, "console-home")
             await pilot.press("2", "s")  # medium and up
-            await _until(pilot, lambda: bool(app._explained))
+            await _until(pilot, lambda: bool(app.ops._explained))
             await pilot.pause(0.8)
             _save(app, "console-alerts")
             for name, key in (("console-health", "3"), ("console-assets", "4"), ("console-runs", "5")):
@@ -197,10 +197,10 @@ def console(work: Path):
             await pilot.pause(0.8)
             _save(app, "explore-profile")
             await pilot.press("4")
-            mons = [m.name for m in scr._monitors()]
+            mons = [m.name for m in app.ops._monitors(scr.target)]
             for _ in range(mons.index("process_pca") if "process_pca" in mons else 0):
                 await pilot.press("n")
-            await _until(pilot, lambda: scr.tune_i in scr._tune)
+            await _until(pilot, lambda: scr.tune_i in scr._tune and "tune" in scr.drawn)
             await pilot.pause(0.5)
             _save(app, "explore-tune")
 
@@ -213,13 +213,32 @@ def console(work: Path):
             scr = app.screen
             await _until(pilot, lambda: scr.data is not None)
             await pilot.press("3")
-            await _until(pilot, lambda: scr._pm is not None)
+            await _until(pilot, lambda: "discover" in scr.drawn)
             await pilot.pause(1.0)
             _save(app, "explore-discover")
+
+    async def connected():
+        from sigint.headless import build
+        from sigint.ops import RemoteOps
+
+        os.chdir(work)
+        h = build("sqlite:///sigint_state.db", file="esp.csv")
+        base, server = _serve(h.app, 8441)
+        base = base.removesuffix("/piwebapi")
+        try:
+            app = SigintTUI(ops=RemoteOps(base), refresh=0, splash=False)
+            async with app.run_test(size=(140, 46)) as pilot:
+                await pilot.press("2")
+                await _until(pilot, lambda: bool(app.events))
+                await pilot.pause(2.0)
+                _save(app, "console-connect")
+        finally:
+            server.should_exit = True
 
     asyncio.run(tabs())
     asyncio.run(explore_asset())
     asyncio.run(explore_file())
+    asyncio.run(connected())
 
 
 def ui(work: Path):
@@ -366,7 +385,7 @@ def live(work: Path, replay: str = "90min"):
                 await pilot.pause(1.0)
                 save(app, "live-home")
                 await pilot.press("2")
-                await until(pilot, lambda: bool(app._explained))
+                await until(pilot, lambda: bool(app.ops._explained))
                 await pilot.pause(1.0)
                 save(app, "live-alerts")
                 await pilot.press("3")

@@ -65,7 +65,33 @@ def rest():
                 out += [f"Wraps `{ENDPOINTS[key]['wraps']}`.", ""]
             out += [body.strip(), ""]
     out += ["The websocket `/monitors/{series_id}/ws` streams samples in and scores out for streaming detectors.", ""]
+    out += _ops_section()
     (REF / "rest.md").write_text("\n".join(out) + "\n")
+
+
+def _ops_section() -> list[str]:
+    """The ``/ops`` operations API that ``sigint serve`` adds: the console's calls, as JSON."""
+    import tempfile
+
+    from sigint.headless import build
+
+    with tempfile.TemporaryDirectory() as tmp:
+        spec = build(f"sqlite:///{tmp}/s.db").app.openapi()
+    out = ["## Operations (`/ops`)", "",
+           "`sigint serve` adds the operations API: the same calls the console makes, as JSON, for scripts and CI, and "
+           "for the console itself with `sigint --connect URL`. Each route is one method of `sigint.ops.Ops`, the "
+           "layer the console and the diagnostics UI draw from, so all three read the same state the same way. "
+           "Onboarding runs as a background job: `POST /ops/onboard` returns `{\"job\": id}`; poll `GET /ops/jobs/{id}` "
+           "until `state` is `done` (the result is in `result`) or `failed` (`error`). Errors are 404 for an unknown "
+           "asset, event, job or view, 409 when there is nothing to act on (no data, an expired plan) and 422 for a bad "
+           "value. See [scripting](../getting-started/cli.md#scripts-and-ci).", "",
+           "| Method | Path | What it does |", "|---|---|---|"]
+    for path, methods in spec["paths"].items():
+        if not path.startswith("/ops/"):
+            continue
+        for method, op in methods.items():
+            out.append(f"| `{method.upper()}` | `{path}` | {_cell(op.get('summary', ''))} |")
+    return out + [""]
 
 
 def templates():

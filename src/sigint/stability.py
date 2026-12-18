@@ -71,6 +71,8 @@ STABILITY: dict[str, tuple[str, str]] = {
     "service.mcp_server": (BETA, "MCP tool set may change"),
     "cli": (BETA, "`sigint` opens the console; `sigint serve` and `sigint mcp` run headless"),
     "headless": (BETA, "new: `sigint serve` with the scheduler and the diagnostics UI"),
+    "ops": (BETA, "new: one operations layer for the console, /ops and the diagnostics UI"),
+    "service.ops_api": (BETA, "new: /ops JSON API for scripts, CI and `sigint --connect`"),
     "service.ui": (EXPERIMENTAL, "new: read-only diagnostics UI at /ui; pages may change"),
     "console": (BETA, "terminal styling for the console; output layout may change"),
     "termplot": (BETA, "terminal charts for the console; output layout may change"),

@@ -1,9 +1,9 @@
 """The diagnostics UI: ``sigint serve --ui`` serves it at ``/ui``.
 
 A small, read-only window onto a headless Sigint, for an engineer checking on it from a browser: what is monitored,
-what fired and why, whether the scheduler is keeping up. It shows the same panels as the keyboard console
-(:mod:`sigint.panels`), rendered to HTML on the server, so there is no JavaScript, no build step and nothing to
-install beyond the service extra. Pages refresh themselves every minute.
+what fired and why, whether the scheduler is keeping up. It shows the same panels as the keyboard console, drawn by
+the same operations layer (:mod:`sigint.ops`) and rendered to SVG on the server, so there is no JavaScript, no build
+step and nothing to install beyond the service extra. Pages refresh themselves every minute.
 
 Pages: Home, Alerts (and one event, explained), Health, Assets (and one asset), Runs.
 
@@ -104,20 +104,19 @@ v{__version__} · <a href="/docs">API</a></div></header>
     return HTMLResponse(doc)
 
 
-def mount_ui(app: FastAPI, state_url: str | None = None, status: Any = None, prefix: str = "/ui") -> None:
-    """Add the diagnostics pages to ``app`` under ``prefix``."""
-    from ..assets import AssetRegistry
-    from ..events import EventLog
-    from ..state import make_store
+def mount_ui(app: FastAPI, ops: Any = None, prefix: str = "/ui") -> None:
+    """Add the diagnostics pages to ``app`` under ``prefix``, drawn by ``ops`` (a :class:`sigint.ops.Ops`; default
+    one over ``SIGINT_STATE_URL``), the same layer the console and the ``/ops`` API use."""
+    from ..ops import Ops
 
-    url = state_url or os.environ.get("SIGINT_STATE_URL", "sqlite:///sigint_state.db")
+    ops = ops or Ops()
     router = APIRouter(prefix=prefix, include_in_schema=False)
 
     def stat() -> dict:
-        return status() if callable(status) else {}
+        return ops.scheduler() or {}
 
     def guard(request: Request, key: str | None, cookie: str | None) -> bool:
-        """True if the page may be served; with ``?key=`` the caller is redirected to set the cookie."""
+        """True if the page may be served; with ``?key=`` the caller gets a cookie."""
         want = os.environ.get("SIGINT_API_KEY")
         if not want:
             return True
@@ -130,23 +129,18 @@ def mount_ui(app: FastAPI, state_url: str | None = None, status: Any = None, pre
             resp.set_cookie("sigint_ui_key", key, httponly=True, samesite="strict")
         return resp
 
-    def data():
-        from ..runner import last_runs
-
-        return AssetRegistry.from_url(url), EventLog.from_url(url), last_runs(url, 50)
+    def view(name: str, w: int, **p) -> str:
+        try:
+            return render_html(ops.view(name, w, **p), w)
+        except KeyError as e:
+            raise HTTPException(404, str(e.args[0] if e.args else e)) from e
 
     @router.get("", response_class=HTMLResponse)
     @router.get("/", response_class=HTMLResponse)
     def home(request: Request, key: str | None = None, sigint_ui_key: str | None = Cookie(default=None),
              w: int = Query(140, ge=60, le=300)):
         guard(request, key, sigint_ui_key)
-        from ..incidents import health
-        from ..panels import home_view
-
-        reg, log, runs = data()
-        h = health(reg, runs, log)
-        body = render_html(home_view(h, log.all(), url, width=w, keys=False), w)
-        return with_cookie(_page("Home", "", body, stat()), key)
+        return with_cookie(_page("Home", "", view("home", w, keys=False), stat()), key)
 
     @router.get("/alerts", response_class=HTMLResponse)
     def alerts(request: Request, key: str | None = None, sigint_ui_key: str | None = Cookie(default=None),
@@ -155,8 +149,7 @@ def mount_ui(app: FastAPI, state_url: str | None = None, status: Any = None, pre
         guard(request, key, sigint_ui_key)
         from ..panels import alerts_view
 
-        _, log, _ = data()
-        recs = log.query(asset=[asset] if asset else None, severity=severity, open_only=open)
+        recs = ops.events(asset=[asset] if asset else None, severity=severity, open_only=open)
         rows = "".join(
             f'<tr><td><a href="{prefix}/alerts/{html.escape(r.id)}">{html.escape(r.id[:7])}</a></td>'
             f"<td>{html.escape(r.asset)}</td><td>{html.escape(r.monitor)}</td><td>{html.escape(r.severity)}</td>"
@@ -166,41 +159,24 @@ def mount_ui(app: FastAPI, state_url: str | None = None, status: Any = None, pre
                  f"<th>label</th></tr>{rows}</table>") if recs else ""
         filt = ('<p class="note">Filter with <code>?open=true</code>, <code>?severity=medium</code>, '
                 '<code>?asset=ID</code>. Open an event for its chart and why it fired.</p>')
-        body = filt + render_html(alerts_view(recs, width=w, max_rows=limit, total=len(log.store.keys())), w) + links
+        total = len(ops.events())
+        body = filt + render_html(alerts_view(recs, width=w, max_rows=limit, total=total), w) + links
         return with_cookie(_page("Alerts", "alerts", body, stat()), key)
 
     @router.get("/alerts/{event_id}", response_class=HTMLResponse)
     def event(event_id: str, request: Request, key: str | None = None,
               sigint_ui_key: str | None = Cookie(default=None), w: int = Query(140, ge=60, le=300)):
         guard(request, key, sigint_ui_key)
-        from rich.console import Group
-        from rich.text import Text
-
-        from ..incidents import explain_event
-        from ..panels import event_header, explain_view
-
-        reg, log, _ = data()
-        rec = log.get(event_id)
+        rec = ops.event(event_id)
         if rec is None:
             raise HTTPException(404, f"no event {event_id!r}")
-        try:
-            ex = explain_event(rec, reg, make_store(url), log)
-            view = explain_view(ex, width=w - 2, height=6)
-        except Exception as e:  # no data reachable from here: show what the log knows
-            msg = e.args[0] if e.args else type(e).__name__
-            view = Group(event_header(rec), Text(f"\n  can't chart it from this process: {msg}", "#fbbf24"))
-        return _page(f"Event {rec.id[:7]}", "alerts", render_html(view, w), stat(), refresh=300)
+        return _page(f"Event {rec.id[:7]}", "alerts", view("event", w - 2, id=rec.id, height=6), stat(), refresh=300)
 
     @router.get("/health", response_class=HTMLResponse)
     def health_page(request: Request, key: str | None = None, sigint_ui_key: str | None = Cookie(default=None),
                     w: int = Query(140, ge=60, le=300)):
         guard(request, key, sigint_ui_key)
-        from ..incidents import health
-        from ..panels import health_view
-
-        reg, log, runs = data()
-        body = render_html(health_view(health(reg, runs, log), width=w), w)
-        return with_cookie(_page("Health", "health", body, stat(), refresh=30), key)
+        return with_cookie(_page("Health", "health", view("health", w), stat(), refresh=30), key)
 
     @router.get("/assets", response_class=HTMLResponse)
     def assets(request: Request, key: str | None = None, sigint_ui_key: str | None = Cookie(default=None),
@@ -208,39 +184,26 @@ def mount_ui(app: FastAPI, state_url: str | None = None, status: Any = None, pre
         guard(request, key, sigint_ui_key)
         from ..console import assets_table
 
-        reg, _, _ = data()
-        all_ = reg.all()
+        all_ = ops.assets()
         if not all_:
             body = '<p class="note">No assets registered yet. Onboard them in the console: run <code>sigint</code>, ' \
                    'press <code>n</code>.</p>'
         else:
             links = " · ".join(f'<a href="{prefix}/assets/{html.escape(a.id)}">{html.escape(a.id)}</a>' for a in all_)
-            body = render_html(assets_table(reg.table()), w) + f'<p class="note">Open one: {links}</p>'
+            body = render_html(assets_table(ops.registry.table()), w) + f'<p class="note">Open one: {links}</p>'
         return with_cookie(_page("Assets", "assets", body, stat()), key)
 
     @router.get("/assets/{asset_id}", response_class=HTMLResponse)
     def asset(asset_id: str, request: Request, key: str | None = None,
               sigint_ui_key: str | None = Cookie(default=None), w: int = Query(140, ge=60, le=300)):
         guard(request, key, sigint_ui_key)
-        from ..console import asset_view
-
-        reg, _, _ = data()
-        a = reg.get(asset_id)
-        if a is None:
-            raise HTTPException(404, f"no asset {asset_id!r}")
-        return _page(a.id, "assets", render_html(asset_view(a), w), stat(), refresh=300)
+        return _page(asset_id, "assets", view("asset", w, id=asset_id, data=False), stat(), refresh=300)
 
     @router.get("/runs", response_class=HTMLResponse)
     def runs(request: Request, key: str | None = None, sigint_ui_key: str | None = Cookie(default=None),
              w: int = Query(140, ge=60, le=300)):
         guard(request, key, sigint_ui_key)
-        from rich.text import Text
-
-        from ..console import runs_table
-
-        _, _, rs = data()
-        view = runs_table(rs) if rs else Text("no runs logged yet", "#6b7280")
-        return with_cookie(_page("Runs", "runs", render_html(view, w), stat()), key)
+        return with_cookie(_page("Runs", "runs", view("runs", w), stat()), key)
 
     app.include_router(router)
 
