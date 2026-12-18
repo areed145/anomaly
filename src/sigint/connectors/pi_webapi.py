@@ -267,20 +267,32 @@ class PIWebAPIClient:
         return out
 
     def recorded_frame(self, paths: list[str], start: Any = "*-1d", end: Any = "*", batch: int = 50) -> pd.DataFrame:
-        """Raw data for many tags -> one irregular wide frame (outer-joined timestamps)."""
+        """Raw data for many tags -> one irregular wide frame (outer-joined timestamps).
+
+        Tags the server failed on are left out and listed in ``frame.attrs["errors"]`` (tag -> messages); if
+        every tag failed, :class:`PIWebAPIError` is raised so the runner reports a read failure, not "no data"."""
         series = []
+        errors: dict[str, list[str]] = {}
         for i in range(0, len(paths), batch):
             group = paths[i : i + batch]
             wids = [self.webid(p) for p in group]
             res = self._get("streamsets/recorded", [("webId", w) for w in wids] + [
                 ("startTime", _fmt(start)), ("endTime", _fmt(end)), ("maxCount", self.max_count)])
             for p, item in _match_items(group, wids, res.get("Items", [])):
+                if _item_errors(item):
+                    errors[p] = _item_errors(item)
+                    continue
                 items = item.get("Items", [])
                 if len(items) >= self.max_count:  # truncated: fall back to paged single-tag read
                     series.append(self.recorded(p, start, end))
                 else:
                     series.append(self.items_to_series(items, name=p))
-        return pd.concat(series, axis=1).sort_index() if series else pd.DataFrame()
+        if errors and not series:
+            raise PIWebAPIError("every tag failed: " + "; ".join(f"{k}: {v[0]}" for k, v in list(errors.items())[:5]))
+        out = pd.concat(series, axis=1).sort_index() if series else pd.DataFrame()
+        if errors:
+            out.attrs["errors"] = errors
+        return out
 
     def interpolated_frame(self, paths: list[str], start: Any = "*-1d", end: Any = "*",
                            interval: str = "1m") -> pd.DataFrame:
@@ -361,4 +373,20 @@ def _match_items(paths: list[str], wids: list[str], items: list[dict]) -> list[t
 def _fmt(t: Any) -> str:
     if isinstance(t, str):
         return t  # PI time syntax like "*-7d", "t", "y+6h" passes through
-    return pd.Timestamp(t).isoformat()
+    ts = pd.Timestamp(t)
+    # PI reads a time with no offset as the *server's* local time: a naive timestamp would shift by the server's
+    # UTC offset, and by an extra hour around daylight-saving changes. Sigint's naive times are UTC.
+    ts = ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
+    return ts.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def _item_errors(item: dict) -> list[str]:
+    """A streamset item that failed (HTTP 207 Multi-Status: bad WebId, point deleted, no access) carries
+    ``Exception`` or ``Errors`` instead of data; without this it would read as a tag with no new values."""
+    errs = item.get("Errors") or []
+    exc = item.get("Exception")
+    if isinstance(exc, dict):
+        errs = [*errs, *(exc.get("Errors") or [str(exc)])]
+    elif exc:
+        errs = [*errs, str(exc)]
+    return [str(e) for e in errs]

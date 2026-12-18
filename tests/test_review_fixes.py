@@ -381,3 +381,61 @@ def test_api_key_header_bearer_and_websocket_subprotocol(monkeypatch):
     monkeypatch.delenv("SIGINT_API_KEY")
     assert exposure_warning("127.0.0.1") is None
     assert "SIGINT_API_KEY" in exposure_warning("0.0.0.0")
+
+
+# ---------------------------------------------------------------- PI Web API replay
+
+
+def test_pi_quirks_from_a_cassette():
+    from pathlib import Path
+
+    from sigint.connectors.pi_replay import ReplaySession
+    from sigint.connectors.pi_webapi import PIWebAPIClient
+
+    s = ReplaySession(Path(__file__).parent / "data" / "pi_quirks.jsonl")
+    pi = PIWebAPIClient("https://pi.recorded/piwebapi", session=s, retries=0)
+    tags = ["\\\\PISRV\\P1.SUCT_P", "\\\\PISRV\\P1.STATE", "\\\\PISRV\\GONE"]
+    df = pi.recorded_frame(tags, pd.Timestamp("2026-03-08 09:55"), pd.Timestamp("2026-03-08 10:05"))
+    p = df["\\\\PISRV\\P1.SUCT_P"].dropna()
+    assert list(p) == [101.5, 101.7, 102.0]  # system state, Good=false and "Bad Input" are gaps, not zeros
+    assert p.index[1] == pd.Timestamp("2026-03-08 09:59:00.25", tz="UTC")
+    state = df["\\\\PISRV\\P1.STATE"].dropna()
+    assert list(state) == [1.0, 0.0]  # a digital state set reads as its codes
+    assert "\\\\PISRV\\GONE" not in df and "not found" in df.attrs["errors"]["\\\\PISRV\\GONE"][0]
+    # a naive time is sent as UTC with a Z, never as the server's local time
+    assert any("startTime=2026-03-08T09%3A55%3A00.000000Z" in r for r in s.requests)
+
+
+def test_pi_every_tag_failing_is_a_read_error_not_no_data():
+    from sigint.connectors.pi_replay import ReplaySession
+    from sigint.connectors.pi_webapi import PIWebAPIClient, PIWebAPIError
+
+    rows = [{"key": "GET /points?path=%5CX&selectedFields=WebId", "body": {"WebId": "X"}},
+            {"key": "GET /streamsets/recorded?endTime=%2A&maxCount=150000&startTime=%2A-1d&webId=X", "status": 207,
+             "body": {"Items": [{"WebId": "X", "Exception": {"Errors": ["no access"]}}]}}]
+    pi = PIWebAPIClient("https://pi.recorded/piwebapi", session=ReplaySession(entries=rows), retries=0)
+    with pytest.raises(PIWebAPIError, match="no access"):
+        pi.recorded_frame(["\\X"])
+
+
+def test_record_then_replay_round_trip(tmp_path):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from sigint.connectors.pi_replay import RecordingSession, ReplaySession
+    from sigint.connectors.pi_sim import PISimulator
+    from sigint.connectors.pi_webapi import PIWebAPIClient
+
+    now = pd.Timestamp("2026-03-01 12:00", tz="UTC")
+    idx = pd.date_range(now - pd.Timedelta("2h"), now, freq="1min")
+    d = pd.DataFrame({"W1.p": np.arange(len(idx), dtype=float)}, index=idx)
+    h = pd.DataFrame([{"element": "W1", "template": "Well", "attribute": "p", "tag": "W1.p"}])
+    sim = PISimulator(d, h, clock=lambda: now)
+    cassette = tmp_path / "c.jsonl"
+    live = PIWebAPIClient("http://testserver/piwebapi", session=RecordingSession(TestClient(sim.app()), cassette))
+    tag = live.af_hierarchy()["tag"].iloc[0]
+    a = live.recorded_frame([tag], now - pd.Timedelta("1h"), now)
+    assert "testserver" not in cassette.read_text()
+    replay = PIWebAPIClient("https://pi.recorded/piwebapi", session=ReplaySession(cassette))
+    b = replay.recorded_frame([tag], now - pd.Timedelta("1h"), now)
+    pd.testing.assert_frame_equal(a, b)
