@@ -357,3 +357,27 @@ def test_rank_causes_carries_the_largest_deviation_order_too():
     r = rank_causes(df, e.start, e.end, fit_window="3D")
     assert "deviation_rank" in r and r["deviation_rank"].notna().any()
     assert rank_causes(df, e.start, e.end, fit_window="3D", method="largest")["tag"].iloc[0] == e.cause
+
+
+# ---------------------------------------------------------------- API key
+
+
+def test_api_key_header_bearer_and_websocket_subprotocol(monkeypatch):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from sigint.service import core
+    from sigint.service.app import create_app, exposure_warning
+
+    monkeypatch.setenv("SIGINT_API_KEY", "s3cret")
+    c = TestClient(create_app(core.MonitorService("memory://")))
+    assert c.get("/monitors").status_code == 401
+    assert c.get("/monitors", headers={"X-API-Key": "s3cret"}).status_code == 200
+    assert c.get("/monitors", headers={"Authorization": "Bearer s3cret"}).status_code == 200
+    assert c.get("/monitors", headers={"Authorization": "Bearer nope"}).status_code == 401
+    with c.websocket_connect("/monitors/x/ws", subprotocols=["sigint-key.s3cret"]) as ws:
+        assert ws.accepted_subprotocol == "sigint-key.s3cret"
+    assert exposure_warning("0.0.0.0") is None
+    monkeypatch.delenv("SIGINT_API_KEY")
+    assert exposure_warning("127.0.0.1") is None
+    assert "SIGINT_API_KEY" in exposure_warning("0.0.0.0")
