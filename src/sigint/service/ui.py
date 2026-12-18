@@ -14,6 +14,7 @@ cookie for the session.
 
 from __future__ import annotations
 
+import hmac
 import html
 import io
 import os
@@ -117,15 +118,19 @@ def mount_ui(app: FastAPI, ops: Any = None, prefix: str = "/ui") -> None:
 
     def guard(request: Request, key: str | None, cookie: str | None) -> bool:
         """True if the page may be served; with ``?key=`` the caller gets a cookie."""
+        from .app import _bearer, _same
+
         want = os.environ.get("SIGINT_API_KEY")
         if not want:
             return True
-        if want in (key, cookie, request.headers.get("x-api-key")):
+        given = (key, cookie, request.headers.get("x-api-key"), _bearer(request.headers.get("authorization")))
+        if any(_same(g, want) for g in given):
             return True
         raise HTTPException(401, "open /ui?key=YOUR_SIGINT_API_KEY once to sign in")
 
     def with_cookie(resp: HTMLResponse, key: str | None) -> HTMLResponse:
-        if key and key == os.environ.get("SIGINT_API_KEY"):
+        want = os.environ.get("SIGINT_API_KEY")
+        if key and want and hmac.compare_digest(key.encode(), want.encode()):
             resp.set_cookie("sigint_ui_key", key, httponly=True, samesite="strict")
         return resp
 
