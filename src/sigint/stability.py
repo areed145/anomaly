@@ -70,6 +70,7 @@ STABILITY: dict[str, tuple[str, str]] = {
     "service.core": (BETA, "REST/MCP shared layer"),
     "service.mcp_server": (BETA, "MCP tool set may change"),
     "cli": (BETA, "`sigint` opens the console; `sigint serve` and `sigint mcp` run headless"),
+    "cli_ops": (BETA, "new: `sigint ops ACTION`, the console's actions as JSON for scripts"),
     "headless": (BETA, "new: `sigint serve` with the scheduler and the diagnostics UI"),
     "ops": (BETA, "new: one operations layer for the console, /ops and the diagnostics UI"),
     "service.ops_api": (BETA, "new: /ops JSON API for scripts, CI and `sigint --connect`"),

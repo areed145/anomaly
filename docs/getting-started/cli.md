@@ -7,16 +7,15 @@ There are two ways to run Sigint, and the `sigint` command starts either:
 | To work with it by hand | `sigint` | The [keyboard console](operate.md): onboard assets, run the scheduler, read and label alerts, chart tags, tune thresholds, map the process, test sinks |
 | To leave it running | `sigint serve` | Headless: the REST API, plus the scheduler with `--source`, plus the [diagnostics UI](operate.md#headless-the-diagnostics-ui) with `--ui` |
 | To work on a server from your laptop | `sigint --connect https://host:8000` | The same console, driving a running `sigint serve` |
-| To script it, or run it from cron or CI | `sigint serve --source … --once`, or the `/ops` JSON API | One scheduled pass with a JSON report, or every console action as an HTTP call |
+| To script it, or run it from cron or CI | `sigint ops <action>`, `sigint serve --source … --once`, or the `/ops` API | Any console action as one command that prints JSON; one scheduled pass with a JSON report; the same actions over HTTP |
 | To give it to an agent | `sigint mcp` | Headless: the same functions as MCP tools |
 
-There are no other subcommands. Everything that used to be a one-shot command (`alerts`, `health`, `tune`,
-`discover`, `view`, `onboard`, `assets`, `sinks test` and the rest) is a tab or a key in the console, and the same
-action is an endpoint under [`/ops`](#scripts-and-ci) for scripts.
+People work in the console: every action is a tab or a key there. For scripts, `sigint ops` runs the same actions
+one at a time and prints JSON, and `/ops` serves them over HTTP. See [Scripts and CI](#scripts-and-ci).
 
 One operations layer (`sigint.ops`) reads the state, acts on it and draws every panel. The console calls it directly,
-or over HTTP with `--connect`; `/ops` exposes it as JSON; the diagnostics UI draws its pages with it. So the three
-always agree, and a new capability is added once.
+or over HTTP with `--connect`. `sigint ops` and `/ops` expose it as JSON, and the diagnostics UI draws its pages with
+it. So all of them always agree, and a new capability is added once.
 
 ![sigint --help](../assets/cli/help.svg)
 
@@ -88,6 +87,39 @@ console can also run its own scheduler (`p`), which stops when it quits; use tha
 
 ## Scripts and CI
 
+`sigint ops <action>` runs one console action and prints JSON. It needs no server: it works on a local state store
+(`--state`), or on a running `sigint serve` with `--connect URL`. It is a thin wrapper over the same calls the console
+makes, not a second interface.
+
+```bash
+sigint ops events --open --severity high | jq '.[] | {id, asset, monitor, peak_score}'
+sigint ops label 3f9c2a1 false --note "compressor wash"
+sigint ops status ESP-04 active
+sigint ops tune ESP-04 | jq '{monitor, current, recommended, why}'
+sigint ops threshold ESP-04 process_pca 3.2
+sigint ops health --check || page-the-on-call          # exit 1 if an asset is stale, failing reads or erroring
+sigint ops --sink "teams+https://…" sinks test          # exit 1 if a test alert wasn't delivered
+sigint ops onboard "pi+https://pi.example.com/piwebapi?auth=kerberos" --hierarchy '\\AFSRV\Permian' --dry-run
+sigint --connect https://sigint.example.com:8000 ops assets
+sigint ops view health --width 120                      # any console panel, as text
+```
+
+| Action | What it does |
+|---|---|
+| `info` | State, version and scheduler |
+| `assets [ID]`, `status ID active\|paused\|review`, `remove ID --yes` | List or show assets, approve, pause or send back to review, remove |
+| `events [--open] [--severity] [--asset] [--label] [--since] [--limit]`, `event ID`, `explain ID` | Events, one event, and why it fired |
+| `label ID true\|false\|known\|clear [--note]` | Tell Sigint what was real |
+| `health [--check]`, `runs [-n]` | Runner health and the run log |
+| `sinks [test]` | List the sinks, or send a test alert through each |
+| `tune TARGET [-i N]`, `threshold ID MONITOR VALUE` | Back-test a monitor (or a detector on `file:PATH`), save a threshold |
+| `onboard SOURCE [--hierarchy] [--since] [--only] [--dry-run]` | Find, plan and fit assets |
+| `view NAME [-p KEY=VALUE]` | A console panel as text: `home`, `health`, `runs`, `asset`, `event`, `sinks`, `detectors`, `explore` |
+
+Options such as `--state`, `--connect`, `--sink` and `--file` go before the action. The exit code says what happened:
+0 done, 1 the check failed (`health --check`, `sinks test`), 2 bad usage, 3 not found, 4 nothing to act on (no data,
+no fitted monitor), 5 bad value, 6 can't reach the server. Errors print `{"error": "…"}` on stderr.
+
 For cron or a CI job, `--once` makes one scheduled pass over every active asset and exits with a JSON report:
 
 ```bash
@@ -99,8 +131,8 @@ sigint serve --state sqlite:///site.db --source /data/drop --once > run.json || 
  "events": 1, "failed": [], "stale": [], "rows": [{"asset": "ESP-01", "rows": 96, "events": 0, ...}, ...]}
 ```
 
-Everything else a script needs is an endpoint under `/ops` on a running `sigint serve`. These are the console's own
-calls, so a script sees exactly what the console shows:
+The same actions are endpoints under `/ops` on a running `sigint serve`, for anything that speaks HTTP rather than a
+shell:
 
 ```bash
 H="X-API-Key: $SIGINT_API_KEY"; S=http://sigint:8000/ops

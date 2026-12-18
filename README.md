@@ -105,10 +105,12 @@ sigint                       # the console: n onboards (find assets, check, disc
 sigint serve --source "adx://cluster.region.kusto.windows.net/db" --every 15min --ui   # headless, or from PI
 sigint --connect https://sigint.example.com:8000          # the console, on that server
 sigint serve --source /data/drop --once                    # one pass for cron or CI, JSON report
+sigint ops events --open --severity high                   # any console action, as JSON, for scripts
 ```
 
-There are two ways to run it: the console for people, and `sigint serve` for everything else. Scripts use the
-`/ops` JSON API on `sigint serve`, which is the console's own set of calls, so both always agree.
+There are two ways to run it: the console for people, and `sigint serve` for everything else. Scripts use
+`sigint ops <action>` (locally or with `--connect`) or the `/ops` API, both thin wrappers over the console's own calls,
+so they always agree.
 
 | Console (`sigint`) | Headless (`sigint serve --ui`) |
 |---|---|
