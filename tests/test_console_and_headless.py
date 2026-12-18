@@ -174,10 +174,9 @@ def test_console_explore_chart_profile_discover_tune(site, tmp_path):
             await pilot.pause(0.2)
             assert scr.mode == "overview" and scr.show_scores and scr.win_i == 1
             await pilot.press("2")
-            await pilot.pause(0.3)
-            assert scr._profile is not None
+            assert await _wait(pilot, lambda: "profile" in scr.drawn)
             await pilot.press("3")
-            assert await _wait(pilot, lambda: scr._pm is not None, 1200)
+            assert await _wait(pilot, lambda: "discover" in scr.drawn, 1200)
             await pilot.press("4")
             assert await _wait(pilot, lambda: 0 in scr._tune, 1200)
             bt = scr._tune[0]

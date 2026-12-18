@@ -108,8 +108,10 @@ What Sigint still needs before it can run unattended for a site, roughly in prio
    files with a per-asset cursor, overlap for late data, retries and catch-up
    ([Scheduled runs](../how-it-works/assets.md#scheduled-runs-against-a-historian)), inside the service process, so
    one deployment serves the API, runs the schedule and, with `--ui`, serves the diagnostics UI.
-2. **Registry over REST and MCP.** `/assets` list, detail, approve, pause, remove and onboard (as a background job),
-   and the same as MCP tools, so the UI and agents can use it.
+2. **Registry over REST and MCP.** *Done over REST:* `/ops` on `sigint serve` lists, shows, approves, pauses and
+   removes assets, onboards as a background job, labels events, tunes and tests sinks
+   ([Scripts and CI](../getting-started/cli.md#scripts-and-ci)); the console uses the same calls with
+   `sigint --connect`. Still to do: the same as MCP tools, so agents can use them.
 3. **Monitor the monitors.** *Partly done:* every run is logged and stale assets are reported (the console's Runs and Health tabs, and the diagnostics UI).
    Still to do: send an alert through the sinks when a run is missed, an asset goes stale or a monitor keeps
    failing.

@@ -5,7 +5,10 @@ There are two ways to run Sigint:
 * **Interactive**: ``sigint`` opens the console (:mod:`sigint.tui`). Everything an engineer does by hand happens
   there: onboard assets, start the scheduler, read and label alerts, chart tags, tune, discover, test sinks.
 * **Headless**: ``sigint serve`` runs the REST API, and with ``--source`` the scheduler, and with ``--ui`` the
-  read-only diagnostics UI (:mod:`sigint.headless`). ``sigint mcp`` serves the same functions to agents.
+  read-only diagnostics UI (:mod:`sigint.headless`); ``--once`` makes one pass for cron and CI. Scripts use the
+  JSON operations API at ``/ops``. ``sigint mcp`` serves the same functions to agents.
+
+``sigint --connect URL`` opens the console against a running ``sigint serve``, through ``/ops``.
 """
 
 from __future__ import annotations
@@ -55,6 +58,9 @@ def build_parser() -> argparse.ArgumentParser:
     con.add_argument("--sinks", help="YAML file: sinks: [{name: ops-teams, url: teams+https://...}, ...]")
     con.add_argument("--refresh", type=float, default=30.0, help="seconds between automatic refreshes (default 30)")
     con.add_argument("--no-splash", action="store_true", help="skip the banner at launch")
+    con.add_argument("--connect", metavar="URL",
+                     help="drive a running `sigint serve` at URL instead of a local state store (env SIGINT_CONNECT)")
+    con.add_argument("--api-key", help="API key for --connect (default env SIGINT_API_KEY)")
 
     sub = ap.add_subparsers(dest="cmd", metavar="<command>", title="headless")
     s = sub.add_parser("serve", formatter_class=fmt,
@@ -63,7 +69,8 @@ def build_parser() -> argparse.ArgumentParser:
                                    "pulls every active asset on a fixed cadence and forwards events to the sinks; "
                                    "with --ui it serves the read-only diagnostics UI at /ui.",
                        epilog="Examples: sigint serve  ·  sigint serve --ui  ·  "
-                              "sigint serve --source pi+https://srv/piwebapi --every 15min --sink teams+https://... --ui")
+                              "sigint serve --source pi+https://srv/piwebapi --every 15min --sink teams+https://... --ui"
+                              "  ·  sigint serve --source data/ --once. Scripts: JSON at /ops (see /docs).")
     s.add_argument("--host", default="0.0.0.0")
     s.add_argument("--port", type=int, default=8000)
     s.add_argument("--state", default=None, help=STATE_HELP)
@@ -79,6 +86,8 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--stale-after", default="6h", help="report an asset stale after this long without data")
     sc.add_argument("--workers", type=int, default=4, help="assets read in parallel")
     sc.add_argument("--include-review", action="store_true", help="also run assets waiting for review")
+    sc.add_argument("--once", action="store_true",
+                    help="make one pass, print the run report as JSON and exit (2 if an asset failed); for cron and CI")
 
     m = sub.add_parser("mcp", formatter_class=fmt, help="run headless for agents: the MCP server",
                        description="Serve Sigint's functions to LLM agents over MCP (stdio by default).")
@@ -104,12 +113,17 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
 
     if a.cmd == "serve":
-        from .headless import serve
+        from .headless import once, serve
 
+        kw = dict(overlap=a.overlap, first_lookback=a.first_lookback, max_window=a.max_window,
+                  max_lookback=a.max_lookback, stale_after=a.stale_after, workers=a.workers,
+                  include_review=a.include_review)
+        if a.once:
+            if not a.source:
+                ap.error("serve --once needs --source")
+            return once(url=a.state, source=a.source, sinks=a.sink, **kw)
         return serve(host=a.host, port=a.port, url=a.state, source=a.source, every=a.every, ui=a.ui, sinks=a.sink,
-                     overlap=a.overlap, first_lookback=a.first_lookback, max_window=a.max_window,
-                     max_lookback=a.max_lookback, stale_after=a.stale_after, workers=a.workers,
-                     include_review=a.include_review)
+                     **kw)
 
     if a.cmd == "mcp":
         from .service.mcp_server import main as mcp_main
@@ -121,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def console(a) -> int:
+    import os
+
     from .headless import state_url
 
     try:
@@ -131,8 +147,14 @@ def console(a) -> int:
         con.print(f"[sig.bad]the console needs Textual:[/] pip install 'sigint-ops[tui]'  ({e}). "
                   "To run headless instead: sigint serve")
         return 1
+    ops = None
+    connect = a.connect or os.environ.get("SIGINT_CONNECT")
+    if connect:
+        from .ops import RemoteOps
+
+        ops = RemoteOps(connect, api_key=a.api_key or os.environ.get("SIGINT_API_KEY"))
     return run_tui(state_url(a.state), file=a.file, source=a.source, refresh=a.refresh, splash=not a.no_splash,
-                   sinks=a.sink, sinks_file=a.sinks)
+                   sinks=a.sink, sinks_file=a.sinks, ops=ops)
 
 
 if __name__ == "__main__":  # pragma: no cover

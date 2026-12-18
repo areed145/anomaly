@@ -103,9 +103,12 @@ Or point it at a whole site and let it work out the rest:
 sigint                       # the console: n onboards (find assets, check, discover, fit), p schedules,
                              # 2 alerts and why they fired, 3 runner health, 4 assets, x explore and tune
 sigint serve --source "adx://cluster.region.kusto.windows.net/db" --every 15min --ui   # headless, or from PI
+sigint --connect https://sigint.example.com:8000          # the console, on that server
+sigint serve --source /data/drop --once                    # one pass for cron or CI, JSON report
 ```
 
-There are two ways to run it: the console for people, and `sigint serve` for everything else.
+There are two ways to run it: the console for people, and `sigint serve` for everything else. Scripts use the
+`/ops` JSON API on `sigint serve`, which is the console's own set of calls, so both always agree.
 
 | Console (`sigint`) | Headless (`sigint serve --ui`) |
 |---|---|
@@ -174,6 +177,8 @@ REST endpoints include:
   `/alarms/kpis`, `/alarms/floods` and `/templates`.
 - **Persistent monitors:** `/monitors/{id}/fit|process|drift|labels|tune|maintenance`.
 - **Streaming:** a websocket at `/monitors/{id}/ws`.
+- **Operations (`/ops`):** assets (approve, pause, remove), events (filter, label, explain), health, runs, tuning,
+  sink tests and onboarding as a background job: everything the console does, as JSON.
 
 Set `SIGINT_API_KEY` to require an `x-api-key` header, and `SIGINT_STATE_URL` (for example `sqlite:///state.db` or
 `redis://...`) for persistence. The MCP server exposes the same functions as tools, each with a description an

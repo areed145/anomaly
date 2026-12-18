@@ -2,12 +2,16 @@
 
 One process that, depending on its options:
 
-* serves the REST API (``/docs``, ``/health``, the monitor endpoints), always;
+* serves the REST API (``/docs``, ``/health``, the monitor endpoints) and the operations API (``/ops``: assets,
+  events, labels, health, runs, tuning, sinks and onboarding, as JSON; see :mod:`sigint.ops`), always;
 * runs the scheduler against a historian (``--source``), pulling every active asset each ``--every`` and forwarding
   events to the alert sinks (``--sink`` / ``SIGINT_SINKS``);
 * serves the read-only diagnostics UI at ``/ui`` (``--ui``).
 
-Interactive use goes through the keyboard console (``sigint`` with no command); this is the other way to run Sigint.
+``sigint serve --source URL --once`` makes one scheduled pass and exits instead, for cron and CI.
+
+Interactive use goes through the keyboard console (``sigint`` with no command), which can also connect to a running
+``sigint serve`` (``sigint --connect URL``); this is the other way to run Sigint.
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ class Headless:
     thread: threading.Thread | None = None
     runs: int = 0
     last: dict | None = None
+    ops: Any = None
     error: str | None = None
 
     def start(self, max_runs: int | None = None, on_run: Any = None) -> None:
@@ -69,11 +74,14 @@ class Headless:
 
 
 def build(url: str | None = None, source: str | None = None, every: str = "15min", ui: bool = False,
-          sinks: list[str] | None = None, **runner_kw) -> Headless:
-    """Build the app (API, optional UI) and the scheduler for ``source``; nothing runs until :meth:`Headless.start`."""
+          sinks: list[str] | None = None, file: str | None = None, **runner_kw) -> Headless:
+    """Build the app (API, ``/ops`` API, optional UI) and the scheduler for ``source``; nothing runs until
+    :meth:`Headless.start`."""
     url = state_url(url)
     os.environ["SIGINT_STATE_URL"] = url  # the API's MonitorService reads it
-    from .service.app import create_app
+    from .ops import Ops
+    from .service.app import _auth, create_app
+    from .service.ops_api import ops_router
 
     app = create_app()
     h = Headless(app=app, url=url, every=every)
@@ -83,7 +91,10 @@ def build(url: str | None = None, source: str | None = None, every: str = "15min
 
         snk = [s for _, s in load_sinks(sinks)] or None
         h.runner = Runner.from_url(url, source, sinks=snk, every=every, **runner_kw)
+    h.ops = Ops(url, file=file, source=source, sinks=sinks, scheduler=h.status)
     app.state.headless = h
+    app.state.ops = h.ops
+    app.include_router(ops_router(h.ops, auth=_auth))
 
     @app.get("/health/scheduler", include_in_schema=False)
     def scheduler_status():
@@ -92,8 +103,22 @@ def build(url: str | None = None, source: str | None = None, every: str = "15min
     if ui:
         from .service.ui import mount_ui
 
-        mount_ui(app, url, status=h.status)
+        mount_ui(app, h.ops)
     return h
+
+
+def once(url: str | None = None, source: str = "", sinks: list[str] | None = None, **runner_kw) -> int:
+    """One scheduled pass over every active asset, for cron or CI: prints the run report as JSON and returns 0, or
+    2 when an asset failed."""
+    import json
+
+    from .alerts import load_sinks
+    from .runner import Runner
+
+    snk = [s for _, s in load_sinks(sinks)] or None
+    rep = Runner.from_url(state_url(url), source, sinks=snk, **runner_kw).run_once()
+    print(json.dumps(rep.to_dict(), indent=2, default=str))
+    return 2 if rep.failed else 0
 
 
 def serve(host: str = "0.0.0.0", port: int = 8000, **kw) -> int:
