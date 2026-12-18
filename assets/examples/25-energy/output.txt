@@ -1,0 +1,35 @@
+=======================================================================================
+1. Excess energy per unit vs a baseline of flow, pressure ratio and suction temperature
+=======================================================================================
+U1: baseline error 0.5% (training); excess 0 kWh ($0) in 0 event(s)
+U2: baseline error 0.5% (training); excess 42,642 kWh ($3,411) in 1 event(s)
+     06-22 08:00 -> 06-30 23:00  +8%  42,642 kWh
+U3: baseline error 0.5% (training); excess 72,170 kWh ($5,774) in 1 event(s)
+     06-09 00:00 -> 06-13 23:00  +21%  72,170 kWh
+
+================================
+2. Power spent recirculating gas
+================================
+U1: 8,461 kWh on recycle ($677); worst day 1% of unit flow
+U2: 8,761 kWh on recycle ($701); worst day 1% of unit flow
+U3: 70,544 kWh on recycle ($5,644); worst day 16% of unit flow
+
+=========================================================================
+3. Load sharing: each unit's power curve vs the equal split operators use
+=========================================================================
+          a       b      c  min_load  max_load     r2       n
+U1  637.600  37.150  0.000    43.766    55.961  0.915  1441.0
+U2  569.384  39.825  0.000    43.868    55.853  0.928  1441.0
+U3  947.016  22.251  0.258    43.819    55.870  0.936  1441.0
+
+modelled saving by re-sharing load (healthy period): 0.3% (25 kW, $17,685/yr)
+at 150 MMscfd: U1 56.0, U2 50.2, U3 43.8 -> 7,703 kW vs equal split 7,760 kW
+(truth: U1 has the best peak efficiency; optimiser loads it most: True)
+
+============================================
+Scorecard (energy waste and efficiency loss)
+============================================
+                id  kind            type  detected           delay
+u3_recycle_passing fault recycle_passing      True        00:00:00
+    u2_degradation fault efficiency_loss      True 5 days 20:00:00
+-> fault/data recall 100%; detections overlapping nothing: 0; planned changes alarmed: none

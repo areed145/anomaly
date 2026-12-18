@@ -1,0 +1,38 @@
+=================================================================
+1. Station flare: routine vs non-routine, with the likely trigger
+=================================================================
+routine level 44 Mscf/d; total 1,242 Mscf, non-routine 48 Mscf
+              start                 end  volume  peak_rate    likely_trigger
+2026-06-11 04:50:00 2026-06-11 07:45:00    53.4     2570.1 U1.running (100σ)
+
+===========================================================================
+2. Unlit flare (gas to flare with the pilot out = venting) and tank venting
+===========================================================================
+unlit: 06-23 00:00->06:00
+tank at hatch set: 06-26 14:30->21:10
+VRU down: 06-26 07:15->21:10
+
+================================================================================
+3. Methane and CO2e (CE 98 %, 80 % CH4, GWP 28); unlit periods counted as vented
+================================================================================
+            flared_mscf  vented_mscf  ch4_kg  co2_combustion_t  co2e_t
+2026-06-23         30.5         11.2   181.9               1.3     6.4
+2026-06-26         38.5         35.0   548.6               1.6    16.9
+month: CH4 1.1 t, CO2e 81 t; the 6-h unlit flare alone emitted 182 kg CH4 vs 12 kg on a normal day
+weekly intensity (t CO2e per MMscf compressed): {Timestamp('2026-06-01 00:00:00'): 0.013, Timestamp('2026-06-08 00:00:00'): 0.016, Timestamp('2026-06-15 00:00:00'): 0.013, Timestamp('2026-06-22 00:00:00'): 0.032, Timestamp('2026-06-29 00:00:00'): 0.012}
+
+====================================
+Scorecard (station emissions events)
+====================================
+                   id  kind         type  detected    delay
+              u1_trip fault    unit_trip      True 00:02:00
+          unlit_flare fault  unlit_flare      True 00:00:00
+vru_down_tank_venting fault tank_venting      True 00:03:00
+-> fault/data recall 100%; detections overlapping nothing: 0; planned changes alarmed: none
+
+===================================================================================
+4. Three CPFs: a passing relief valve shows up as non-routine flaring at CPF-A only
+===================================================================================
+CPF-A: 1 non-routine event(s): 07-09 00:00->07-11 17:40 (13)
+CPF-B: 0 non-routine event(s)
+CPF-C: 0 non-routine event(s)

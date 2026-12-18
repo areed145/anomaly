@@ -1,0 +1,70 @@
+=====================================
+esp_wells: 8 elements, 71 mapped tags
+=====================================
+Injected problems:
+element   attribute       problem
+ ESP-04 discharge_p       swapped
+ ESP-01    intake_p         units
+ ESP-06  motor_amps wrong_element
+ ESP-07  motor_amps          dead
+ ESP-02  motor_amps   time_offset
+ ESP-08        rate  missing_role
+
+qc_mapping found 8 issue(s) in 2.9s:
+element  attribute        check severity                                                                                           detail  confidence
+ ESP-04   intake_p        order     high                                                          intake_p > discharge_p 100% of the time        0.98
+ ESP-07 motor_amps         dead     high                                                    value unchanged 100% of samples (last 56.233)        0.90
+ ESP-05 motor_amps    duplicate     high                                         tag mapped 2 times: ESP-05/motor_amps, ESP-06/motor_amps        0.90
+ ESP-06 motor_amps    duplicate     high                                         tag mapped 2 times: ESP-05/motor_amps, ESP-06/motor_amps        0.90
+ ESP-01   intake_p        units     high                                                      median 6809 vs peers 1002; matches kPa->psi        0.85
+ ESP-08       rate missing_role   medium                                                                   template 'esp' requires 'rate'        0.95
+ ESP-02 motor_amps  time_offset   medium    lines up with 1 sibling(s) (e.g. ESP-02.motor_t) when shifted -6 h (r=0.47 vs 0.10 unshifted)        0.70
+ ESP-02    motor_t  time_offset   medium lines up with 1 sibling(s) (e.g. ESP-02.motor_amps) when shifted +6 h (r=0.47 vs 0.10 unshifted)        0.70
+
+-> injected problems found: 6/6; issues on untouched elements: 1
+
+Element quality (share of tags without a high-severity issue), worst first:
+element  n_tags  n_issues  quality
+ ESP-01       9         1    0.889
+ ESP-04       9         1    0.889
+ ESP-06       9         1    0.889
+ ESP-05       9         1    0.889
+ ESP-07       9         1    0.889
+ ESP-02       9         2    1.000
+
+After applying 2 automatic fix(es) (swaps / units): 6 issue(s) remain (dead, duplicate, missing_role, time_offset) - these need a person.
+
+============================================
+gas_lift_field: 25 elements, 125 mapped tags
+============================================
+Injected problems:
+element  attribute       problem
+  GL-16   casing_p       swapped
+  GL-09   casing_p         units
+  GL-01   casing_p wrong_element
+  GL-04 flowline_p          dead
+  GL-11   casing_p   time_offset
+    GLC  total_inj  missing_role
+
+qc_mapping found 7 issue(s) in 2.0s:
+element  attribute        check severity                                                                                        detail  confidence
+  GL-16   tubing_p        order     high                                                          tubing_p > casing_p 100% of the time        0.98
+  GL-04 flowline_p         dead     high                                                 value unchanged 100% of samples (last 109.05)        0.90
+  GL-01   casing_p    duplicate     high                                            tag mapped 2 times: GL-01/casing_p, GL-21/casing_p        0.90
+  GL-21   casing_p    duplicate     high                                            tag mapped 2 times: GL-01/casing_p, GL-21/casing_p        0.90
+  GL-09   casing_p        units     high                                                  median 6675 vs peers 967.8; matches kPa->psi        0.85
+    GLC  total_inj missing_role   medium                                          template 'gas_lift_compression' requires 'total_inj'        0.95
+  GL-11   casing_p  time_offset   medium lines up with 2 sibling(s) (e.g. GL-11.tubing_p) when shifted -6 h (r=0.88 vs 0.01 unshifted)        0.70
+
+-> injected problems found: 6/6; issues on untouched elements: 1
+
+Element quality (share of tags without a high-severity issue), worst first:
+element  n_tags  n_issues  quality
+  GL-01       5         1      0.8
+  GL-04       5         1      0.8
+  GL-16       5         1      0.8
+  GL-09       5         1      0.8
+  GL-21       5         1      0.8
+  GL-05       5         0      1.0
+
+After applying 2 automatic fix(es) (swaps / units): 5 issue(s) remain (dead, duplicate, missing_role, time_offset) - these need a person.

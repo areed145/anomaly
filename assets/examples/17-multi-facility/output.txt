@@ -1,0 +1,56 @@
+multi_facility: 56 tags, 4032 rows (2026-07-01 00:00:00 .. 2026-07-14 23:55:00)
+  [fault      ] sales_header_constraint 07-11 00:00 -> 07-11 18:00  Downstream offtake restricts the sales line: header +85 psi for 18 h; all three CPFs back out.
+  [operational] apc_off                07-04 00:00 -> 07-05 00:00  APC on CPF-B switched off for a model update.
+  [fault      ] apc_constraint_limited 07-07 12:00 -> 07-07 20:23  Discharge-temperature limit binds on a hot afternoon: APC pins speed, misses export target.
+  [fault      ] A_psv_passing          07-09 00:00 -> 07-11 00:00  Relief valve passing to flare at CPF-A (2 days).
+  [fault      ] B_unmetered_loss       07-12 00:00 -> 07-13 12:00  CPF-B export 3 % below inlet - fuel - flare (unmetered loss or meter error).
+  [fault      ] C_water_inj_trip       07-13 07:12 -> 07-13 21:12  Water injection pump trips at CPF-C for 10 h; oil curtailed to protect the tank.
+  [data       ] B_power_meter_frozen   07-06 00:00 -> 07-07 00:00  CPF-B power meter frozen.
+
+====================================================================================
+1. Common cause: are several CPFs backing out together while the sales header rises?
+====================================================================================
+              start                 end
+2026-07-11 01:30:00 2026-07-11 06:10:00
+2026-07-11 08:50:00 2026-07-11 11:05:00
+2026-07-11 15:10:00 2026-07-11 17:05:00
+
+=======================================================================
+2. Per-facility gas balance and flare (residual vs the training period)
+=======================================================================
+CPF-A flare:   07-09 00:55->07-11 01:25
+CPF-B balance: 07-12 01:25->07-13 13:30
+
+==============================================================================================
+3. APC on CPF-B: constraint-limited (an MV or CV sits at its limit while the target is missed)
+==============================================================================================
+              start                 end
+2026-07-07 12:40:00 2026-07-07 17:40:00
+2026-07-09 04:55:00 2026-07-09 06:00:00
+APC service factor after training: 91% (off periods are planned here, so they are reported, not alarmed)
+
+======================================================
+4. Equipment trips from status tags, and frozen meters
+======================================================
+CPF-C water injection pump down: 07-13 07:15
+B.power_mw frozen from 07-05 23:55
+
+==============================================================================================
+5. Multivariate check per facility (PCA, for anything the targeted checks above did not cover)
+==============================================================================================
+CPF-A: 1 multivariate event(s)
+CPF-B: 2 multivariate event(s)
+CPF-C: 3 multivariate event(s)
+
+=========
+Scorecard
+=========
+                     id        kind               type  detected    delay
+sales_header_constraint       fault offtake_constraint      True 01:30:00
+                apc_off operational            apc_off     False      NaN
+ apc_constraint_limited       fault        apc_limited      True 00:40:00
+          A_psv_passing       fault        psv_passing      True 00:55:00
+       B_unmetered_loss       fault       mass_balance      True 01:25:00
+       C_water_inj_trip       fault          pump_trip      True 00:03:00
+   B_power_meter_frozen        data       stuck_sensor      True 00:00:00
+-> fault/data recall 100%; detections overlapping nothing: 1; planned changes alarmed: none

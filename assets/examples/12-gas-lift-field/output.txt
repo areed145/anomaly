@@ -1,0 +1,84 @@
+gas_lift_field: 128 tags, 20160 rows (2026-02-01 00:00:00 .. 2026-02-14 23:59:00)
+  [fault      ] compression_upset      02-10 07:12 -> 02-10 13:12  Gas-lift compressor unit B trips for 4 h; header pressure collapses and injection falls field-wide (2 h recovery).
+  [operational] optimisation_setpoints 02-05 12:00 -> 02-05 12:28  Injection setpoints on GL-01..06 raised together after a field optimisation run.
+  [fault      ] GL-02_choke_freeze     02-11 14:23 -> 02-12 19:12  GL-02 hydrate in the injection choke: injection decays, casing pressure falls.
+  [fault      ] GL-07_valve_failure    02-07 00:00 -> 02-15 00:00  GL-07 unloading valve stuck open: casing pressure drops ~90 psi, injection up 25 %, tubing up.
+  [fault      ] GL-13_heading          02-08 12:00 -> 02-15 00:00  GL-13 starts heading: ~70 min tubing-pressure oscillation, 60 psi amplitude.
+  [data       ] GL-19_frozen_casing    02-06 00:00 -> 02-08 00:00  GL-19 casing pressure transmitter frozen (RTU comms).
+
+=========================================================================
+1. Field-wide: how many wells are off-normal at once, and what moved most
+=========================================================================
+2026-02-10 07:30:00 -> 2026-02-10 11:45:00: up to 16 wells off-normal; largest movers: ['GLC.unit_B_speed', 'GL-03.casing_p', 'GLC.header_p']
+
+========================================================================
+2. Per well: injection vs setpoint, casing pressure, frozen transmitters
+========================================================================
+GL-02  inj_ratio     1 event(s), first 2026-02-11 17:45:00
+GL-02  casing_shift  1 event(s), first 2026-02-11 15:15:00
+GL-07  inj_ratio     1 event(s), first 2026-02-07 00:45:00
+GL-19  frozen        1 event(s), first 2026-02-06 00:05:00
+
+=========================================================================
+3. Heading: spectral change in tubing pressure on irregular ~15 min polls
+=========================================================================
+GL-02: well-specific spectral change from 2026-02-12 00:00:00 (peak score 8.2)
+GL-13: well-specific spectral change from 2026-02-08 18:00:00 (peak score 16.2)
+
+==========================
+Scorecard (after training)
+==========================
+                    id        kind              type  detected    delay
+     compression_upset       fault compression_upset      True 00:18:00
+optimisation_setpoints operational          setpoint     False      NaN
+    GL-02_choke_freeze       fault           hydrate      True 00:51:00
+   GL-07_valve_failure       fault     valve_failure      True 00:45:00
+         GL-13_heading       fault           heading      True 06:00:00
+   GL-19_frozen_casing        data      stuck_sensor      True 00:05:00
+-> fault/data recall 100%; detections overlapping nothing: 0; planned changes alarmed: none
+
+====================================================================================
+4. Virtual well tests: per-well oil from the facility meter + shut-ins + stale tests
+====================================================================================
+         rate  rate_std   test_rate            condition  n_step_tests  informed                                                    flag  true_oil  est_err  test_err
+GL-07  806.24     25.94  788.895759             standard             0      True                                    consistent with test    762.84     0.06      0.03
+GL-05  502.77    181.06  501.988165             standard             0     False  not identifiable from this data - rely on/refresh test    451.52     0.11      0.11
+GL-11  383.74     29.12  428.008682  different_injection             0      True                                    consistent with test    342.38     0.12      0.25
+GL-03  376.50    122.02  376.188513             standard             0     False  not identifiable from this data - rely on/refresh test    348.22     0.08      0.08
+GL-15  346.18     30.89  353.615597    high_backpressure             0      True                                    consistent with test    403.04    -0.14     -0.12
+GL-02  327.51    177.94  326.756452    high_backpressure             0     False  not identifiable from this data - rely on/refresh test    379.27    -0.14     -0.14
+GL-13  320.62     16.76  295.135773  different_injection             3      True                                    consistent with test    346.28    -0.07     -0.15
+GL-18  226.01    103.19  225.794614             standard             0     False  not identifiable from this data - rely on/refresh test    197.77     0.14      0.14
+GL-12  224.78     21.26  196.395025  different_injection             2      True                                    consistent with test    247.33    -0.09     -0.21
+GL-01  221.41    164.00  220.795334    high_backpressure             0     False  not identifiable from this data - rely on/refresh test    244.08    -0.09     -0.10
+GL-23  220.28    150.96  219.772744  different_injection             0     False  not identifiable from this data - rely on/refresh test    164.59     0.34      0.34
+GL-20  210.82    160.44  210.236178  different_injection             0     False  not identifiable from this data - rely on/refresh test    247.24    -0.15     -0.15
+GL-22  202.08     62.06   202.00338             standard             0     False  not identifiable from this data - rely on/refresh test    189.32     0.07      0.07
+GL-16  171.71     91.35  171.543572  different_injection             0     False  not identifiable from this data - rely on/refresh test    215.73    -0.20     -0.20
+GL-08  160.60     94.98  160.413766  different_injection             0     False  not identifiable from this data - rely on/refresh test    198.29    -0.19     -0.19
+GL-09  140.43     21.68  131.475904             standard             1      True                                    consistent with test    116.66     0.20      0.13
+GL-14  132.57     44.49  132.528944             standard             0     False  not identifiable from this data - rely on/refresh test    122.53     0.08      0.08
+GL-06   94.71     15.26  117.758125             standard             1      True                                    consistent with test    107.96    -0.12      0.09
+GL-04   84.44     20.08    57.71727  different_injection             1     False  not identifiable from this data - rely on/refresh test     73.71     0.15     -0.22
+GL-21   69.96     39.41   69.928008    high_backpressure             0     False  not identifiable from this data - rely on/refresh test     82.04    -0.15     -0.15
+GL-17   59.95     27.14   59.934969             standard             0     False  not identifiable from this data - rely on/refresh test     34.26     0.75      0.75
+GL-24   59.56     52.28   59.502926    high_backpressure             0     False  not identifiable from this data - rely on/refresh test     64.78    -0.08     -0.08
+GL-10   41.55     17.49   52.549698  different_injection             2     False  not identifiable from this data - rely on/refresh test     41.19     0.01      0.28
+GL-19   38.68     10.10   38.679005             standard             0     False  not identifiable from this data - rely on/refresh test     37.30     0.04      0.04
+
+wells identified from data: 7/24; their error 12% vs stale tests 14%. Unidentified wells keep their test value (flagged).
+
+===========================================================
+5. Lift gas: plan step tests the facility meter can resolve
+===========================================================
+facility meter: a 12 h before/after comparison resolves about +/-13 bbl/d (1 sigma)
+ well  step_mscfd               start                 end  expected_facility_change    status
+GL-10       256.0 2026-02-15 00:00:00 2026-02-15 12:00:00                 38.356821 scheduled
+GL-20       256.0 2026-02-15 14:00:00 2026-02-16 02:00:00                 38.356821 scheduled
+GL-05       256.0 2026-02-16 04:00:00 2026-02-16 16:00:00                 38.356821 scheduled
+GL-17       256.0 2026-02-16 18:00:00 2026-02-17 06:00:00                 38.356821 scheduled
+GL-08       256.0 2026-02-17 08:00:00 2026-02-17 20:00:00                 38.356821 scheduled
+GL-13       256.0 2026-02-17 22:00:00 2026-02-18 10:00:00                 38.356821 scheduled
+GL-21       256.0 2026-02-18 12:00:00 2026-02-19 00:00:00                 38.356821 scheduled
+GL-16       256.0 2026-02-19 02:00:00 2026-02-19 14:00:00                 38.356821 scheduled
+... 13 wells schedulable, 11 too small for the facility meter (use the test separator).

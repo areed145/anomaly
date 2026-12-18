@@ -1,0 +1,41 @@
+well_decline: 9 tags, 1460 rows (2023-01-01 00:00:00 .. 2026-12-30 00:00:00)
+  [operational] workover               08-01 00:00 -> 08-07 00:00  Workover (6 days down); rate steps up ~45 % on a new decline.
+  [fault      ] water_breakthrough     05-26 00:00 -> 08-24 00:00  Water breakthrough: water cut 0.40 -> 0.75 over 60 days, oil falls.
+  [fault      ] liquid_loading         05-07 00:00 -> 12-30 00:00  Liquid loading: gas erratic and falling faster, tubing pressure falls, casing pressure builds.
+  [data       ] allocation_error       11-24 00:00 -> 12-23 00:00  Allocation error: oil +20 % for 30 days with no pressure or gas change.
+  [data       ] spike_0                03-14 00:00 -> 03-14 00:00  One-day allocation spike / keying error.
+  [data       ] spike_1                02-23 00:00 -> 02-23 00:00  One-day allocation spike / keying error.
+  [data       ] spike_2                02-05 00:00 -> 02-05 00:00  One-day allocation spike / keying error.
+
+==================================================================================
+1. Decline-aware residual: log(oil per producing hour) minus a 90-day robust trend
+==================================================================================
+8 one-day outliers
+
+===================================================================
+2. Change points: rate residual, water cut, GOR and casing pressure
+===================================================================
+oil_resid  change points: []
+water_cut  change points: ['2025-06-01', '2025-07-27']
+gor        change points: []
+casing_p   change points: ['2026-05-10', '2026-06-21']
+
+==================================================================
+3. Allocation consistency: oil moved but pressures and gas did not
+==================================================================
+2 stretches where oil moved without gas/pressure: [('2025-11-27', '2025-12-10'), ('2025-12-15', '2025-12-23')]
+
+============================================
+Scorecard (after the 1-year training period)
+============================================
+                id        kind               type  detected  delay
+          workover operational           workover      True 6 days
+water_breakthrough       fault water_breakthrough      True 0 days
+    liquid_loading       fault     liquid_loading      True 0 days
+  allocation_error        data         allocation      True 0 days
+           spike_0        data              spike      True 0 days
+           spike_1        data              spike      True 0 days
+           spike_2        data              spike      True 0 days
+-> fault/data recall 100%; detections overlapping nothing: 1; planned changes alarmed: ['workover']
+Note: the workover is detected as a change point too - a planned event; in production you'd attach the
+work-order calendar as maintenance windows so it re-baselines instead of alerting.

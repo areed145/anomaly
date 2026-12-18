@@ -1,0 +1,3578 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Anomaly detection, diagnosis and forecasting for PI and ADX process data from oil and gas operations.">
+      
+      
+      
+        <link rel="canonical" href="https://areed145.github.io/sigint/getting-started/operate/">
+      
+      
+        <link rel="prev" href="../../use-cases/32-live-pi-console/">
+      
+      
+        <link rel="next" href="../cli/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/logo/favicon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>The console - Sigint</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=DM+Sans:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"DM Sans";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#the-console" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Sigint" class="md-header__button md-logo" aria-label="Sigint" data-md-component="logo">
+      
+  <img src="../../assets/logo/logo.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sigint
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              The console
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/areed145/sigint" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    areed145/sigint
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../how-it-works/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../use-cases/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../project/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Sigint" class="md-nav__button md-logo" aria-label="Sigint" data-md-component="logo">
+      
+  <img src="../../assets/logo/logo.svg" alt="logo">
+
+    </a>
+    Sigint
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/areed145/sigint" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    areed145/sigint
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/01-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your first monitor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/32-live-pi-console/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live from PI, set up in the console
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The console
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The console
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#home" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Home
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-events-come-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where events come from
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alerts-what-fired-and-why" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alerts: what fired and why
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Alerts: what fired and why">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tell-sigint-what-was-real" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tell Sigint what was real
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#health-is-the-runner-keeping-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Health: is the runner keeping up
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#assets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Assets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sinks-check-that-alerts-arrive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sinks: check that alerts arrive
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#detectors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detectors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#explore-charts-profile-discovery-and-tuning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Explore: charts, profile, discovery and tuning
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Explore: charts, profile, discovery and tuning">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#chart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chart
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Profile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#discover" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Discover
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tune" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tune
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#all-the-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All the keys
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#starting-from-nothing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Starting from nothing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#headless-the-diagnostics-ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Headless: the diagnostics UI
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Console or headless
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../how-it-works/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-it-works/boundary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The boundary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-it-works/assets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Assets and onboarding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-it-works/live-runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live runs and state
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-it-works/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerts and hand-off
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../use-cases/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compressors and rotating equipment
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Compressors and rotating equipment
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/10-three-stage-compressor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Three-stage compressor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/30-compressor-types/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compressors by type
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/29-instrument-air/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Instrument air
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/13-pump-train/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pump train
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/20-equipment-health/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equipment health and remaining life
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/25-energy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Energy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/28-health-scores/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health scores
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wells and production
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Wells and production
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/11-well-decline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Well decline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/12-gas-lift-field/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gas-lift field
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/14-esp-wells/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP wells
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/15-allocation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Allocation and virtual well tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/27-deferment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deferment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_4" id="__nav_4_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flow assurance and pipelines
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Flow assurance and pipelines
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/21-flow-assurance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flow assurance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/22-leak-detection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak detection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/18-pipeline-linepack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipeline line pack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_5" id="__nav_4_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Facilities and control
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Facilities and control
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/16-column-unit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Column and control loops
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/17-multi-facility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-facility balance of plant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/24-soft-sensor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Soft sensors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/31-batch-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Batch processes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_6" id="__nav_4_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alarms, data and emissions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Alarms, data and emissions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/23-alarm-floods/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alarm floods
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/19-metadata-qc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata QC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use-cases/26-emissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Emissions and flaring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_7" id="__nav_4_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connecting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Connecting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-it-works/data-sources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data sources
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-it-works/agents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using Sigint from agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../screens/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Screens
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_8" id="__nav_4_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Screens
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../screens/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    REST API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/detectors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Detectors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/rest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    REST endpoints
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/templates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Asset templates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Module stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../operations/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-it-works/deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../project/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../screens/proposed/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Proposed monitoring screens
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../screens/ui-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building the screens
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#home" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Home
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-events-come-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where events come from
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alerts-what-fired-and-why" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alerts: what fired and why
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Alerts: what fired and why">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tell-sigint-what-was-real" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tell Sigint what was real
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#health-is-the-runner-keeping-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Health: is the runner keeping up
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#assets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Assets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sinks-check-that-alerts-arrive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sinks: check that alerts arrive
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#detectors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detectors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#explore-charts-profile-discovery-and-tuning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Explore: charts, profile, discovery and tuning
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Explore: charts, profile, discovery and tuning">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#chart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chart
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Profile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#discover" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Discover
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tune" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tune
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#all-the-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All the keys
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#starting-from-nothing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Starting from nothing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#headless-the-diagnostics-ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Headless: the diagnostics UI
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="the-console">The console<a class="headerlink" href="#the-console" title="Permanent link">&para;</a></h1>
+<p><code>sigint</code> opens the keyboard console, Sigint's only interactive interface. It answers the day-to-day questions in one
+screen: what fired and why, is the runner keeping up, would a different threshold be quieter, how does the process
+hang together, and do the alerts reach anyone. It also takes an empty state all the way to live monitoring.</p>
+<p>It runs in the terminal and over SSH, with no server or browser, or from your laptop against a running server with
+<code>sigint --connect URL</code> (<a href="../cli/#remote-the-console-on-a-server">Remote</a>). Install it with
+<code>pip install 'sigint-ops[tui]'</code> (built on <a href="https://textual.textualize.io">Textual</a>). The other way to run Sigint is
+<a href="../cli/#headless">headless</a>, with an optional <a href="#headless-the-diagnostics-ui">diagnostics UI</a> in the browser.</p>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>Question it answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#home"><code>1</code> Home</a></td>
+<td>How is the site doing, and what needs attention?</td>
+</tr>
+<tr>
+<td><a href="#alerts-what-fired-and-why"><code>2</code> Alerts</a></td>
+<td>What fired, where and when? What did the tags do, and which moved first?</td>
+</tr>
+<tr>
+<td><a href="#tell-sigint-what-was-real"><code>t</code> <code>f</code> <code>k</code> on an alert</a></td>
+<td>This one was real, a false alarm, or expected: remember that</td>
+</tr>
+<tr>
+<td><a href="#health-is-the-runner-keeping-up"><code>3</code> Health</a></td>
+<td>Is the scheduler on time? Which assets are stale, lagging or failing?</td>
+</tr>
+<tr>
+<td><a href="#assets"><code>4</code> Assets</a></td>
+<td>What is monitored, how, and is each asset approved?</td>
+</tr>
+<tr>
+<td><a href="#runs"><code>5</code> Runs</a></td>
+<td>What did each scheduled run read, find and fail on?</td>
+</tr>
+<tr>
+<td><a href="#sinks-check-that-alerts-arrive"><code>6</code> Sinks</a></td>
+<td>Does a test alert reach Teams, Slack, the file share or the bus?</td>
+</tr>
+<tr>
+<td><a href="#detectors"><code>7</code> Detectors</a></td>
+<td>What detectors are there, and how stable is each module?</td>
+</tr>
+<tr>
+<td><a href="#explore-charts-profile-discovery-and-tuning"><code>x</code> Explore</a></td>
+<td>What do the tags look like? How does the process hang together? Which threshold?</td>
+</tr>
+<tr>
+<td><a href="#starting-from-nothing"><code>n</code> and <code>p</code></a></td>
+<td>Onboard assets, then start the scheduler</td>
+</tr>
+</tbody>
+</table>
+<p>The screenshots are real runs on the simulated ESP pad, scheduled every 6 hours for three weeks. One well's feed
+went quiet the day before and one well's reads failed in the last run, so the health view has something to show.</p>
+<h2 id="home">Home<a class="headerlink" href="#home" title="Permanent link">&para;</a></h2>
+<p>It opens on the <code>sigint</code> banner for a moment (any key skips it; <code>--no-splash</code> turns it off), then on <strong>Home</strong>: the
+site at a glance (assets, runner, health, events, what needs attention) and the latest events.</p>
+<p><img alt="The console: home" src="../../assets/cli/console-home.svg" /></p>
+<h2 id="where-events-come-from">Where events come from<a class="headerlink" href="#where-events-come-from" title="Permanent link">&para;</a></h2>
+<p>Every scheduled run, from the console's scheduler or from <code>sigint serve --source</code>, keeps each monitor's events in an
+<strong>event log</strong> beside the registry, at the same state URL. An event still flagged at the end of a run stays <strong>open</strong>,
+and the next run extends it, so a fault that spans two runs is one event. Each record has the asset, the monitor,
+start and end, peak score, threshold, severity and the asset's tags.</p>
+<p>The event log holds Sigint's findings only. Who was paged, who acknowledged and what ticket was raised belong to
+the systems downstream (see <a href="../../how-it-works/boundary/">The boundary</a>). Sinks hand each opened, escalated and closed
+event to them.</p>
+<h2 id="alerts-what-fired-and-why">Alerts: what fired and why<a class="headerlink" href="#alerts-what-fired-and-why" title="Permanent link">&para;</a></h2>
+<p><img alt="The console: alerts" src="../../assets/cli/console-alerts.svg" /></p>
+<p>The <strong>Alerts</strong> tab lists events on top, newest first, with their short id, severity, how long each lasted, and its
+peak against the threshold. <code>o</code> shows only open events and <code>s</code> cycles the minimum severity (any, medium, high).</p>
+<p>Moving the cursor charts and explains the highlighted event below. The console reads the asset's data around the
+event (from the file it was onboarded from, <code>--file</code> or <code>--source</code>) and re-scores it with the monitor's saved model,
+in the background, so the list stays responsive. It doesn't change the model. <code>e</code> or <code>enter</code> jumps into the
+explanation.</p>
+<ul>
+<li><strong>The charts</strong> show the tags that moved most, with the event window shaded, and the monitor's score below with its
+  threshold.</li>
+<li><strong>What moved</strong> lists each input's peak and mean deviation from its own pre-event baseline, in robust standard
+  deviations (σ), largest first. <code>first past 3σ</code> says when the tag first went past 3σ, relative to the start of the
+  event. A tag that moved before the event started (in red) is often the cause; later movers are often effects.</li>
+<li><strong>Score breakdown</strong> is the detector's own split of the score across its inputs, for detectors that report one
+  (PCA, Mahalanobis, proxy models).</li>
+<li><strong>Matching fault signatures</strong> come from the asset template, with the field checks that would confirm each.</li>
+<li><strong>Similar past events</strong> compares this event's deviation pattern with earlier events on the same asset (and the
+  same monitor elsewhere), so a repeat of something already diagnosed stands out. Their labels show how those ended.</li>
+</ul>
+<h3 id="tell-sigint-what-was-real">Tell Sigint what was real<a class="headerlink" href="#tell-sigint-what-was-real" title="Permanent link">&para;</a></h3>
+<p><code>t</code> marks the highlighted event real, <code>f</code> a false alarm, <code>k</code> expected (a planned workover, a known wash), and <code>u</code>
+clears the label. A label is feedback on Sigint's judgment, not an acknowledgement. It goes on the event and on the
+monitor that raised it, where <a href="#tune">Explore's Tune tab</a> and <code>Monitor.tune_threshold()</code> use it to keep real events
+above the threshold and false alarms below it.</p>
+<h2 id="health-is-the-runner-keeping-up">Health: is the runner keeping up<a class="headerlink" href="#health-is-the-runner-keeping-up" title="Permanent link">&para;</a></h2>
+<p><img alt="The console: health" src="../../assets/cli/console-health.svg" /></p>
+<p><strong>Health</strong> reads the run log, the registry and the event log, and refreshes every 30 seconds (<code>--refresh</code>):</p>
+<ul>
+<li><strong>The scheduler line</strong> says whether runs are on time against their cadence. When it is late, the line says how many
+  runs it has missed. Below it are the time each recent run took and the events each one found.</li>
+<li><strong>Each asset</strong> gets a state: <code>ok</code>, <code>stale</code> (no data for 6 h), <code>read failing</code> (the last read raised, with the
+  error), <code>monitor errors</code>, <code>waiting for data</code> or <code>paused</code>. The lag bar is the time since the source last returned
+  data, and turns red past the stale limit. <code>rows</code> is what the last run read. <code>open</code> and <code>24h</code> count events.</li>
+</ul>
+<p>Problem assets sort to the top. It shows the same whether the scheduler runs in this console or in a headless
+<code>sigint serve</code> writing to the same state.</p>
+<h2 id="assets">Assets<a class="headerlink" href="#assets" title="Permanent link">&para;</a></h2>
+<p><img alt="The console: assets" src="../../assets/cli/console-assets.svg" /></p>
+<p><strong>Assets</strong> lists the registry: status, template, tags, fitted monitors, the last run and its events. The highlighted
+asset's detail below has a sparkline per tag over its recent data, its monitors with their detectors and thresholds,
+the methods that apply to it, and its discovery and mapping-QC notes.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a</code></td>
+<td>Approve the asset: it becomes active and the scheduler runs it</td>
+</tr>
+<tr>
+<td><code>z</code></td>
+<td>Pause it: the scheduler skips it</td>
+</tr>
+<tr>
+<td><code>delete</code></td>
+<td>Remove it and its monitors' state, after a <code>y</code> to confirm (its events stay in the log)</td>
+</tr>
+<tr>
+<td><code>x</code></td>
+<td><a href="#explore-charts-profile-discovery-and-tuning">Explore</a> it</td>
+</tr>
+</tbody>
+</table>
+<h2 id="runs">Runs<a class="headerlink" href="#runs" title="Permanent link">&para;</a></h2>
+<p><img alt="The console: runs" src="../../assets/cli/console-runs.svg" /></p>
+<p><strong>Runs</strong> is the run log: when each scheduled run started, how long it took, how many assets it ran, the rows it read,
+the events it found, and which assets were stale or failed.</p>
+<h2 id="sinks-check-that-alerts-arrive">Sinks: check that alerts arrive<a class="headerlink" href="#sinks-check-that-alerts-arrive" title="Permanent link">&para;</a></h2>
+<p><img alt="The console: sinks" src="../../assets/cli/console-sinks.svg" /></p>
+<p><strong>Sinks</strong> lists where events are forwarded, from <code>--sink</code> (repeatable), <code>--sinks FILE</code> or <code>SIGINT_SINKS</code>. <code>T</code> sends
+one test alert (<code>kind: test</code>, <code>severity: low</code>, so receivers can filter it) through each sink and reports delivery, the
+time it took and the error. Webhook paths carry their secret, so they are cut from the screen.</p>
+<table>
+<thead>
+<tr>
+<th>URL</th>
+<th>Sink</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>log</code></td>
+<td>The <code>sigint.alerts</code> logger</td>
+</tr>
+<tr>
+<td><code>jsonl:alerts.jsonl</code></td>
+<td>One JSON line per alert, appended to a file</td>
+</tr>
+<tr>
+<td><code>https://…</code></td>
+<td>Webhook, the alert as JSON</td>
+</tr>
+<tr>
+<td><code>teams+https://…</code>, <code>slack+https://…</code></td>
+<td>Webhook in Microsoft Teams or Slack format</td>
+</tr>
+<tr>
+<td><code>mqtt://host:1883/topic</code>, <code>kafka://host:9092/topic</code></td>
+<td>Message buses (<code>pip install 'sigint-ops[streams]'</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><code>--sinks sinks.yaml</code> reads a list (<code>sinks: [{name: ops-teams, url: "teams+https://…"}]</code>). The same URLs go to
+<code>sigint serve --sink</code> for a headless deployment.</p>
+<h2 id="detectors">Detectors<a class="headerlink" href="#detectors" title="Permanent link">&para;</a></h2>
+<p><img alt="The console: detectors" src="../../assets/cli/console-detectors.svg" /></p>
+<p><strong>Detectors</strong> lists every detector: how it works, whether it scores one tag (<code>uni</code>) or all of them together (<code>multi</code>)
+and so catches broken relationships, and whether it learns from known-good history first. Below it, every module is
+marked stable, beta or experimental (see <a href="../../reference/stability/">Module stability</a>). The
+<a href="../../reference/detectors/">detector reference</a> has the parameters.</p>
+<h2 id="explore-charts-profile-discovery-and-tuning">Explore: charts, profile, discovery and tuning<a class="headerlink" href="#explore-charts-profile-discovery-and-tuning" title="Permanent link">&para;</a></h2>
+<p><code>x</code> opens <strong>Explore</strong> for the highlighted asset (on the Assets or Alerts tab) or, with nothing highlighted, for the
+<code>--file</code> the console was started with. It reads the data once and has four tabs; <code>esc</code> goes back.</p>
+<h3 id="chart">Chart<a class="headerlink" href="#chart" title="Permanent link">&para;</a></h3>
+<p><img alt="Explore: chart" src="../../assets/cli/explore-chart.svg" /></p>
+<p>Every tag is charted in braille dots, eight per character, with what a detector flagged drawn on top: flagged points
+in red, event windows shaded with a red strip under the plot. Long histories are reduced to the chart's width with a
+min/max envelope, so a one-sample spike in months of 1-minute data still shows; gaps show as gaps.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>m</code></td>
+<td>Layout: one chart per tag, overview, overlay, heatmap, histogram</td>
+</tr>
+<tr>
+<td><code>c</code></td>
+<td>The anomaly score under each chart, with its threshold dotted in amber</td>
+</tr>
+<tr>
+<td><code>d</code></td>
+<td>The detector that marks anomalies: <code>robust_z</code>, <code>ewma</code>, <code>pca</code>, <code>mahalanobis</code>, <code>isolation_forest</code>, <code>matrix_profile</code> (each fitted on the first 30%)</td>
+</tr>
+<tr>
+<td><code>w</code></td>
+<td>Time window: everything, the last 7 days, 3 days, 1 day, 6 hours</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Explore: chart with scores" src="../../assets/cli/explore-scores.svg" /></p>
+<p>The <strong>overview</strong> is one row per tag with a sparkline over the shared range, flagged buckets in red, and the flagged
+share and event count of each tag.</p>
+<p><img alt="Explore: overview" src="../../assets/cli/explore-overview.svg" /></p>
+<p>The <strong>overlay</strong> puts the tags on one chart, each z-scored so tags in different units share an axis. Use it to see
+which tags moved together.</p>
+<p><img alt="Explore: overlay" src="../../assets/cli/explore-overlay.svg" /></p>
+<p>The <strong>heatmap</strong> shows the shape of a normal day. Each row is a day and each column a slice of the day, with two days
+per text row. Cells that hold a flagged point use the red scale, so a repeating daily pattern and the days it broke
+stand out together.</p>
+<p><img alt="Explore: heatmap" src="../../assets/cli/explore-heatmap.svg" /></p>
+<p>The <strong>histogram</strong> shows the value distribution, with the flagged part of each bin in red at the end of its bar and
+the median marked with ▸.</p>
+<p><img alt="Explore: histogram" src="../../assets/cli/explore-hist.svg" /></p>
+<p>From Python, the same renderer is <code>sigint.view.render(df, result)</code>, and the chart pieces (<code>line_chart</code>, <code>sparkline</code>,
+<code>heatmap</code>, <code>histogram</code>) are in <code>sigint.termplot</code>.</p>
+<h3 id="profile">Profile<a class="headerlink" href="#profile" title="Permanent link">&para;</a></h3>
+<p><img alt="Explore: profile" src="../../assets/cli/explore-profile.svg" /></p>
+<p>The profile finds the problems that would otherwise show up as false alerts: tags sampled at different rates, long
+gaps, frozen values and unit outliers. Amber cells flag irregular sampling, gaps, and tags that are more than 20%
+missing or flat. The strongest correlations and a suggested detector follow the table.</p>
+<h3 id="discover">Discover<a class="headerlink" href="#discover" title="Permanent link">&para;</a></h3>
+<p><img alt="Explore: discover" src="../../assets/cli/explore-discover.svg" /></p>
+<p><strong>Discover</strong> runs <a href="../../use-cases/16-column-unit/">process discovery</a> on the data and draws what it finds (here on the
+simulated distillation column):</p>
+<ul>
+<li><strong>Units</strong> is the correlation matrix, ordered by the groups of tags that move together: green moves the same way,
+  blue the opposite way.</li>
+<li><strong>Lead / lag</strong> lists the strongest links, with those where one tag moves first at the top. The bar shows how far
+  ahead it moves.</li>
+<li><strong>Control loops</strong> lists each loop's PV, SP and OP with a first-order-plus-dead-time model of the OP → PV response.
+  Amber fits are only indicative (closed loop, little excitation). The first loops are charted with PV against SP
+  and the output below.</li>
+<li><strong>Key variables</strong> ranks the tags that best explain the rest.</li>
+</ul>
+<p>These relationships are inferred from behaviour. They are evidence for whoever owns the asset model, not changes to
+it.</p>
+<h3 id="tune">Tune<a class="headerlink" href="#tune" title="Permanent link">&para;</a></h3>
+<p><img alt="Explore: tune" src="../../assets/cli/explore-tune.svg" /></p>
+<p>For an asset, <strong>Tune</strong> re-scores its history with a registered monitor's fitted model and replays a range of
+thresholds. For each one it shows how many alerts it would have raised in total and per day, and the share of time in
+alarm. When events are labelled, it also counts how many real ones it catches and how many labelled false alarms it
+raises. It suggests the lowest threshold that catches every real event, raises no false alarms and stays under one
+alert a day. Without labels, it suggests the lowest threshold under that rate. The chart shows the score over the
+history, with the suggested and current thresholds dotted.</p>
+<p><code>n</code> moves to the asset's next monitor and <code>a</code> saves the suggested threshold on it. A threshold is Sigint's own
+setting; nothing on the plant changes. On a plain <code>--file</code>, Tune back-tests the detector instead (fitted on the first
+30%, swept on the rest), and <code>n</code> moves to the next detector.</p>
+<h2 id="all-the-keys">All the keys<a class="headerlink" href="#all-the-keys" title="Permanent link">&para;</a></h2>
+<p><img alt="The console: keys" src="../../assets/cli/console-help.svg" /></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1</code> … <code>7</code></td>
+<td>Home, Alerts, Health, Assets, Runs, Sinks, Detectors</td>
+</tr>
+<tr>
+<td><code>↑</code> <code>↓</code> <code>PgUp</code> <code>PgDn</code></td>
+<td>Move in the list</td>
+</tr>
+<tr>
+<td><code>enter</code></td>
+<td>Jump to the detail pane (<code>esc</code> or <code>tab</code> to come back)</td>
+</tr>
+<tr>
+<td><code>t</code> <code>f</code> <code>k</code> <code>u</code></td>
+<td>Label the highlighted event real, false alarm or expected, or clear the label</td>
+</tr>
+<tr>
+<td><code>o</code>, <code>s</code>, <code>e</code></td>
+<td>Only open events; minimum severity; jump to the explanation</td>
+</tr>
+<tr>
+<td><code>a</code>, <code>z</code>, <code>delete</code></td>
+<td>Approve, pause or remove the highlighted asset</td>
+</tr>
+<tr>
+<td><code>T</code></td>
+<td>Send a test alert through every sink</td>
+</tr>
+<tr>
+<td><code>x</code></td>
+<td>Explore the highlighted asset or the <code>--file</code></td>
+</tr>
+<tr>
+<td><code>n</code></td>
+<td>Onboard assets: source, review, fit</td>
+</tr>
+<tr>
+<td><code>p</code></td>
+<td>Start or stop the scheduler inside the console</td>
+</tr>
+<tr>
+<td><code>r</code></td>
+<td>Refresh now</td>
+</tr>
+<tr>
+<td><code>?</code></td>
+<td>The keys</td>
+</tr>
+<tr>
+<td><code>q</code></td>
+<td>Quit</td>
+</tr>
+</tbody>
+</table>
+<h2 id="starting-from-nothing">Starting from nothing<a class="headerlink" href="#starting-from-nothing" title="Permanent link">&para;</a></h2>
+<p>The console can take an empty state all the way to live monitoring. Press <code>n</code> to onboard:</p>
+<p><img alt="Onboarding in the console: source" src="../../assets/cli/live-onboard-source.svg" /></p>
+<ol>
+<li><strong>Source.</strong> A PI Web API or ADX URL, a file or a folder; the AF database to read the hierarchy from
+   (<code>\\server\database</code>, PI Web API) or a hierarchy CSV (element, attribute, tag[, template]; optional for an ADX
+   AF table or tags named <code>ASSET.attribute</code>); and how much history to learn from.</li>
+<li><strong>Review.</strong> Every asset found, with the template it matched or "discovered" when none fits, its mapping-QC
+   issues and what discovery made of it (tag kinds, loops, running condition). <code>space</code> leaves an asset out; <code>t</code>
+   cycles its template through the other templates that fit and "discovered". Nothing is fitted or saved yet.</li>
+<li><strong>Fit.</strong> The ticked assets are fitted and registered, then <code>p</code> asks for a source and cadence and starts the
+   scheduler.</li>
+</ol>
+<p><img alt="Onboarding in the console: review the plan" src="../../assets/cli/live-onboard-review-roles.svg" /></p>
+<p><img alt="Onboarding in the console: fitted" src="../../assets/cli/live-onboard-fit.svg" /></p>
+<p><img alt="Starting the scheduler" src="../../assets/cli/live-schedule.svg" /></p>
+<p>The scheduler runs inside the console and stops when you quit; the status line shows it. For production, run
+<code>sigint serve --source …</code> as a service and open the console on it with <code>sigint --connect URL</code> to watch, label and
+tune. Onboarding with <code>--connect</code> runs on the server, so the source and AF paths are the server's.</p>
+<p><code>examples/32_live_feed.py</code> makes a live ESP pad to try this on, behind a simulated PI Web API with an AF database,
+and injects faults a few minutes in. <a href="../../use-cases/32-live-pi-console/">Live from PI, set up in the console</a> walks
+through it.</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>examples/32_live_feed.py<span class="w"> </span>setup<span class="w"> </span>live/
+python<span class="w"> </span>examples/32_live_feed.py<span class="w"> </span>serve<span class="w"> </span>live/<span class="w">      </span><span class="c1"># PI Web API at http://127.0.0.1:8440/piwebapi</span>
+sigint<span class="w"> </span>--state<span class="w"> </span>sqlite:///live/state.db<span class="w">          </span><span class="c1"># n: source pi+http://127.0.0.1:8440/piwebapi, AF \\SIGINT-AF\Demo</span>
+</code></pre></div>
+<h2 id="headless-the-diagnostics-ui">Headless: the diagnostics UI<a class="headerlink" href="#headless-the-diagnostics-ui" title="Permanent link">&para;</a></h2>
+<p><code>sigint serve --ui</code> serves a small, read-only window onto a headless Sigint at <code>/ui</code>, for checking on it from a
+browser. It shows the same panels as the console, drawn on the server, so it needs no JavaScript, no build step and
+nothing beyond the service extra. Pages refresh themselves every minute (health every 30 seconds), and the header
+says whether the scheduler in that process is running.</p>
+<p><img alt="Diagnostics UI: home" src="../../assets/screens/ui-home.png" /></p>
+<p><strong>Alerts</strong> lists events with the same strip and table as the console (<code>?open=true</code>, <code>?severity=medium</code>,
+<code>?asset=ID</code> filter it), and each event opens on its chart and explanation:</p>
+<p><img alt="Diagnostics UI: alerts" src="../../assets/screens/ui-alerts.png" /></p>
+<p><img alt="Diagnostics UI: one event" src="../../assets/screens/ui-event.png" /></p>
+<p><strong>Health</strong>, <strong>Assets</strong> (each asset opens on its detail) and <strong>Runs</strong> follow the console's tabs.</p>
+<p><img alt="Diagnostics UI: health" src="../../assets/screens/ui-health.png" /></p>
+<p><img alt="Diagnostics UI: assets" src="../../assets/screens/ui-assets.png" /></p>
+<p>Nothing in the UI writes. Labelling, onboarding and tuning happen in the console; acting on alerts happens
+downstream, where the sinks forward them. With <code>SIGINT_API_KEY</code> set, open <code>/ui?key=…</code> once and the key is kept in a
+cookie.</p>
+<p>The console reads data and writes only Sigint's own state: labels, asset status, thresholds, and the assets and
+monitors it onboards. The console, the UI and the <a href="../cli/#scripts-and-ci"><code>/ops</code> API</a> all go through one operations
+layer, <code>sigint.ops.Ops</code>, so they show the same thing. From Python, <code>Ops(url).view("health")</code> returns any panel as a
+rich renderable, and every view is also a function in <code>sigint.panels</code>, so it prints in a notebook with
+<code>console.print(...)</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../../use-cases/32-live-pi-console/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Live from PI, set up in the console">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Live from PI, set up in the console
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../cli/" class="md-footer__link md-footer__link--next" aria-label="Next: Console or headless">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Console or headless
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "content.code.copy", "content.tabs.link", "search.highlight"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/vendor/svg-pan-zoom.min.js"></script>
+      
+        <script src="../../javascripts/diagrams.js"></script>
+      
+    
+<script>
+  (function () {
+    var title = document.querySelector(".md-header__title");
+    if (!title || document.querySelector(".ar-home")) return;
+    var a = document.createElement("a");
+    a.className = "ar-home";
+    a.href = "https://areed145.github.io/";
+    a.title = "All of areed145's projects";
+    a.innerHTML = '<img src="https://areed145.github.io/assets/avatar.png" alt="" width="20" height="20"><span>All projects</span>';
+    title.after(a);
+  })();
+</script>
+
+  </body>
+</html>

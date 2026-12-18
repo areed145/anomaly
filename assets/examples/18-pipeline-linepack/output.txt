@@ -1,0 +1,53 @@
+pipeline_linepack: 18 tags, 6048 rows (2026-01-05 00:00:00 .. 2026-01-25 23:55:00)
+  [fault      ] station_trip           01-09 12:00 -> 01-09 14:00  One of three inlet compressor units trips for 2 h.
+  [fault      ] D2_offtake_constraint  01-13 00:00 -> 01-13 12:00  Power-plant delivery restricted to 40 % of nomination for 10 h.
+  [fault      ] cold_snap_drawdown     01-17 00:00 -> 01-18 14:24  Cold snap: city-gate demand 45 % above nomination; line pack draws down.
+  [fault      ] leak_mlv1_mlv2         01-20 12:00 -> 01-26 00:00  2.5 MMscfd leak between MLV1 and MLV2.
+  [data       ] R2_meter_drift         01-22 00:00 -> 01-26 00:00  R2 receipt meter drifts +3 % high.
+
+=================================================================================
+1. Line-pack-corrected balance: receipts - deliveries - d(line pack)/dt  (MMscfd)
+=================================================================================
+spread of the 12-h balance in training: corrected 0.82, uncorrected 2.15 MMscfd (line pack explains the swings)
+              start                 end
+2026-01-22 22:00:00 2026-01-23 07:00:00
+2026-01-23 20:00:00 2026-01-25 22:00:00
+
+======================================================================
+2. Leak or meter? Look for a pressure-profile break between the valves
+======================================================================
+01-22 22:00 -> 01-23 07:00: LEAK between MLV1 and MLV2 (balance loss + pressure-profile break)
+01-23 20:00 -> 01-25 22:00: LEAK between MLV1 and MLV2 (balance loss + pressure-profile break)
+R1 meter reads high vs nomination from 01-17 18:00 (possible drift)
+R2 meter reads high vs nomination from 01-24 00:00 (possible drift)
+
+========================================================
+3. Offtake constraints: deliveries well below nomination
+========================================================
+D2: delivering <70% of nomination 01-13 00:00
+D3: drawing >125% of nomination from 01-17 03:00 (line pack at risk)
+
+================
+4. Station trips
+================
+              start                 end
+2026-01-09 12:00:00 2026-01-09 14:00:00
+
+=======================================================================
+5. Forecast: when will delivery pressure reach its contractual minimum?
+=======================================================================
+01-17 18:00 P.outlet=597 psig  P(<520 within 24 h)=0.54  ETA 2026-01-18T13:31
+01-18 06:00 P.outlet=518 psig  P(<520 within 24 h)=1.00  ETA 2026-01-18T06:00
+01-18 09:00 P.outlet=530 psig  P(<520 within 24 h)=0.72  ETA 2026-01-18T11:16
+max inlet pressure after training: 1030 psig (MAOP 1000); hours above the high alarm: 54
+
+=========
+Scorecard
+=========
+                   id  kind               type  detected           delay
+         station_trip fault       station_trip      True        00:00:00
+D2_offtake_constraint fault offtake_constraint      True        00:00:00
+   cold_snap_drawdown fault  linepack_drawdown      True        03:00:00
+       leak_mlv1_mlv2 fault               leak      True        00:00:00
+       R2_meter_drift  data        meter_drift      True 2 days 00:00:00
+-> fault/data recall 100%; detections overlapping nothing: 1; planned changes alarmed: none
