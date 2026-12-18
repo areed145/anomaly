@@ -1,8 +1,8 @@
 # Module stability
 
-Every module has a tier that says how far to trust it. `sigint stability` prints the same table (`--json` for scripts).
+Every module has a tier that says how far to trust it. The console's Detectors tab (`7`) shows the same table.
 
-![sigint stability](../assets/cli/stability.svg)
+![The console: detectors and module stability](../assets/cli/console-detectors.svg)
 
 | Tier | Meaning |
 |---|---|

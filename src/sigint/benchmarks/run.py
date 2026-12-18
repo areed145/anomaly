@@ -1,4 +1,4 @@
-"""Benchmark runner: ``sigint benchmark --datasets tsbad_u,tsbad_m,tep,skab,nab``.
+"""Benchmark runner: ``python -m sigint.benchmarks --datasets tsbad_u,tsbad_m,tep,skab,nab``.
 
 Every detector is fitted on the case's ``train`` part and scores the whole
 ``test`` series; metrics are computed on the part after the training rows
@@ -341,3 +341,28 @@ def run_cli(a) -> int:
             return 1
         console.print(f"[sig.ok]✓ Benchmark gate passed:[/] {len(base)} dataset/detector pairs within tolerance.")
     return 0
+
+
+def build_parser():
+    """``python -m sigint.benchmarks``: the public-benchmark runner (a developer tool, not part of the console)."""
+    import argparse
+
+    b = argparse.ArgumentParser(prog="python -m sigint.benchmarks",
+                                description="run public benchmarks (downloads data on first use)")
+    b.add_argument("--datasets", default="nab,skab",
+                   help="comma list: tsbad_u, tsbad_m, tsbad_u_tuning, tsbad_m_tuning, ucr, tep, skab, nab, synthetic")
+    b.add_argument("--detectors", default=None, help="comma list of suite names (default: all)")
+    b.add_argument("--cache", default=None, help="data cache dir (default ~/.cache/sigint)")
+    b.add_argument("--out", default="benchmark_results")
+    b.add_argument("--limit", type=int, default=None, help="max series per dataset (quick runs)")
+    b.add_argument("--tuned", action="store_true",
+                   help="add the settings chosen on the TSB-AD tuning split (suffix _tuned) to the suites")
+    b.add_argument("--jobs", type=int, default=1, help="score this many series in parallel processes")
+    b.add_argument("--check", default=None, help="baseline JSON; exit 1 if any score drops more than --tolerance")
+    b.add_argument("--tolerance", type=float, default=0.02, help="allowed drop in a gated metric (default 0.02)")
+    b.add_argument("--write-baseline", default=None, help="write the gated metrics of this run to a JSON file")
+    return b
+
+
+def main(argv: list[str] | None = None) -> int:
+    return run_cli(build_parser().parse_args(argv))

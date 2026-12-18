@@ -112,7 +112,7 @@ def page(reg, theme: str) -> str:
 <main>
 <div class="note">Proposed screen · data from the ESP pad and compressor station examples</div>
 <h1>Asset registry</h1>
-<p class="sub">{len(assets)} assets found in {n_tags} tags by <code>sigint onboard</code>, with no hand-written configuration.
+<p class="sub">{len(assets)} assets found in {n_tags} tags by onboarding in the console, with no hand-written configuration.
 A re-scan adds new assets; everything already here is left alone.</p>
 <div class="kpis">
  <div class="kpi"><div class="k">Assets</div><div class="v">{len(assets)}</div><div class="s">{n_tmpl} by template · {len(assets) - n_tmpl} generic</div></div>

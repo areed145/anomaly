@@ -1,7 +1,11 @@
 # Building the screens
 
-!!! warning "Plan, not built"
-    This is how the [proposed screens](proposed.md) will be built. None of it ships yet.
+!!! warning "Plan, partly built"
+    This is how the [proposed screens](proposed.md) will be built. A first, read-only step ships today:
+    `sigint serve --ui` serves the console's panels (home, alerts and one event explained, health, assets, runs) as
+    server-rendered pages at `/ui`, with no JavaScript (see
+    [the diagnostics UI](../getting-started/operate.md#headless-the-diagnostics-ui)). The interactive screens below,
+    with HTMX, uPlot and approve or pause actions, are still to build. Until then, actions happen in the console.
 
 ## What the UI is for
 
@@ -100,13 +104,13 @@ What Sigint still needs before it can run unattended for a site, roughly in prio
 
 **Getting data in and running on time**
 
-1. **Scheduled runner with historian sources.** *Done:* `sigint assets schedule --source` and
-   `sigint assets run --source` read PI Web API, ADX or dropped files with a per-asset cursor, overlap for late data,
-   retries and catch-up ([Scheduled runs](../how-it-works/assets.md#scheduled-runs-against-a-historian)). Still to
-   do: running it inside the service process, so one deployment does both.
+1. **Scheduled runner with historian sources.** *Done:* `sigint serve --source` reads PI Web API, ADX or dropped
+   files with a per-asset cursor, overlap for late data, retries and catch-up
+   ([Scheduled runs](../how-it-works/assets.md#scheduled-runs-against-a-historian)), inside the service process, so
+   one deployment serves the API, runs the schedule and, with `--ui`, serves the diagnostics UI.
 2. **Registry over REST and MCP.** `/assets` list, detail, approve, pause, remove and onboard (as a background job),
    and the same as MCP tools, so the UI and agents can use it.
-3. **Monitor the monitors.** *Partly done:* every run is logged and stale assets are reported (`sigint assets runs`).
+3. **Monitor the monitors.** *Partly done:* every run is logged and stale assets are reported (the console's Runs and Health tabs, and the diagnostics UI).
    Still to do: send an alert through the sinks when a run is missed, an asset goes stale or a monitor keeps
    failing.
 

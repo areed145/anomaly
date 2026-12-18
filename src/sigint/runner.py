@@ -15,8 +15,8 @@ timestamp it has read), feeds them to the asset's monitors and moves the cursor 
 * **Run log.** Every run is saved (time, duration, assets run, failed, stale, events) beside the registry, so a
   missed or failing schedule can be seen and alerted on.
 
-Use :meth:`Runner.run_once` from cron or a Kubernetes CronJob, or :meth:`Runner.loop` (``sigint assets
-schedule``) as a long-running process.
+Use :meth:`Runner.run_once` from cron or a Kubernetes CronJob, or :meth:`Runner.loop` (``sigint serve
+--source``) as a long-running process.
 """
 
 from __future__ import annotations
@@ -212,7 +212,7 @@ class Runner:
     include_review: also run assets waiting for review.
     keep_runs:     run-log entries kept.
     events:        an :class:`~sigint.events.EventLog` to keep every event in (``from_url`` uses the state store's).
-    every:         the cadence, recorded in the run log so ``sigint health`` can tell when a run is overdue.
+    every:         the cadence, recorded in the run log so the Health tab can tell when a run is overdue.
     """
 
     def __init__(self, registry: AssetRegistry, monitor_store: StateStore, source: Source, overlap: str = "1h",

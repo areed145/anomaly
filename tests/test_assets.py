@@ -1,11 +1,9 @@
-import json
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from sigint.assets import AssetRegistry, match_template, onboard, run_assets, split_assets
-from sigint.cli import main
 from sigint.fleet import Fleet
 from sigint.state import make_store
 
@@ -93,33 +91,22 @@ def test_registry_is_separate_from_monitor_state(tmp_path, esp):
     assert "X" not in make_store(str(fs)).keys()
 
 
-def test_cli_onboard_list_show_run(tmp_path, capsys, esp):
+def test_onboard_list_show_run_pause_remove(tmp_path, esp):
+    from sigint.console import asset_view, assets_table
+
     data, hier = esp
-    data = data.copy()
-    data.index.name = "timestamp"
-    hist, new = tmp_path / "hist.csv", tmp_path / "new.csv"
-    data.loc[:"2026-01-20"].to_csv(hist)
-    data.loc["2026-01-20":].to_csv(new)
-    h = tmp_path / "af.csv"
-    hier.to_csv(h, index=False)
     st = f"sqlite:///{tmp_path / 's.db'}"
-    assert main(["onboard", str(hist), "--hierarchy", str(h), "--state", st, "--json"]) == 0
-    rows = json.loads(capsys.readouterr().out)
+    reg, store = AssetRegistry.from_url(st), make_store(st)
+    rows = onboard(data.loc[:"2026-01-20"], reg, store, hierarchy=hier)
     assert len(rows) == 4 and rows[0]["template"] == "esp"
-    assert main(["assets", "--state", st, "list"]) == 0
-    assert "ESP-03" in capsys.readouterr().out
-    assert main(["assets", "--state", st, "show", "ESP-01"]) == 0
-    assert "Monitors" in capsys.readouterr().out
-    assert main(["assets", "--state", st, "show", "ESP-01", "--json"]) == 0
-    shown = json.loads(capsys.readouterr().out)
+    assert "ESP-03" in reg.table().to_string()
+    _ = assets_table(reg.table()), asset_view(reg.get("ESP-01"))
+    shown = reg.get("ESP-01").to_dict()
     assert "amps_model" in {m["name"] for m in shown["monitors"]}
     assert "equipment.pump_performance" in {m["method"] for m in shown["methods"]}
-    assert main(["assets", "--state", st, "run", str(new), "--json"]) == 0
-    assert all(r["errors"] == 0 for r in json.loads(capsys.readouterr().out))
-    assert main(["assets", "--state", st, "pause", "ESP-02"]) == 0
-    assert main(["assets", "--state", st, "show", "nope"]) == 1
-    assert main(["assets", "--state", st, "remove", "ESP-04"]) == 0
-    capsys.readouterr()
-    assert main(["assets", "--state", st, "list", "--json"]) == 0
-    listed = {r["asset"]: r["status"] for r in json.loads(capsys.readouterr().out)}
+    assert all(r["errors"] == 0 for r in run_assets(data.loc["2026-01-20":], reg, store))
+    reg.set_status("ESP-02", "paused")
+    assert "nope" not in reg
+    reg.delete("ESP-04", monitor_store=store)
+    listed = {a.id: a.status for a in AssetRegistry.from_url(st).all()}
     assert listed == {"ESP-01": "active", "ESP-02": "paused", "ESP-03": "active"}

@@ -2,18 +2,17 @@
 
 Running Sigint for real: how it's deployed, where its state lives, who may call it and how far it scales. The
 details are in [Deployment](../how-it-works/deployment.md); this page is the checklist. For the day-to-day views
-(what fired, runner health, tuning, sink checks and the keyboard console), see
-[Alerts, health and the console](../getting-started/operate.md).
+(what fired, runner health, tuning, sink checks), see [The console](../getting-started/operate.md).
 
 ## Deployment
 
-Sigint runs in one of three ways, all from the same code:
+Sigint runs either as the console, for people, or headless:
 
 | How | Start it with | Best for |
 |---|---|---|
-| Scheduled job | `sigint assets schedule --source ...`, or `sigint assets run` from cron | Monitoring a historian on a cadence. The simplest and most robust option |
-| REST service | `docker compose up --build` (`:8000`, Redis state) or `sigint serve` | Apps that call Sigint |
-| MCP server | `sigint mcp`, or `--transport streamable-http` for remote agents | Agents |
+| Console | `sigint` | Onboarding, labelling, tuning, looking into an event; it can run its own scheduler while open |
+| Headless | `sigint serve --source ... [--ui]`, or `docker compose up --build` (`:8000`, Redis state) | Monitoring a historian on a cadence, the REST API for apps, the diagnostics UI |
+| Headless, for agents | `sigint mcp`, or `--transport streamable-http` for remote agents | Agents |
 
 See [Deployment](../how-it-works/deployment.md) for each one.
 

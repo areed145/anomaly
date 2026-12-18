@@ -1,10 +1,10 @@
-"""Capture real command-line runs as terminal screenshots (SVG) for the docs.
+"""Screenshots of the console, the diagnostics UI and the few commands, for the docs.
 
-Run from the repository root:  python tools/docs_cli.py   (or  python tools/docs_cli.py assets  for the
-onboarding and registry captures only,  python tools/docs_cli.py view  for the terminal charts and help, or
-python tools/docs_cli.py ops  for alerts, health, tune, discover, sinks and the keyboard console, or
-python tools/docs_cli.py live  for the live ESP pad onboarded in the console over the PI Web API simulator)
-Writes docs/assets/cli/*.svg. Commands run in a scratch directory on a CSV exported from a scenario.
+Run from the repository root:  python tools/docs_cli.py   (everything but ``live``), or one of ``console`` (every
+tab, the help and the Explore screen, as SVG), ``ui`` (the diagnostics UI, as PNG through Playwright), ``commands``
+(``sigint --help``, ``sigint serve``, ``sigint mcp``) or ``live`` (the live ESP pad onboarded in the console over the
+PI Web API simulator). Writes docs/assets/cli/*.svg and docs/assets/screens/ui-*.png, working in a scratch directory
+on data exported from the scenarios.
 """
 
 from __future__ import annotations
@@ -57,41 +57,6 @@ def shot(name: str, title: str, commands: list[str], cwd: Path, max_lines: int =
     svg = svg.replace("font-family: arial", "font-family: DM Sans, system-ui, sans-serif")
     (OUT / f"{name}.svg").write_text(svg)
     print("wrote", name)
-
-
-def assets(work: Path):
-    """Onboarding and the asset registry, on the ESP pad (with its AF hierarchy) and the compressor station."""
-    from sigint.scenarios import compressor_station, esp_wells
-
-    e = esp_wells()
-    d = e.data
-    d.index.name = "timestamp"
-    d.loc[:"2026-01-26"].to_csv(work / "esp_history.csv")
-    d.loc["2026-01-26":].to_csv(work / "esp_new.csv")
-    e.hierarchy().to_csv(work / "esp_af.csv", index=False)
-    c = compressor_station().data
-    c.index.name = "timestamp"
-    c.iloc[: len(c) // 2].to_csv(work / "station.csv")
-    shot("onboard", "sigint onboard",
-         ["sigint onboard esp_history.csv --hierarchy esp_af.csv", "sigint onboard station.csv"], work, max_lines=60)
-    shot("assets", "sigint assets",
-         ["sigint assets run esp_new.csv", "sigint assets list"], work, max_lines=60)
-    shot("asset-show", "sigint assets show", ["sigint assets show U1"], work, max_lines=60)
-
-
-def view(work: Path):
-    """Terminal charts from `sigint view` on the compressor export (needs compressor.csv in work)."""
-    pca = "--detector pca --train-fraction 0.3"
-    shot("view", "sigint view", [f"sigint view compressor.csv -t exh_t_left,lube_oil_p {pca} --scores --height 8"],
-         work, max_lines=70)
-    shot("view-overview", "sigint view --overview", [f"sigint view compressor.csv --overview {pca} --no-events"],
-         work, max_lines=40)
-    shot("view-overlay", "sigint view --overlay",
-         [f"sigint view compressor.csv -t 'exh_t_*,lube_oil_p' --overlay --normalize {pca} --no-events"], work)
-    shot("view-heatmap", "sigint view --heatmap",
-         [f"sigint view compressor.csv -t jacket_water_t --heatmap {pca} --no-events"], work)
-    shot("view-hist", "sigint view --hist",
-         [f"sigint view compressor.csv -t engine_vib --hist {pca} --no-events --width 100"], work)
 
 
 def _site(work: Path):
@@ -151,72 +116,144 @@ def _site(work: Path):
     return log, strong[0].id[:7] if strong else None
 
 
-def tui_shots(work: Path):
-    """Keyboard-console screenshots, taken with Textual's test pilot."""
+
+def _clean(path: Path):
+    path.write_text(re.sub(r"@font-face \{.*?\}\s*", "", path.read_text(), flags=re.S))
+
+
+def _save(app, name: str):
+    path = OUT / f"{name}.svg"
+    app.save_screenshot(str(path))
+    _clean(path)
+    print("wrote", name)
+
+
+async def _until(pilot, cond, n=2400):
+    for _ in range(n):
+        await pilot.pause(0.05)
+        if cond():
+            return True
+    raise TimeoutError
+
+
+def console(work: Path):
+    """Every tab of the console, the help, and the Explore screen, on a monitored ESP pad (from ``_site``) and the
+    column unit (for discovery)."""
     import asyncio
 
+    from sigint.scenarios import column_unit
     from sigint.tui import SigintTUI
 
-    def clean(path: Path):
-        svg = path.read_text()
-        svg = re.sub(r"@font-face \{.*?\}\s*", "", svg, flags=re.S)
-        path.write_text(svg)
-
-    async def drive():
-        os.chdir(work)
-        app = SigintTUI("sqlite:///sigint_state.db", file="esp.csv", refresh=0, splash=False)
-        async with app.run_test(size=(140, 46)) as pilot:
-            await pilot.pause(0.5)
-            await pilot.pause(1.0)
-            home = OUT / "tui-home.svg"
-            app.save_screenshot(str(home))
-            clean(home)
-            print("wrote tui-home")
-            await pilot.press("2")
-            await pilot.press("s")  # medium and up
-            for _ in range(60):
-                await pilot.pause(0.25)
-                if app._explained:
-                    break
-            await pilot.pause(0.5)
-            for name, keys in (("tui-alerts", ""), ("tui-health", "3"), ("tui-assets", "4"), ("tui-help", "?")):
-                for k in keys:
-                    await pilot.press("question_mark" if k == "?" else k)
-                await pilot.pause(1.5)
-                path = OUT / f"{name}.svg"
-                app.save_screenshot(str(path))
-                clean(path)
-                print("wrote", name)
-
-    asyncio.run(drive())
-
-
-def ops(work: Path):
-    """Alerts, explain, health, tune, discover, sinks and the keyboard console, on a monitored ESP pad."""
-    from sigint.scenarios import column_unit
-
-    os.environ["SIGINT_STATE_URL"] = f"sqlite:///{work}/sigint_state.db"
-    log, top = _site(work)
-    shot("alerts", "sigint alerts", ["sigint alerts --limit 12"], work, max_lines=60, width=120)
-    shot("alerts-show", "sigint alerts show", [f"sigint alerts show {top} --height 5"], work, max_lines=120,
-         width=120)
-    shot("health", "sigint health", ["sigint health"], work, max_lines=60, width=120)
-    shot("tune", "sigint tune", ["sigint tune --asset ESP-04 --monitor process_pca"], work, max_lines=60, width=120)
+    _site(work)
     c = column_unit().data
     c.index.name = "timestamp"
     c.to_csv(work / "column.csv")
-    import pandas as pd
+    sinks = ["jsonl:alerts.jsonl", "log", "teams+https://127.0.0.1:9/webhook/abc"]
 
-    pad = pd.read_csv(work / "esp.csv", index_col=0, parse_dates=True)
-    pad[["ESP-04.intake_p", "ESP-04.discharge_p", "ESP-04.motor_amps"]].to_csv(work / "esp04.csv")
-    shot("tune-detectors", "sigint tune, comparing detectors",
-         ["sigint tune esp04.csv --detector robust_z,ewma,isolation_forest --target-rate 0.5"], work, max_lines=90,
-         width=120)
-    shot("discover", "sigint discover", ["sigint discover column.csv --top 10"], work, max_lines=140, width=120)
-    shot("sinks", "sigint sinks test",
-         ["sigint sinks test --sink jsonl:alerts.jsonl --sink log --sink teams+https://127.0.0.1:9/webhook/abc"],
-         work, max_lines=30, width=110)
-    tui_shots(work)
+    async def tabs():
+        os.chdir(work)
+        app = SigintTUI("sqlite:///sigint_state.db", file="esp.csv", refresh=0, splash=False, sinks=sinks)
+        async with app.run_test(size=(140, 46)) as pilot:
+            await pilot.pause(1.5)
+            _save(app, "console-home")
+            await pilot.press("2", "s")  # medium and up
+            await _until(pilot, lambda: bool(app._explained))
+            await pilot.pause(0.8)
+            _save(app, "console-alerts")
+            for name, key in (("console-health", "3"), ("console-assets", "4"), ("console-runs", "5")):
+                await pilot.press(key)
+                await pilot.pause(1.2)
+                _save(app, name)
+            await pilot.press("6", "T")
+            await _until(pilot, lambda: app.sink_results is not None)
+            await pilot.pause(0.3)
+            _save(app, "console-sinks")
+            await pilot.press("7")
+            await pilot.pause(0.5)
+            _save(app, "console-detectors")
+            await pilot.press("question_mark")
+            await pilot.pause(0.5)
+            _save(app, "console-help")
+
+    async def explore_asset():
+        os.chdir(work)
+        app = SigintTUI("sqlite:///sigint_state.db", file="esp.csv", refresh=0, splash=False)
+        async with app.run_test(size=(140, 52)) as pilot:
+            await pilot.pause(0.5)
+            await pilot.press("4", "down", "down", "down", "x")  # ESP-04
+            scr = app.screen
+            await _until(pilot, lambda: scr.data is not None)
+            await pilot.pause(1.5)
+            _save(app, "explore-chart")
+            await pilot.press("c")
+            await pilot.pause(0.8)
+            _save(app, "explore-scores")
+            await pilot.press("c", "w")  # last 7 days for the rest
+            for name in ("explore-overview", "explore-overlay", "explore-heatmap", "explore-hist"):
+                await pilot.press("m")
+                await pilot.pause(0.8)
+                _save(app, name)
+            await pilot.press("2")
+            await pilot.pause(0.8)
+            _save(app, "explore-profile")
+            await pilot.press("4")
+            mons = [m.name for m in scr._monitors()]
+            for _ in range(mons.index("process_pca") if "process_pca" in mons else 0):
+                await pilot.press("n")
+            await _until(pilot, lambda: scr.tune_i in scr._tune)
+            await pilot.pause(0.5)
+            _save(app, "explore-tune")
+
+    async def explore_file():
+        os.chdir(work)
+        app = SigintTUI("sqlite:///other.db", file="column.csv", refresh=0, splash=False)
+        async with app.run_test(size=(140, 60)) as pilot:
+            await pilot.pause(0.5)
+            await pilot.press("x")
+            scr = app.screen
+            await _until(pilot, lambda: scr.data is not None)
+            await pilot.press("3")
+            await _until(pilot, lambda: scr._pm is not None)
+            await pilot.pause(1.0)
+            _save(app, "explore-discover")
+
+    asyncio.run(tabs())
+    asyncio.run(explore_asset())
+    asyncio.run(explore_file())
+
+
+def ui(work: Path):
+    """The diagnostics UI (``sigint serve --ui``) over the same ESP pad, screenshotted with Playwright (PNG)."""
+    import threading
+    import time
+
+    import uvicorn
+    from playwright.sync_api import sync_playwright
+
+    from sigint.events import EventLog
+    from sigint.headless import build
+
+    os.chdir(work)
+    url = "sqlite:///sigint_state.db"
+    h = build(url, ui=True)
+    server = uvicorn.Server(uvicorn.Config(h.app, host="127.0.0.1", port=8771, log_level="warning"))
+    threading.Thread(target=server.run, daemon=True).start()
+    while not server.started:
+        time.sleep(0.05)
+    top = sorted(EventLog.from_url(url).query(severity="medium"), key=lambda r: -r.peak_score)[0]
+    shots = (("ui-home", "/ui/"), ("ui-alerts", "/ui/alerts?severity=medium"), ("ui-event", f"/ui/alerts/{top.id}"),
+             ("ui-health", "/ui/health"), ("ui-assets", "/ui/assets"))
+    out = ROOT / "docs" / "assets" / "screens"
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=os.environ.get("SIGINT_CHROMIUM") or None)
+        pg = b.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=2)
+        for name, path in shots:
+            pg.goto(f"http://127.0.0.1:8771{path}")
+            pg.wait_for_timeout(300)
+            pg.screenshot(path=str(out / f"{name}.png"))
+            print("wrote", name)
+        b.close()
+    server.should_exit = True
 
 
 def _serve(app, port: int = 8440):
@@ -361,41 +398,22 @@ def live(work: Path, replay: str = "90min"):
 def main():
     work = Path(tempfile.mkdtemp(prefix="sigint-cli-"))
     sys.path.insert(0, str(ROOT / "src"))
-    if sys.argv[1:] == ["live"]:
+    which = sys.argv[1:]
+    if which == ["live"]:
         live(work)
         return
-    if sys.argv[1:] == ["assets"]:
-        assets(work)
-        return
-    if sys.argv[1:] == ["ops"]:
-        ops(work)
-        return
-    from sigint.scenarios import three_stage_compressor
-
-    d = three_stage_compressor().data.iloc[:, :12].resample("5min").mean()
-    d.index.name = "timestamp"
-    d.to_csv(work / "compressor.csv")
-    if sys.argv[1:] == ["view"]:
-        view(work)
-        shot("help", "sigint", ["sigint"], work, max_lines=60)
-        return
-    d.iloc[:1440].to_csv(work / "monday.csv")
-    d.iloc[1440:].to_csv(work / "friday.csv")
-
-    shot("help", "sigint", ["sigint"], work, max_lines=60)
-    shot("list", "sigint list", ["sigint list"], work, max_lines=60)
-    shot("stability", "sigint stability", ["sigint stability"], work, max_lines=60)
-    shot("profile", "sigint profile", ["sigint profile compressor.csv"], work, max_lines=60)
-    view(work)
-    shot("detect", "sigint detect", ["sigint detect compressor.csv --detector pca --train-fraction 0.3 --out scores.csv",
-                                      "head -4 scores.csv"], work)
-    shot("incremental", "sigint detect, resumable",
-         ["sigint detect monday.csv --detector pca --state sqlite:///state.db --series-id COMP-101",
-          "sigint detect friday.csv --state sqlite:///state.db --series-id COMP-101"], work, max_lines=14)
-    shot("serve", "sigint serve", ["timeout 6 sigint serve --port 8765 2>&1 | head -6"], work)
-    shot("example", "python examples/10_three_stage_compressor.py",
-         ["cd examples && python 10_three_stage_compressor.py | tail -24"], ROOT, max_lines=30)
-    shot("mcp", "claude mcp add", ["echo 'claude mcp add sigint -- sigint mcp'", "sigint mcp --help"], work)
+    if which in (["console"], []):
+        console(work)
+    if which in (["ui"], []):
+        if not (work / "sigint_state.db").exists():
+            _site(work)
+        ui(work)
+    if which in (["commands"], []):
+        shot("help", "sigint --help", ["sigint --help"], work, max_lines=70)
+        shot("serve", "sigint serve", ["timeout 6 sigint serve --ui --port 8765 2>&1 | head -6"], work)
+        shot("example", "python examples/10_three_stage_compressor.py",
+             ["cd examples && python 10_three_stage_compressor.py | tail -24"], ROOT, max_lines=30)
+        shot("mcp", "claude mcp add", ["echo 'claude mcp add sigint -- sigint mcp'", "sigint mcp --help"], work)
 
 
 if __name__ == "__main__":

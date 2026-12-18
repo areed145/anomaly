@@ -1,9 +1,9 @@
-"""``sigint view``: look at tags in the terminal, with what a detector flagged drawn on top.
+"""Terminal charts: look at tags in the terminal, with what a detector flagged drawn on top.
 
 :func:`render` turns a wide frame (one column per tag) and an optional :class:`~sigint.base.DetectionResult` into a
 rich renderable: an overview table of sparklines, one braille chart per tag (or all tags overlaid), the anomaly score
-under each chart with its threshold, day × time-of-day heatmaps, histograms and the events table. The command line
-wraps it; notebooks and scripts can call it directly::
+under each chart with its threshold, day × time-of-day heatmaps, histograms and the events table. The console's
+Explore screen wraps it; notebooks and scripts can call it directly::
 
     from sigint.view import render, select_tags
     from sigint.console import console
@@ -82,7 +82,7 @@ def window(df: pd.DataFrame, start: Any = None, end: Any = None, last: str | Non
 
 def detect(df: pd.DataFrame, detector: str | None = "robust_z", config: dict | None = None,
            train_fraction: float | None = None):
-    """Run a detector (or pipeline config) over ``df`` the way ``sigint detect`` does."""
+    """Run a detector (or pipeline config) over ``df`` the way the console's Explore screen does."""
     from .pipeline import Pipeline
 
     pipe = Pipeline.from_config(config or {"detector": detector or "robust_z"})
@@ -140,7 +140,7 @@ def _bands(ev: pd.DataFrame) -> list[tuple[Any, Any]]:
 
 
 def render(df: pd.DataFrame, res=None, opts: ViewOptions | None = None, title: str | None = None) -> Group:
-    """Everything ``sigint view`` draws, for the tags in ``df`` and the detection result ``res`` (may be None)."""
+    """Everything the Explore chart draws, for the tags in ``df`` and the detection result ``res`` (may be None)."""
     o = opts or ViewOptions()
     tags = [str(c) for c in df.columns]
     df = df.copy()
@@ -165,8 +165,8 @@ def render(df: pd.DataFrame, res=None, opts: ViewOptions | None = None, title: s
     mode = o.mode
     if mode == "charts" and len(tags) > o.max_charts:
         mode = "overview"
-        note = (f"{len(tags)} tags: showing the overview. Pick tags with -t (names or globs like 'stage1_*'), "
-                f"or raise --max-charts.")
+        note = (f"{len(tags)} tags: showing the overview. Pick fewer tags (names or globs like 'stage1_*'), "
+                f"or raise max_charts.")
         parts.append(Text.assemble(("  ➜ ", "sig.accent"), (note, "sig.dim")))
     flags_all = res.flags if res is not None else None
     bands = _bands(ev)
@@ -216,8 +216,7 @@ def render(df: pd.DataFrame, res=None, opts: ViewOptions | None = None, title: s
             shown = ev.loc[ev["peak_score"].astype(float).nlargest(o.max_events).index].sort_values("start")
         parts.append(detect_view(res, shown, res.threshold))
         if len(shown) < len(ev):
-            parts.append(Text(f"  the {len(shown)} strongest of {len(ev)} events; --max-events shows more, "
-                              "`sigint detect --out` writes every score", "sig.dim"))
+            parts.append(Text(f"  the {len(shown)} strongest of {len(ev)} events", "sig.dim"))
     return Group(*parts)
 
 

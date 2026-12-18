@@ -68,7 +68,7 @@ can be applied in one click; the rest go back to whoever owns AF.
 
 ## Asset registry
 
-What `sigint onboard` found, how each asset is watched, and what is waiting for a person. Unlike the other mockups,
+What onboarding found, how each asset is watched, and what is waiting for a person. Unlike the other mockups,
 every number here comes from a real onboarding run on two simulated sites: the ESP pad with its AF hierarchy, and the
 compressor station with tag names only. Only the scan times are illustrative.
 
@@ -86,7 +86,7 @@ compressor station with tag names only. Only the scan times are illustrative.
 | Review queue | `Asset.reasons` and the asset's first QC issue. STN's template was guessed from names; TANK has a dead tag |
 | Monitor inventory | `Asset.monitors`: source (template or discovered), detector, kind, inputs, fitted threshold |
 | Analysis methods | `Asset.methods`: what else the tags support, ready or missing a role |
-| Approve, Pause, Refit | `sigint assets approve / pause`, `sigint onboard --refit`; REST routes to come |
+| Approve, Pause, Refit | `a` and `z` on the console's Assets tab, and re-onboarding; REST routes to come |
 
 Regenerate it with `python tools/mockup_assets.py`. How it will be built is in [Building the screens](ui-plan.md).
 

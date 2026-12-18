@@ -9,7 +9,6 @@ from rich.console import Console
 
 from sigint.alerts import CallbackSink, JSONLSink, LogSink, WebhookSink, check_sinks, load_sinks, redact, sink_from_url
 from sigint.assets import AssetRegistry, MonitorEntry, onboard
-from sigint.cli import main
 from sigint.console import THEME
 from sigint.events import EventLog
 from sigint.runner import FrameSource, Runner
@@ -104,10 +103,11 @@ def test_sink_urls_redaction_and_check(tmp_path):
     assert json.loads((tmp_path / "a.jsonl").read_text())["kind"] == "test"
 
 
-def test_sinks_test_command(tmp_path, capsys):
-    assert main(["sinks", "test", "--sink", f"jsonl:{tmp_path}/a.jsonl"]) == 0
-    assert "1/1 delivered" in capsys.readouterr().out
-    assert main(["sinks", "test"]) == 1
+def test_sinks_view(tmp_path):
+    from sigint.panels import sinks_view
+
+    res = check_sinks(load_sinks([f"jsonl:{tmp_path}/a.jsonl"]))
+    assert "1/1 delivered" in _text(sinks_view(res))
 
 
 # ---------------------------------------------------------------------------- a monitored site
@@ -136,58 +136,58 @@ def test_runner_keeps_events(site):
     assert all(r.tags and r.threshold for r in recs)
 
 
-def test_alerts_list_json_label_and_explain(site, capsys):
+def test_alerts_label_and_explain(site):
+    from sigint.incidents import explain_event
+    from sigint.panels import alerts_view, explain_view
+
     url = site["url"]
-    assert main(["alerts", "--state", url, "--width", "120"]) == 0
-    out = capsys.readouterr().out
+    log = EventLog.from_url(url)
+    recs = log.query()
+    out = _text(alerts_view(recs, width=120), 120)
     assert "Alerts" in out and "ESP-0" in out and "peak / threshold" in out
-    assert main(["alerts", "--state", url, "--json", "--limit", "3"]) == 0
-    recs = json.loads(capsys.readouterr().out)
-    assert len(recs) <= 3 and {"id", "asset", "monitor", "severity", "open"} <= set(recs[0])
-    eid = recs[0]["id"]
-    assert main(["alerts", "label", eid[:7], "true", "--state", url]) == 0
-    assert "real" in capsys.readouterr().out
-    assert main(["alerts", "--state", url, "--label", "true", "--json"]) == 0
-    assert [r["id"] for r in json.loads(capsys.readouterr().out)] == [eid]
-    assert main(["alerts", "explain", eid[:7], "--state", url, "--file", site["file"], "--json"]) == 0
-    ex = json.loads(capsys.readouterr().out)
-    assert ex["deviations"] and {"tag", "z_mean", "first_deviation"} <= set(ex["deviations"][0])
-    assert main(["alerts", "show", eid[:7], "--state", url, "--file", site["file"], "--width", "110"]) == 0
-    out = capsys.readouterr().out
+    eid = recs[0].id
+    log.set_label(eid[:7], "true", monitor_store=make_store(url))
+    assert [r.id for r in log.query(label="true")] == [eid]
+    ex = explain_event(log.get(eid), AssetRegistry.from_url(url), make_store(url), log, file=site["file"])
+    d = ex.to_dict()
+    assert d["deviations"] and {"tag", "z_mean", "first_deviation"} <= set(d["deviations"][0])
+    out = _text(explain_view(ex, width=110), 110)
     assert "What moved" in out and "score" in out
-    assert main(["alerts", "show", "nope", "--state", url]) == 1
-    assert main(["alerts", "label", eid[:7], "clear", "--state", url]) == 0
+    log.set_label(eid, None)
 
 
-def test_health_view_and_json(site, capsys):
+def test_health_view(site):
+    from sigint.incidents import health
+    from sigint.panels import health_view
+    from sigint.runner import last_runs
+
     url = site["url"]
-    assert main(["health", "--state", url, "--now", "2026-02-08 03:00", "--width", "120"]) == 0
-    out = capsys.readouterr().out
+    reg, log = AssetRegistry.from_url(url), EventLog.from_url(url)
+    out = _text(health_view(health(reg, last_runs(url, 40), log, now="2026-02-08 03:00"), width=120), 120)
     assert "Runner health" in out and "on schedule" in out and "ESP-01" in out
-    assert main(["health", "--state", url, "--now", "2026-02-12", "--json"]) == 0
-    h = json.loads(capsys.readouterr().out)
+    h = health(reg, last_runs(url, 40), log, now="2026-02-12")
     assert "overdue" in h["scheduler"]["state"] and h["counts"].get("stale") == 5
 
 
-def test_tune_on_a_file_and_on_a_monitor(site, capsys, tmp_path):
-    d = site["data"]
-    d[["ESP-01.intake_p", "ESP-01.discharge_p"]].to_csv(tmp_path / "w.csv")
-    assert main(["tune", str(tmp_path / "w.csv"), "--detector", "robust_z,ewma", "--width", "110"]) == 0
-    out = capsys.readouterr().out
+def test_tune_a_detector_and_a_monitor(site, tmp_path):
+    from sigint.incidents import apply_threshold, backtest_detector, backtest_monitor, load_asset_data
+    from sigint.panels import compare_view, tune_view
+
+    d = site["data"][["ESP-01.intake_p", "ESP-01.discharge_p"]]
+    bts = [backtest_detector(d, det, train_fraction=0.3) for det in ("robust_z", "ewma")]
+    out = _text(tune_view(bts[0], width=110), 110) + _text(compare_view(bts))
     assert "Tune" in out and "suggested threshold" in out and "Detectors compared" in out
-    assert main(["tune", str(tmp_path / "w.csv"), "--detector", "nope"]) == 1
-    capsys.readouterr()
+    with pytest.raises(KeyError):
+        backtest_detector(d, "nope")
     url = site["url"]
-    reg = AssetRegistry.from_url(url)
-    mon = next(m for m in reg.get("ESP-01").monitors if m.status == "fitted" and m.detector == "pca")
-    args = ["tune", site["file"], "--asset", "ESP-01", "--monitor", mon.name, "--state", url]
-    assert main([*args, "--json", "--threshold", "1,2,3"]) == 0
-    bt = json.loads(capsys.readouterr().out)
-    assert [r["threshold"] for r in bt["rows"]] == [1.0, 2.0, 3.0]
-    assert bt["rows"][0]["events"] >= bt["rows"][2]["events"] or bt["rows"][0]["time_in_alarm"] >= \
-        bt["rows"][2]["time_in_alarm"]
-    assert main([*args, "--apply", "2.5"]) == 0
-    assert "saved" in capsys.readouterr().out
+    reg, store, log = AssetRegistry.from_url(url), make_store(url), EventLog.from_url(url)
+    a = reg.get("ESP-01")
+    mon = next(m for m in a.monitors if m.status == "fitted" and m.detector == "pca")
+    bt = backtest_monitor(a, mon, load_asset_data(a, file=site["file"]), store, log, [1.0, 2.0, 3.0])
+    rows = bt.to_dict()["rows"]
+    assert [r["threshold"] for r in rows] == [1.0, 2.0, 3.0]
+    assert rows[0]["events"] >= rows[2]["events"] or rows[0]["time_in_alarm"] >= rows[2]["time_in_alarm"]
+    apply_threshold(reg, store, "ESP-01", mon.name, 2.5)
     assert Monitor(mon.monitor_id, store=make_store(url)).pipeline.threshold == 2.5
     assert next(m for m in AssetRegistry.from_url(url).get("ESP-01").monitors if m.name == mon.name).threshold == 2.5
 
@@ -207,18 +207,17 @@ def test_sweep_uses_labels():
     assert bt.recommended == 4.0
 
 
-def test_discover_view(capsys, tmp_path):
+def test_discover_view():
+    from sigint.discovery import discover
+    from sigint.panels import discover_view
     from sigint.scenarios import column_unit
 
     d = column_unit(days_=3).data
-    d.index.name = "timestamp"
-    d.to_csv(tmp_path / "c.csv")
-    assert main(["discover", str(tmp_path / "c.csv"), "--width", "120", "--top", "8"]) == 0
-    out = capsys.readouterr().out
+    pm = discover(d, max_lag="2h")
+    out = _text(discover_view(pm, d, width=120, top=8), 120)
     assert "Process map" in out and "Control loops" in out and "Lead / lag" in out and "Key variables" in out
     assert "evidence" in out
-    assert main(["discover", str(tmp_path / "c.csv"), "--loops", "--json"]) == 0
-    assert "loops" in json.loads(capsys.readouterr().out)
+    assert "loops" in pm.to_dict()
 
 
 def test_panels_render_without_a_terminal(site):

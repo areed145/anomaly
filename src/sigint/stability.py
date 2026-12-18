@@ -10,7 +10,7 @@
   confirmed on field data. Treat outputs as leads to investigate, not numbers
   to report.
 
-``sigint stability`` (CLI) and :func:`stability_table` list them. A module
+The console's Detectors tab and :func:`stability_table` list them. A module
 moves up a tier when it gains public or field validation and the tests to
 match.
 """
@@ -69,15 +69,17 @@ STABILITY: dict[str, tuple[str, str]] = {
     "service.app": (BETA, "REST API may change"),
     "service.core": (BETA, "REST/MCP shared layer"),
     "service.mcp_server": (BETA, "MCP tool set may change"),
-    "cli": (BETA, "commands may change"),
-    "console": (BETA, "terminal styling for the CLI; output layout may change"),
-    "termplot": (BETA, "terminal charts for the CLI; output layout may change"),
-    "view": (BETA, "`sigint view` layouts; options may change"),
-    "cli_ops": (BETA, "alerts, health, tune, discover and sinks commands; options may change"),
+    "cli": (BETA, "`sigint` opens the console; `sigint serve` and `sigint mcp` run headless"),
+    "headless": (BETA, "new: `sigint serve` with the scheduler and the diagnostics UI"),
+    "service.ui": (EXPERIMENTAL, "new: read-only diagnostics UI at /ui; pages may change"),
+    "console": (BETA, "terminal styling for the console; output layout may change"),
+    "termplot": (BETA, "terminal charts for the console; output layout may change"),
+    "view": (BETA, "chart layouts for the console's Explore screen; options may change"),
     "events": (BETA, "new event log; record fields may grow"),
     "incidents": (BETA, "explain, threshold sweeps and runner health; new"),
-    "panels": (BETA, "terminal panels for the operating views; layout may change"),
-    "tui": (EXPERIMENTAL, "new keyboard console; keys and layout may change"),
+    "panels": (BETA, "terminal panels for the console and the diagnostics UI; layout may change"),
+    "tui": (EXPERIMENTAL, "the keyboard console, Sigint's interactive interface; keys and layout may change"),
+    "tui_explore": (EXPERIMENTAL, "new: chart, profile, discover and tune screen for the console"),
     "tui_onboard": (EXPERIMENTAL, "new: onboarding and an in-console scheduler for the keyboard console"),
     "benchmarks.datasets": (BETA, "benchmark tooling"),
     "benchmarks.run": (BETA, "benchmark tooling"),

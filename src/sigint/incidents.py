@@ -1,7 +1,7 @@
 """Look back at what the scheduled monitors found: the data around an event, why it fired, what it resembles, and
 how a different threshold or detector would have behaved on the same history.
 
-These are the engines behind ``sigint alerts``, ``sigint tune`` and ``sigint health``; :mod:`sigint.panels` draws
+These are the engines behind the console's Alerts, Health and Explore → Tune screens; :mod:`sigint.panels` draws
 their results. Everything here reads data and Sigint's own state. The only write is ``apply_threshold``, which
 changes a monitor's threshold (Sigint's own output), never a measurement or a setpoint.
 """
@@ -306,7 +306,7 @@ def backtest_detector(df: pd.DataFrame, detector: str | dict, thresholds: list[f
 def backtest_monitor(asset: Any, entry: Any, raw: pd.DataFrame, store: Any, log: EventLog | None = None,
                      thresholds: list[float] | None = None, target_per_day: float = 1.0) -> Backtest:
     """Re-score history with a registered monitor's fitted model and sweep its threshold, using the labels on its
-    events (from ``sigint alerts label``) and on the monitor itself."""
+    events (labelled in the console) and on the monitor itself."""
     from .state import Monitor
 
     res, _ = rescore(asset, entry, raw, store)

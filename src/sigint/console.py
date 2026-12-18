@@ -1,12 +1,12 @@
-"""Terminal presentation for the ``sigint`` command: banner, colours and tables.
+"""Terminal presentation for the console: banner, colours and tables.
 
 Built on `rich <https://github.com/Textualize/rich>`_ (tables, colour, markdown)
 and `pyfiglet <https://github.com/pwaller/pyfiglet>`_ (the title lettering).
 Colours follow the logo: a green phosphor radar scope with a red contact.
 
-Output stays script-friendly: rich drops colour when stdout is not a terminal
-or ``NO_COLOR`` is set, and the listing commands take ``--json``. Nothing here
-writes to stdout for ``sigint mcp`` (stdio is the MCP protocol channel).
+The same tables render in the console's panes and, as HTML, in the diagnostics
+UI. Nothing here writes to stdout for ``sigint mcp`` (stdio is the MCP protocol
+channel).
 """
 
 from __future__ import annotations
@@ -251,7 +251,7 @@ def _status(s: str) -> Text:
 
 
 def onboard_view(rows: list[dict], dry_run: bool = False) -> Group:
-    """Result of ``sigint onboard``: one row per asset found."""
+    """Result of :func:`sigint.assets.onboard`: one row per asset found."""
     t = Table(title=f"{len(rows)} asset{'s' if len(rows) != 1 else ''} found" + ("  ·  dry run" if dry_run else ""),
               title_style="sig.title", header_style="sig.key", border_style=DIM)
     for c in ("asset", "action", "status", "template", "tags", "monitors", "why review"):
@@ -267,8 +267,9 @@ def onboard_view(rows: list[dict], dry_run: bool = False) -> Group:
     n_rev = sum(r["status"] == "review" for r in rows)
     if n_rev and not dry_run:
         parts.append(Text.assemble(("  ➜ ", "sig.accent"), f"{n_rev} asset(s) wait for review: ",
-                                   ("sigint assets show <asset>", "sig.key"), " then ",
-                                   ("sigint assets approve <asset>", "sig.key")))
+                                   "review them on the console's Assets tab (",
+                                   ("sigint", "sig.key"), ", then ", ("4", "sig.key"), "), and press ",
+                                   ("a", "sig.key"), " to approve"))
     return Group(*parts)
 
 

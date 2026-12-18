@@ -5,7 +5,7 @@ analyses suit it. The result goes into an **asset registry** that says, for ever
 what else can be run on it.
 
 !!! note "Experimental"
-    The registry and `sigint onboard` are new. The record format and the template-matching rules may change.
+    The registry and onboarding are new. The record format and the template-matching rules may change.
 
 ## One asset, many monitors
 
@@ -37,7 +37,7 @@ flowchart LR
   TM --> FIT[Fit and save state]
   GM --> FIT
   FIT --> R[(Asset registry)]
-  R --> RUN[sigint assets run<br>on every new extract]
+  R --> RUN[Scheduled runs<br>console or sigint serve]
 ```
 
 1. **Find assets.** With an AF-style hierarchy (`element, attribute, tag[, template]`) the elements are the assets.
@@ -63,9 +63,9 @@ Onboarding takes one table, `element, attribute, tag[, template]`, from whicheve
 
 | Provider | How |
 |---|---|
-| AF over PI Web API | `--source pi+https://.../piwebapi --root '\\AFSRV\Database'`, or `af=` in the URL; see [Data sources](data-sources.md#the-af-hierarchy) |
-| AF table in ADX | `--source adx://...`; read from the AF table, optionally under `--root` |
-| A CSV export | `--hierarchy af.csv` |
+| AF over PI Web API | source `pi+https://.../piwebapi`, AF `\\AFSRV\Database` in the onboarding screen, or `af=` in the URL; see [Data sources](data-sources.md#the-af-hierarchy) |
+| AF table in ADX | source `adx://...`; read from the AF table, optionally under an AF element given in the onboarding screen |
+| A CSV export | the path of `af.csv` in the onboarding screen's AF field |
 | Tag names | none: `ESP-01.intake_p` is asset `ESP-01`, attribute `intake_p` |
 
 Sigint reads the hierarchy and never writes it back (see [The boundary](boundary.md)). The longer-term home for it is
@@ -80,25 +80,23 @@ discovery summary, template and planned monitors. `onboard()` then takes `only=`
 The console's onboarding screen is built on these; see
 [Live from PI, set up in the console](../use-cases/32-live-pi-console.md).
 
-## On the command line
+## In the console
 
-```bash
-sigint onboard history.csv --hierarchy af.csv     # find, check, discover, fit, register
-sigint assets list                                # the registry
-sigint assets show ESP-04                         # monitors, methods, discovery, QC, last run
-sigint assets run latest.csv                      # feed new data to every active asset
-sigint assets approve STN                         # after review
-sigint assets pause TANK                          # stop running it
-sigint onboard latest.csv                         # re-scan: new assets are added, the rest are skipped
-```
+Press `n` in the console (`sigint`) to onboard: give a source (a PI Web API or ADX URL, a file or a folder) and the
+AF database or hierarchy CSV, review every asset found with its template and QC notes, then fit the ones you tick.
+Run it again on newer data to pick up new assets: registered ones are skipped. The
+[console page](../getting-started/operate.md#starting-from-nothing) walks through the three steps.
 
-![sigint onboard](../assets/cli/onboard.svg)
+![Onboarding in the console: review the plan](../assets/cli/live-onboard-review-af.svg)
 
-![sigint assets run and list](../assets/cli/assets.svg)
+The **Assets** tab is the registry: status, template, tags, fitted monitors, last run. The highlighted asset's detail
+has a sparkline per tag, its monitors with detectors and thresholds, the methods that apply to it, and its discovery
+and mapping-QC notes. `a` approves an asset waiting for review, `z` pauses it, `delete` removes it, and `x` explores
+it (charts, profile, discovery, tuning).
 
-![sigint assets show](../assets/cli/asset-show.svg)
+![The console: assets](../assets/cli/console-assets.svg)
 
-`--state` (or `SIGINT_STATE_URL`) points at the same store the service uses. The registry is kept beside the monitor
+`--state` (or `SIGINT_STATE_URL`) points the console at the same store `sigint serve` uses. The registry is kept beside the monitor
 state but apart from it (its own SQLite table, `_assets` directory or `sigint-assets:` Redis prefix), so `Fleet` and
 `GET /monitors` only ever see monitors.
 
@@ -117,24 +115,22 @@ reg.get("ESP-04").monitors                          # the inventory
 
 ## Scheduled runs against a historian
 
-`sigint assets schedule` reads every active asset's tags straight from the historian on a fixed cadence and runs
-its monitors. `sigint assets run --source` does one run, for cron or a Kubernetes CronJob.
+Headless, `sigint serve --source URL` reads every active asset's tags straight from the historian on a fixed cadence
+and runs its monitors, beside the REST API (and the diagnostics UI with `--ui`). In the console, `p` runs the same
+scheduler until you quit.
 
 ```bash
-# from ADX / Fabric Eventhouse, onboarding straight from the AF table
-sigint onboard --source "adx://mycluster.westus.kusto.windows.net/ops?auth=managed_identity" --since 30D
-sigint assets schedule --source "adx://mycluster.westus.kusto.windows.net/ops?auth=managed_identity" --every 15min
+# from ADX / Fabric Eventhouse: onboard in the console (n, source adx://..., AF from the AF table), then
+sigint serve --source "adx://mycluster.westus.kusto.windows.net/ops?auth=managed_identity" --every 15min --ui
 
-# from PI Web API, the hierarchy read from AF (user and password from SIGINT_PI_USER / _PASSWORD)
-sigint onboard --source "pi+https://pi.example.com/piwebapi?auth=kerberos" --root '\\AFSRV\Permian' --since 30D
-# ...or from an AF export, with tags as PI paths
-sigint onboard --source "pi+https://pi.example.com/piwebapi?auth=kerberos" --hierarchy af.csv --since 30D
-sigint assets run --source "pi+https://pi.example.com/piwebapi?auth=kerberos"     # once, from cron
-
-sigint assets runs                                  # the run log: duration, events, failed and stale assets
-sigint health --follow 30                           # live status: scheduler, lag, stale and failing assets
-sigint alerts                                       # what the runs found
+# from PI Web API (user and password from SIGINT_PI_USER / _PASSWORD): onboard in the console with
+# source pi+https://pi.example.com/piwebapi?auth=kerberos and AF \\AFSRV\Permian (or an AF export CSV), then
+sigint serve --source "pi+https://pi.example.com/piwebapi?auth=kerberos" --sink "teams+https://…" --ui
 ```
+
+The console's **Runs** tab is the run log (duration, events, failed and stale assets), **Health** is the live status
+(scheduler, lag, stale and failing assets) and **Alerts** is what the runs found. The diagnostics UI shows the same
+three pages in a browser. For a one-off run from cron or a Kubernetes CronJob, call `Runner.run_once()` from Python.
 
 | Behaviour | Default | Option |
 |---|---|---|
@@ -148,8 +144,8 @@ sigint alerts                                       # what the runs found
 | Assets read in parallel | 4 | `--workers` |
 
 Runs are aligned to the clock (every 15 minutes means :00, :15, :30, :45), and a slow run is followed by the next
-one straight away rather than a burst of missed ones. Every run is logged beside the registry; `sigint assets runs`
-shows the log, so a missed or failing schedule is visible.
+one straight away rather than a burst of missed ones. Every run is logged beside the registry; the Runs tab shows
+the log, so a missed or failing schedule is visible.
 
 In Python, `Runner.from_url(state_url, source).run_once()` or `.loop(every="15min")`. A source is anything with
 `read(tags, start, end)` that returns a wide frame, so other historians plug in the same way.

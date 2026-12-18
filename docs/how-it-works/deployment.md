@@ -1,24 +1,31 @@
 # Deployment
 
-## Library in a scheduled job
+Sigint runs one of two ways: the [console](../getting-started/operate.md) (`sigint`) for people, or headless
+(`sigint serve`) as a service. A deployment is headless; engineers open the console against the same state store to
+onboard, label and tune.
 
-Run `sigint assets schedule --source ...` as a long-running process, or `sigint assets run --source ...` from cron
-every 15 minutes to 6 hours. Each run reads every asset's tags since its own cursor from PI Web API or ADX and feeds
-them to its monitors ([Scheduled runs](assets.md#scheduled-runs-against-a-historian)). From Python, use
-`sigint.runner.Runner`, or `Monitor.process` / `AssetMonitor.process` directly. State goes in Redis or SQLite. This is the simplest and most
-robust option.
-
-## REST service
+## Headless service
 
 ```bash
-docker compose up --build        # service on :8000 with Redis state
+sigint serve --source "pi+https://pi.example.com/piwebapi?auth=kerberos" --every 15min --sink "teams+https://…" --ui
+docker compose up --build        # the same in a container, on :8000 with Redis state
 ```
+
+One process serves the REST API and, with `--source`, runs the scheduler: every 15 minutes to 6 hours it reads every
+active asset's tags since its own cursor from PI Web API, ADX or a drop folder, feeds them to its monitors and
+forwards events to the sinks ([Scheduled runs](assets.md#scheduled-runs-against-a-historian)). `--ui` adds the
+read-only [diagnostics UI](../getting-started/operate.md#headless-the-diagnostics-ui) at `/ui`, and
+`/health/scheduler` reports whether the scheduler is running. Leave `--source` off for an API-only instance.
+
+From Python, use `sigint.runner.Runner` (`run_once()` from cron, `loop()` as a process), or `Monitor.process` /
+`AssetMonitor.process` directly. State goes in Redis or SQLite.
 
 | Variable | Meaning |
 |---|---|
 | `SIGINT_STATE_URL` | `sqlite:///path.db`, `redis://host:6379/0`, `file:///dir` or `memory://` |
 | `SIGINT_API_KEY` | if set, every request needs an `X-API-Key` header |
 | `ANTHROPIC_API_KEY` | optional, enables `narrate()` root-cause summaries |
+| `SIGINT_SINKS` | comma-separated sink URLs, used when `--sink` is not given |
 
 Monitors are locked per series id, so concurrent requests for different assets run in parallel. Scale out
 horizontally with Redis as the shared store.

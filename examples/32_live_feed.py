@@ -2,7 +2,7 @@
 
     python examples/32_live_feed.py setup live/              # history, the plan ahead, the AF tree, the fault timeline
     python examples/32_live_feed.py serve live/              # PI Web API at http://127.0.0.1:8440/piwebapi
-    sigint tui --state sqlite:///live/state.db               # n: source pi+http://127.0.0.1:8440/piwebapi,
+    sigint --state sqlite:///live/state.db                   # n: source pi+http://127.0.0.1:8440/piwebapi,
                                                              #    AF \\\\SIGINT-AF\\Demo; then p to schedule
 
 ``serve`` is a PI Web API simulator (:mod:`sigint.connectors.pi_sim`) with an AF asset server (database ``Demo``:
@@ -97,13 +97,13 @@ def setup(out: Path, history: str, live: str, freq: str, seed: int, naming: str)
     print(f"""
 next, PI Web API:
   python {sys.argv[0]} serve {out}
-  sigint tui --state {url}
+  sigint --state {url}
       n  ->  source  pi+http://127.0.0.1:8440/piwebapi   AF  \\\\{AF_SERVER}\\{AF_DB}   history  {history}
       p  ->  every 1min
 
 or a drop folder:
   python {sys.argv[0]} feed {out}
-  sigint tui --state {url}      (n -> source {out}/feed, AF {out}/af.csv)""")
+  sigint --state {url}          (n -> source {out}/feed, AF {out}/af.csv)""")
 
 
 def _all_rows(out: Path) -> pd.DataFrame:
