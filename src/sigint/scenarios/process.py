@@ -200,7 +200,8 @@ def multi_facility(days_: float = 14, freq: str = "5min", seed: int = 8, start: 
            "CPF-B export 3 % below inlet - fuel - flare (unmetered loss or meter error).")
     wtrip = window(d, 12.3, 12.3 + 10 / 24)
     tr.add("C_water_inj_trip", "fault", "pump_trip", ["C.water_inj_pump", "C.water_inj_p", "C.water_tank_lvl", "C.oil"],
-           at(12.3), at(12.3 + 14 / 24), "Water injection pump trips at CPF-C for 10 h; oil curtailed to protect the tank.")
+           at(12.3), at(12.3 + 14 / 24), "Water injection pump trips at CPF-C for 10 h; oil curtailed to protect the tank.",
+           cause="C.water_inj_pump")
     cols: dict[str, np.ndarray] = {"SALES.header_p": header, "AMBIENT.t": amb}
     for f, cap, supply in [("A", 160, 150), ("B", 220, 205), ("C", 120, 105)]:
         field = supply * (1 + 0.02 * np.sin(2 * np.pi * d / 3.1)) + ar1(n, 0.995, 2.5, rng)

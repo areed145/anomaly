@@ -53,7 +53,8 @@ def gathering_network(days_: float = 24, freq: str = "1min", seed: int = 33, sta
     wells = [f"G{i:02d}" for i in range(1, 11)]
     plant_down = window(d, 13.4, 13.4 + 5 / 24)
     tr.add("plant_trip", "fault", "plant_trip", ["PLANT.running", "PLANT.p", "PLANT.gas"], at(13.4),
-           at(13.4 + 5 / 24), "Plant inlet compressor trips for 5 h: field backs out; wells shut in on high pressure.")
+           at(13.4 + 5 / 24), "Plant inlet compressor trips for 5 h: field backs out; wells shut in on high pressure.",
+           cause="PLANT.running")
     p_plant = 780 + ar1(n, 0.995, 5, rng) + 380 * ramp(d - 13.4, 0, 0.06) * plant_down
     slug = window(d, 15.0, 16.5)
     turndown = 1 - 0.25 * window(d, 14.8, 16.7, rise=0.1)  # M2 wells choked back

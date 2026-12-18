@@ -47,7 +47,7 @@ def pump_train(days_: float = 60, freq: str = "1min", seed: int = 6, start: str 
         level -= 13 * w
         cav = np.maximum(cav, w)
         tr.add(f"cavitation_{k + 1}", "fault", "cavitation", ["vib_vane_pass", "flow", "suction_p"], at(s0),
-               at(s0 + dur / 24), "Tank level dip -> low suction head -> cavitation.")
+               at(s0 + dur / 24), "Tank level dip -> low suction head -> cavitation.", cause="tank_level")
     suction_p = 5 + 0.43 * level + ar1(n, 0.95, 0.3, rng)
     wear = ramp(d, 22, days_) ** 1.3
     tr.add("impeller_wear", "fault", "impeller_wear", ["head", "motor_kw", "vib_1x"], at(22), at(days_),

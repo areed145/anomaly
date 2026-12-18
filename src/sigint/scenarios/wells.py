@@ -217,7 +217,7 @@ def gas_lift_field(n_wells: int = 24, days_: float = 14, seed: int = 4, start: s
     trip = window(d, 9.3, 9.3 + 4 / 24)
     tr.add("compression_upset", "fault", "compression_upset", ["GLC.unit_B_speed", "GLC.header_p"],
            at(9.3), at(9.3 + 4 / 24 + 2 / 24), "Gas-lift compressor unit B trips for 4 h; header pressure collapses "
-           "and injection falls field-wide (2 h recovery).")
+           "and injection falls field-wide (2 h recovery).", cause="GLC.unit_B_speed")
     units = {}
     for u in "ABC":
         sp = 1150 + ar1(n, 0.995, 6, rng)

@@ -19,10 +19,12 @@ class Scenario:
     name:   short id.
     data:   wide frame (time x tag). Irregularly polled tags carry NaN between polls,
             exactly like a PI/ADX pivot; resample with :func:`sigint.resample`.
-    truth:  one row per injected event: ``id, kind, type, tags, start, end, description``.
+    truth:  one row per injected event: ``id, kind, type, tags, start, end, description, cause``.
             ``kind`` is ``"fault"`` (something should be raised), ``"operational"``
             (a deliberate change that should be recognised as a regime / setpoint
             move, not alarmed) or ``"data"`` (instrument / data-quality issue).
+            ``cause`` is the measured tag where the fault enters, where one does
+            (None otherwise), for scoring root-cause ranking.
     tags:   tag -> description (engineering units).
     meta:   anything else (setpoints, hierarchy, well tests, nominations, ...).
     """
@@ -114,12 +116,13 @@ class _Truth:
     def __init__(self):
         self.rows: list[dict] = []
 
-    def add(self, id: str, kind: str, type: str, tags: list[str], start: Any, end: Any, description: str) -> None:
+    def add(self, id: str, kind: str, type: str, tags: list[str], start: Any, end: Any, description: str,
+            cause: str | None = None) -> None:
         self.rows.append({"id": id, "kind": kind, "type": type, "tags": list(tags), "start": pd.Timestamp(start),
-                          "end": pd.Timestamp(end), "description": description})
+                          "end": pd.Timestamp(end), "description": description, "cause": cause})
 
     def frame(self) -> pd.DataFrame:
-        return pd.DataFrame(self.rows, columns=["id", "kind", "type", "tags", "start", "end", "description"])
+        return pd.DataFrame(self.rows, columns=["id", "kind", "type", "tags", "start", "end", "description", "cause"])
 
 
 # ---------------------------------------------------------------------- signal helpers
