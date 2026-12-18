@@ -96,12 +96,18 @@ def _assets_cmd(a) -> int:
         else:
             console.print(asset_view(asset))
         return 0
+    sinks = None
+    if cmd in ("run", "schedule"):
+        from .alerts import load_sinks
+
+        sinks = [s for _, s in load_sinks(a.sink)] or None
     if cmd in ("run", "schedule") and getattr(a, "source", None):
         from .runner import Runner
 
-        runner = Runner.from_url(url, a.source, overlap=a.overlap, first_lookback=a.first_lookback,
-                                 max_window=a.max_window, max_lookback=a.max_lookback, stale_after=a.stale_after,
-                                 workers=a.workers, include_review=a.include_review)
+        runner = Runner.from_url(url, a.source, sinks=sinks, every=getattr(a, "every", None), overlap=a.overlap,
+                                 first_lookback=a.first_lookback, max_window=a.max_window,
+                                 max_lookback=a.max_lookback, stale_after=a.stale_after, workers=a.workers,
+                                 include_review=a.include_review)
         if cmd == "run":
             rep = runner.run_once(ids=a.asset)
             if a.json:
@@ -133,7 +139,10 @@ def _assets_cmd(a) -> int:
         if not a.file:
             console.print("[sig.bad]give a file or --source[/]")
             return 1
-        rows = run_assets(read_timeseries(a.file), reg, store, ids=a.asset, include_review=a.include_review)
+        from .events import EventLog
+
+        rows = run_assets(read_timeseries(a.file), reg, store, ids=a.asset, include_review=a.include_review,
+                          events=EventLog.from_url(url, sinks=sinks))
         if a.json:
             dump(rows)
         else:
@@ -328,6 +337,10 @@ def build_parser() -> argparse.ArgumentParser:
         p_.add_argument("--stale-after", default="6h", help="report an asset stale after this long without data")
         p_.add_argument("--workers", type=int, default=4, help="assets read in parallel")
     sc.add_argument("--include-review", action="store_true", help="also run assets waiting for review")
+    from .cli_ops import SINK_HELP, add_parsers
+
+    for p_ in (ar, sc):
+        p_.add_argument("--sink", action="append", help=SINK_HELP)
     for verb, what in (("approve", "mark an asset active after review"), ("pause", "stop running an asset")):
         x = asub.add_parser(verb, help=what, formatter_class=fmt)
         x.add_argument("asset")
@@ -375,6 +388,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="re-read and redraw every SECONDS until Ctrl-C (live tail)")
     vo.add_argument("--max-refreshes", type=int, default=None, help=argparse.SUPPRESS)
     vo.add_argument("--save", help="write the view to .svg, .html or .txt instead of the terminal")
+
+    add_parsers(sub, fmt, state_help, src_help)
 
     s = sub.add_parser("serve", help="run the REST service")
     s.add_argument("--host", default="0.0.0.0")
@@ -488,6 +503,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if a.cmd in ("onboard", "assets"):
         return _assets_cmd(a)
+
+    if a.cmd in ("alerts", "health", "tune", "discover", "sinks", "tui"):
+        from .cli_ops import run
+
+        return run(a)
 
     if a.cmd == "serve":
         import os

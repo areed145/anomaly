@@ -25,11 +25,20 @@ extra, because stdout is the MCP protocol channel.
 | `sigint onboard FILE` | Finds the assets in a file, checks the mapping, picks and fits monitors, registers them |
 | `sigint assets list / show / run` | The asset registry: what is monitored and how; feeds new data to every active asset |
 | `sigint assets schedule --source URL` | Runs every active asset against PI Web API, ADX or a drop folder on a fixed cadence; `sigint assets runs` shows the log |
+| `sigint alerts` | What the scheduled monitors found: an asset × time strip and the events; `show ID` charts and explains one, `label ID` marks it real or a false alarm |
+| `sigint health` | Runner health: scheduler on time or overdue, last pull, lag and errors per asset |
+| `sigint tune` | Replays thresholds or detectors on history: alerts per day, time in alarm, labelled hits; `--apply` saves one |
+| `sigint discover FILE` | Draws the process map: units, lead/lag, control loops, key variables |
+| `sigint sinks test` | Sends a test alert through each sink and reports delivery |
+| `sigint tui` | Keyboard console with the alerts, health, assets and runs views |
 | `sigint serve` | Starts the REST service |
 | `sigint mcp` | Starts the MCP server for agents |
 | `sigint benchmark` | Scores the detectors on public benchmarks (TSB-AD, UCR, Tennessee Eastman, SKAB, NAB); `--check` compares with a baseline |
 | `sigint stability` | Lists every module as stable, beta or experimental |
 | `sigint about` | Shows the banner and version |
+
+The day-to-day views (alerts, explain, health, tuning, discovery, sinks and the keyboard console) have their own
+page: [Alerts, health and the console](operate.md).
 
 ## See what detectors exist
 

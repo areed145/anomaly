@@ -41,6 +41,17 @@ Severity comes from the peak score relative to the threshold: under 2× is low, 
 | `PIWriteSink` | Scores and alert state written back to PI tags, so PI Vision shows them |
 | `CallbackSink` | Any Python function, for example to start an agent |
 
+From the command line, sinks are URLs (`teams+https://…`, `jsonl:alerts.jsonl`, `mqtt://host/topic`…): pass them
+to `sigint assets schedule --sink` to forward every event the scheduled monitors open, escalate or close, and check
+them with `sigint sinks test`. See [Alerts, health and the console](../getting-started/operate.md#check-that-alerts-arrive).
+
+## The event log and labels
+
+Scheduled runs keep every event in an event log beside the registry. `sigint alerts` lists it, `sigint alerts show`
+explains one event, and `sigint alerts label ID true|false|known` records whether it was real. The label also goes
+to the monitor, where threshold tuning uses it. Sigint keeps no acknowledgement, assignee or ticket state: those
+belong to the system the sinks hand alerts to.
+
 !!! tip "Write results next to the data"
     With ADX or Fabric, write scores and events back to an Eventhouse table. Dashboards, Activator rules and agents
     can then query them beside the raw tags.

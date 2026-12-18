@@ -1,0 +1,96 @@
+<svg class="rich-terminal" viewBox="0 0 1360 367.2" xmlns="http://www.w3.org/2000/svg">
+    <!-- Generated with Rich https://www.textualize.io -->
+    <style>
+
+    .terminal-762022564-matrix {
+        font-family: JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 20px;
+        line-height: 24.4px;
+        font-variant-east-asian: full-width;
+    }
+
+    .terminal-762022564-title {
+        font-size: 18px;
+        font-weight: bold;
+        font-family: DM Sans, system-ui, sans-serif;
+    }
+
+    .terminal-762022564-r1 { fill: #36e8ff;font-weight: bold }
+.terminal-762022564-r2 { fill: #f3f1ee;font-weight: bold }
+.terminal-762022564-r3 { fill: #f3f1ee }
+.terminal-762022564-r4 { fill: #4ade80;font-weight: bold }
+.terminal-762022564-r5 { fill: #6b7280 }
+.terminal-762022564-r6 { fill: #e5e7eb;font-weight: bold }
+.terminal-762022564-r7 { fill: #4ade80 }
+.terminal-762022564-r8 { fill: #f87171 }
+    </style>
+
+    <defs>
+    <clipPath id="terminal-762022564-clip-terminal">
+      <rect x="0" y="0" width="1341.0" height="316.2" />
+    </clipPath>
+    <clipPath id="terminal-762022564-line-0">
+    <rect x="0" y="1.5" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-762022564-line-1">
+    <rect x="0" y="25.9" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-762022564-line-2">
+    <rect x="0" y="50.3" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-762022564-line-3">
+    <rect x="0" y="74.7" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-762022564-line-4">
+    <rect x="0" y="99.1" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-762022564-line-5">
+    <rect x="0" y="123.5" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-762022564-line-6">
+    <rect x="0" y="147.9" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-762022564-line-7">
+    <rect x="0" y="172.3" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-762022564-line-8">
+    <rect x="0" y="196.7" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-762022564-line-9">
+    <rect x="0" y="221.1" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-762022564-line-10">
+    <rect x="0" y="245.5" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-762022564-line-11">
+    <rect x="0" y="269.9" width="1342" height="24.65"/>
+            </clipPath>
+    </defs>
+
+    <rect fill="#181b1f" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1358" height="365.2" rx="8"/><text class="terminal-762022564-title" fill="#f3f1ee" text-anchor="middle" x="679" y="27">sigint&#160;sinks&#160;test</text>
+            <g transform="translate(26,22)">
+            <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
+            <circle cx="22" cy="0" r="7" fill="#febc2e"/>
+            <circle cx="44" cy="0" r="7" fill="#28c840"/>
+            </g>
+        
+    <g transform="translate(9, 41)" clip-path="url(#terminal-762022564-clip-terminal)">
+    
+    <g class="terminal-762022564-matrix">
+    <text class="terminal-762022564-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-762022564-line-0)">$&#160;</text><text class="terminal-762022564-r2" x="24.4" y="20" textLength="1207.8" clip-path="url(#terminal-762022564-line-0)">sigint&#160;sinks&#160;test&#160;--sink&#160;jsonl:alerts.jsonl&#160;--sink&#160;log&#160;--sink&#160;teams+https://127.0.0.1:9/webhook/abc</text><text class="terminal-762022564-r3" x="1342" y="20" textLength="12.2" clip-path="url(#terminal-762022564-line-0)">
+</text><text class="terminal-762022564-r4" x="0" y="44.4" textLength="1342" clip-path="url(#terminal-762022564-line-1)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;Sink&#160;test&#160;&#160;·&#160;&#160;2/3&#160;delivered&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762022564-r3" x="1342" y="44.4" textLength="12.2" clip-path="url(#terminal-762022564-line-1)">
+</text><text class="terminal-762022564-r5" x="0" y="68.8" textLength="1342" clip-path="url(#terminal-762022564-line-2)">┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓</text><text class="terminal-762022564-r3" x="1342" y="68.8" textLength="12.2" clip-path="url(#terminal-762022564-line-2)">
+</text><text class="terminal-762022564-r5" x="0" y="93.2" textLength="12.2" clip-path="url(#terminal-762022564-line-3)">┃</text><text class="terminal-762022564-r6" x="24.4" y="93.2" textLength="305" clip-path="url(#terminal-762022564-line-3)">sink&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762022564-r5" x="341.6" y="93.2" textLength="12.2" clip-path="url(#terminal-762022564-line-3)">┃</text><text class="terminal-762022564-r6" x="366" y="93.2" textLength="134.2" clip-path="url(#terminal-762022564-line-3)">type&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762022564-r5" x="512.4" y="93.2" textLength="12.2" clip-path="url(#terminal-762022564-line-3)">┃</text><text class="terminal-762022564-r6" x="536.8" y="93.2" textLength="134.2" clip-path="url(#terminal-762022564-line-3)">result&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762022564-r5" x="683.2" y="93.2" textLength="12.2" clip-path="url(#terminal-762022564-line-3)">┃</text><text class="terminal-762022564-r6" x="707.6" y="93.2" textLength="61" clip-path="url(#terminal-762022564-line-3)">&#160;time</text><text class="terminal-762022564-r5" x="780.8" y="93.2" textLength="12.2" clip-path="url(#terminal-762022564-line-3)">┃</text><text class="terminal-762022564-r6" x="805.2" y="93.2" textLength="512.4" clip-path="url(#terminal-762022564-line-3)">error&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762022564-r5" x="1329.8" y="93.2" textLength="12.2" clip-path="url(#terminal-762022564-line-3)">┃</text><text class="terminal-762022564-r3" x="1342" y="93.2" textLength="12.2" clip-path="url(#terminal-762022564-line-3)">
+</text><text class="terminal-762022564-r5" x="0" y="117.6" textLength="1342" clip-path="url(#terminal-762022564-line-4)">┡━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩</text><text class="terminal-762022564-r3" x="1342" y="117.6" textLength="12.2" clip-path="url(#terminal-762022564-line-4)">
+</text><text class="terminal-762022564-r5" x="0" y="142" textLength="12.2" clip-path="url(#terminal-762022564-line-5)">│</text><text class="terminal-762022564-r7" x="24.4" y="142" textLength="305" clip-path="url(#terminal-762022564-line-5)">jsonl:alerts.jsonl&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762022564-r5" x="341.6" y="142" textLength="12.2" clip-path="url(#terminal-762022564-line-5)">│</text><text class="terminal-762022564-r3" x="353.8" y="142" textLength="158.6" clip-path="url(#terminal-762022564-line-5)">&#160;JSONLSink&#160;&#160;&#160;</text><text class="terminal-762022564-r5" x="512.4" y="142" textLength="12.2" clip-path="url(#terminal-762022564-line-5)">│</text><text class="terminal-762022564-r7" x="536.8" y="142" textLength="134.2" clip-path="url(#terminal-762022564-line-5)">✓&#160;delivered</text><text class="terminal-762022564-r5" x="683.2" y="142" textLength="12.2" clip-path="url(#terminal-762022564-line-5)">│</text><text class="terminal-762022564-r3" x="695.4" y="142" textLength="85.4" clip-path="url(#terminal-762022564-line-5)">&#160;&#160;0&#160;ms&#160;</text><text class="terminal-762022564-r5" x="780.8" y="142" textLength="12.2" clip-path="url(#terminal-762022564-line-5)">│</text><text class="terminal-762022564-r5" x="805.2" y="142" textLength="512.4" clip-path="url(#terminal-762022564-line-5)">–&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762022564-r5" x="1329.8" y="142" textLength="12.2" clip-path="url(#terminal-762022564-line-5)">│</text><text class="terminal-762022564-r3" x="1342" y="142" textLength="12.2" clip-path="url(#terminal-762022564-line-5)">
+</text><text class="terminal-762022564-r5" x="0" y="166.4" textLength="12.2" clip-path="url(#terminal-762022564-line-6)">│</text><text class="terminal-762022564-r7" x="24.4" y="166.4" textLength="305" clip-path="url(#terminal-762022564-line-6)">log&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762022564-r5" x="341.6" y="166.4" textLength="12.2" clip-path="url(#terminal-762022564-line-6)">│</text><text class="terminal-762022564-r3" x="353.8" y="166.4" textLength="158.6" clip-path="url(#terminal-762022564-line-6)">&#160;LogSink&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762022564-r5" x="512.4" y="166.4" textLength="12.2" clip-path="url(#terminal-762022564-line-6)">│</text><text class="terminal-762022564-r7" x="536.8" y="166.4" textLength="134.2" clip-path="url(#terminal-762022564-line-6)">✓&#160;delivered</text><text class="terminal-762022564-r5" x="683.2" y="166.4" textLength="12.2" clip-path="url(#terminal-762022564-line-6)">│</text><text class="terminal-762022564-r3" x="695.4" y="166.4" textLength="85.4" clip-path="url(#terminal-762022564-line-6)">&#160;&#160;0&#160;ms&#160;</text><text class="terminal-762022564-r5" x="780.8" y="166.4" textLength="12.2" clip-path="url(#terminal-762022564-line-6)">│</text><text class="terminal-762022564-r5" x="805.2" y="166.4" textLength="512.4" clip-path="url(#terminal-762022564-line-6)">–&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762022564-r5" x="1329.8" y="166.4" textLength="12.2" clip-path="url(#terminal-762022564-line-6)">│</text><text class="terminal-762022564-r3" x="1342" y="166.4" textLength="12.2" clip-path="url(#terminal-762022564-line-6)">
+</text><text class="terminal-762022564-r5" x="0" y="190.8" textLength="12.2" clip-path="url(#terminal-762022564-line-7)">│</text><text class="terminal-762022564-r7" x="24.4" y="190.8" textLength="305" clip-path="url(#terminal-762022564-line-7)">teams+https://127.0.0.1/…</text><text class="terminal-762022564-r5" x="341.6" y="190.8" textLength="12.2" clip-path="url(#terminal-762022564-line-7)">│</text><text class="terminal-762022564-r3" x="353.8" y="190.8" textLength="158.6" clip-path="url(#terminal-762022564-line-7)">&#160;WebhookSink&#160;</text><text class="terminal-762022564-r5" x="512.4" y="190.8" textLength="12.2" clip-path="url(#terminal-762022564-line-7)">│</text><text class="terminal-762022564-r8" x="536.8" y="190.8" textLength="134.2" clip-path="url(#terminal-762022564-line-7)">✗&#160;failed&#160;&#160;&#160;</text><text class="terminal-762022564-r5" x="683.2" y="190.8" textLength="12.2" clip-path="url(#terminal-762022564-line-7)">│</text><text class="terminal-762022564-r3" x="695.4" y="190.8" textLength="85.4" clip-path="url(#terminal-762022564-line-7)">&#160;85&#160;ms&#160;</text><text class="terminal-762022564-r5" x="780.8" y="190.8" textLength="12.2" clip-path="url(#terminal-762022564-line-7)">│</text><text class="terminal-762022564-r8" x="805.2" y="190.8" textLength="512.4" clip-path="url(#terminal-762022564-line-7)">ConnectionError:&#160;Failed&#160;to&#160;establish&#160;a&#160;new</text><text class="terminal-762022564-r5" x="1329.8" y="190.8" textLength="12.2" clip-path="url(#terminal-762022564-line-7)">│</text><text class="terminal-762022564-r3" x="1342" y="190.8" textLength="12.2" clip-path="url(#terminal-762022564-line-7)">
+</text><text class="terminal-762022564-r5" x="0" y="215.2" textLength="12.2" clip-path="url(#terminal-762022564-line-8)">│</text><text class="terminal-762022564-r5" x="341.6" y="215.2" textLength="12.2" clip-path="url(#terminal-762022564-line-8)">│</text><text class="terminal-762022564-r5" x="512.4" y="215.2" textLength="12.2" clip-path="url(#terminal-762022564-line-8)">│</text><text class="terminal-762022564-r5" x="683.2" y="215.2" textLength="12.2" clip-path="url(#terminal-762022564-line-8)">│</text><text class="terminal-762022564-r5" x="780.8" y="215.2" textLength="12.2" clip-path="url(#terminal-762022564-line-8)">│</text><text class="terminal-762022564-r8" x="805.2" y="215.2" textLength="512.4" clip-path="url(#terminal-762022564-line-8)">connection:&#160;[Errno&#160;111]&#160;Connection&#160;refused</text><text class="terminal-762022564-r5" x="1329.8" y="215.2" textLength="12.2" clip-path="url(#terminal-762022564-line-8)">│</text><text class="terminal-762022564-r3" x="1342" y="215.2" textLength="12.2" clip-path="url(#terminal-762022564-line-8)">
+</text><text class="terminal-762022564-r5" x="0" y="239.6" textLength="1342" clip-path="url(#terminal-762022564-line-9)">└───────────────────────────┴─────────────┴─────────────┴───────┴────────────────────────────────────────────┘</text><text class="terminal-762022564-r3" x="1342" y="239.6" textLength="12.2" clip-path="url(#terminal-762022564-line-9)">
+</text><text class="terminal-762022564-r5" x="0" y="264" textLength="1342" clip-path="url(#terminal-762022564-line-10)">test&#160;alert&#160;test-cc9f9872:&#160;kind=test,&#160;severity=low,&#160;so&#160;receivers&#160;can&#160;filter&#160;it&#160;out&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762022564-r3" x="1342" y="264" textLength="12.2" clip-path="url(#terminal-762022564-line-10)">
+</text><text class="terminal-762022564-r3" x="0" y="288.4" textLength="1073.6" clip-path="url(#terminal-762022564-line-11)">[LOW]&#160;open&#160;test&#160;sigint/sink-test:&#160;Test&#160;alert&#160;from&#160;`sigint&#160;sinks&#160;test`.&#160;No&#160;action&#160;needed.</text><text class="terminal-762022564-r3" x="1342" y="288.4" textLength="12.2" clip-path="url(#terminal-762022564-line-11)">
+</text><text class="terminal-762022564-r3" x="1342" y="312.8" textLength="12.2" clip-path="url(#terminal-762022564-line-12)">
+</text>
+    </g>
+    </g>
+</svg>

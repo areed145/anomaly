@@ -1,7 +1,8 @@
 """Capture real command-line runs as terminal screenshots (SVG) for the docs.
 
 Run from the repository root:  python tools/docs_cli.py   (or  python tools/docs_cli.py assets  for the
-onboarding and registry captures only, or  python tools/docs_cli.py view  for the terminal charts and help)
+onboarding and registry captures only,  python tools/docs_cli.py view  for the terminal charts and help, or
+python tools/docs_cli.py ops  for alerts, health, tune, discover, sinks and the keyboard console)
 Writes docs/assets/cli/*.svg. Commands run in a scratch directory on a CSV exported from a scenario.
 """
 
@@ -92,11 +93,133 @@ def view(work: Path):
          [f"sigint view compressor.csv -t engine_vib --hist {pca} --no-events --width 100"], work)
 
 
+def _site(work: Path):
+    """An ESP pad monitored every 6 hours for three weeks, shifted so the last run was minutes ago.
+
+    One well's feed goes quiet a day before the end (stale) and one well's reads fail in the last run, so the health
+    view has something to show. A few events are labelled, so tune has labels to weigh."""
+    import pandas as pd
+
+    from sigint.assets import AssetRegistry, onboard
+    from sigint.events import EventLog
+    from sigint.runner import FrameSource, Runner
+    from sigint.scenarios import esp_wells
+    from sigint.state import make_store
+
+    sc = esp_wells()
+    d = sc.data
+    end = pd.Timestamp("2026-02-09")
+    now = pd.Timestamp.now(tz="UTC").tz_localize(None).floor("6h")
+    d = d.set_axis(d.index + (now - end))
+    d.index.name = "timestamp"
+    d.loc[now - pd.Timedelta("26h"):, [c for c in d if c.startswith("ESP-07.")]] = float("nan")
+    d = d.loc[:now]
+    d.to_csv(work / "esp.csv")
+    url = f"sqlite:///{work}/sigint_state.db"
+    reg, store = AssetRegistry.from_url(url), make_store(url)
+    onboard(d.loc[: now - pd.Timedelta("20D")], reg, store, hierarchy=sc.hierarchy())
+    for a in reg.all():
+        a.source = {"kind": "file", "ref": "esp.csv"}
+        reg.put(a)
+
+    class Flaky(FrameSource):
+        name = "pi+https://pi.example/piwebapi"
+
+        def __init__(self, data):
+            super().__init__(data)
+            self.fail = False
+
+        def read(self, tags, start, stop):
+            if self.fail and any(t.startswith("ESP-03.") for t in tags):
+                raise ConnectionError("PI Web API: 503 Service Unavailable")
+            return super().read(tags, start, stop)
+
+    src = Flaky(d)
+    r = Runner.from_url(url, src, workers=4, every="6h", retries=0)
+    times = pd.date_range(now - pd.Timedelta("19D"), now, freq="6h", tz="UTC")
+    for i, t in enumerate(times):
+        src.fail = i == len(times) - 1
+        r.run_once(now=t)
+    log = EventLog.from_url(url)
+    evs = log.query(asset="ESP-04")
+    strong = sorted(evs, key=lambda e: -e.peak_score)
+    if strong:
+        log.set_label(strong[0].id, "true", "confirmed on the well test", monitor_store=store)
+    if len(strong) > 3:
+        log.set_label(strong[3].id, "false", "choke change", monitor_store=store)
+    return log, strong[0].id[:7] if strong else None
+
+
+def tui_shots(work: Path):
+    """Keyboard-console screenshots, taken with Textual's test pilot."""
+    import asyncio
+
+    from sigint.tui import SigintTUI
+
+    def clean(path: Path):
+        svg = path.read_text()
+        svg = re.sub(r"@font-face \{.*?\}\s*", "", svg, flags=re.S)
+        path.write_text(svg)
+
+    async def drive():
+        os.chdir(work)
+        app = SigintTUI("sqlite:///sigint_state.db", file="esp.csv", refresh=0)
+        async with app.run_test(size=(140, 46)) as pilot:
+            await pilot.pause(0.5)
+            await pilot.press("s")  # medium and up
+            for _ in range(60):
+                await pilot.pause(0.25)
+                if app._explained:
+                    break
+            await pilot.pause(0.5)
+            for name, keys in (("tui-alerts", ""), ("tui-health", "2"), ("tui-assets", "3"), ("tui-help", "?")):
+                for k in keys:
+                    await pilot.press("question_mark" if k == "?" else k)
+                await pilot.pause(1.5)
+                path = OUT / f"{name}.svg"
+                app.save_screenshot(str(path))
+                clean(path)
+                print("wrote", name)
+
+    asyncio.run(drive())
+
+
+def ops(work: Path):
+    """Alerts, explain, health, tune, discover, sinks and the keyboard console, on a monitored ESP pad."""
+    from sigint.scenarios import column_unit
+
+    os.environ["SIGINT_STATE_URL"] = f"sqlite:///{work}/sigint_state.db"
+    log, top = _site(work)
+    shot("alerts", "sigint alerts", ["sigint alerts --limit 12"], work, max_lines=60, width=120)
+    shot("alerts-show", "sigint alerts show", [f"sigint alerts show {top} --height 5"], work, max_lines=120,
+         width=120)
+    shot("health", "sigint health", ["sigint health"], work, max_lines=60, width=120)
+    shot("tune", "sigint tune", ["sigint tune --asset ESP-04 --monitor process_pca"], work, max_lines=60, width=120)
+    c = column_unit().data
+    c.index.name = "timestamp"
+    c.to_csv(work / "column.csv")
+    import pandas as pd
+
+    pad = pd.read_csv(work / "esp.csv", index_col=0, parse_dates=True)
+    pad[["ESP-04.intake_p", "ESP-04.discharge_p", "ESP-04.motor_amps"]].to_csv(work / "esp04.csv")
+    shot("tune-detectors", "sigint tune, comparing detectors",
+         ["sigint tune esp04.csv --detector robust_z,ewma,isolation_forest --target-rate 0.5"], work, max_lines=90,
+         width=120)
+    shot("discover", "sigint discover", ["sigint discover column.csv --top 10"], work, max_lines=140, width=120)
+    shot("sinks", "sigint sinks test",
+         ["sigint sinks test --sink jsonl:alerts.jsonl --sink log --sink teams+https://127.0.0.1:9/webhook/abc"],
+         work, max_lines=30, width=110)
+    tui_shots(work)
+
+
 def main():
     work = Path(tempfile.mkdtemp(prefix="sigint-cli-"))
     sys.path.insert(0, str(ROOT / "src"))
     if sys.argv[1:] == ["assets"]:
         assets(work)
+        return
+    if sys.argv[1:] == ["ops"]:
+        ops(work)
         return
     from sigint.scenarios import three_stage_compressor
 

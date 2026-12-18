@@ -68,6 +68,7 @@ nav:
   - Getting started:
       - getting-started/index.md
       - Command line: getting-started/cli.md
+      - Alerts, health and the console: getting-started/operate.md
       - Your first monitor: use-cases/01-quickstart.md
   - Use cases:
       - use-cases/index.md
