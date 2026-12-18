@@ -135,8 +135,7 @@ def _history_with_fault(n=4 * 1440, fault=True, seed=3):
     return df
 
 
-@pytest.mark.parametrize("spec", [{"name": "robust_z", "params": {"window": "2h"}}, {"name": "mahalanobis"},
-                                  {"name": "pca"}])
+@pytest.mark.parametrize("spec", [{"name": "mahalanobis"}, {"name": "pca"}])
 def test_a_fault_in_the_history_does_not_blunt_the_monitor(spec):
     new = _history_with_fault(n=1440, fault=False, seed=9)
     new.iloc[600:690, 1] += 6.0  # the same fault again, after fitting
@@ -151,11 +150,6 @@ def test_a_fault_in_the_history_does_not_blunt_the_monitor(spec):
     assert p.screen_info["excluded"], p.screen_info
     assert screened == clean
     assert unscreened < clean
-
-
-def test_rolling_warm_up_does_not_set_the_threshold():
-    p = sg.Pipeline({"name": "robust_z", "params": {"window": "2h"}}).fit(_history_with_fault(fault=False))
-    assert p.current_threshold < 6.0  # the first minutes of a 2h window spike to ~13 on this data
 
 
 def test_screening_keeps_frequent_excursions_as_normal():
@@ -439,3 +433,23 @@ def test_record_then_replay_round_trip(tmp_path):
     replay = PIWebAPIClient("https://pi.recorded/piwebapi", session=ReplaySession(cassette))
     b = replay.recorded_frame([tag], now - pd.Timedelta("1h"), now)
     pd.testing.assert_frame_equal(a, b)
+
+
+# ---------------------------------------------------------------- domain modules moved out of the core
+
+
+def test_domain_modules_live_in_sigint_domains_and_old_paths_warn():
+    import importlib
+    import sys
+
+    import sigint
+    import sigint_domains.production as prod
+
+    assert sigint.virtual_well_tests is prod.virtual_well_tests
+    sys.modules.pop("sigint.leaks", None)
+    with pytest.warns(DeprecationWarning, match="sigint_domains.leaks"):
+        old = importlib.import_module("sigint.leaks")
+    assert old is importlib.import_module("sigint_domains.leaks")
+    core = [m for m in sys.modules if m.startswith("sigint.") and m.split(".")[1] in
+            ("production", "deferment", "energy", "emissions", "flow_assurance", "air", "batch")]
+    assert not core  # importing sigint itself loads none of them

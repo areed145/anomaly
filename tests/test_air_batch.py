@@ -1,9 +1,17 @@
 import pandas as pd
 
-from sigint.air import baseline_demand, delivered_air, dryer_check, leak_cost, load_cycles, spare_capacity
-from sigint.batch import align, batch_features, batch_mspc, batches_from_tag, feature_drift, golden_envelope, score_batches
 from sigint.scenarios import batch_reactor, compressor_fleet, instrument_air
 from sigint.templates import AssetMonitor, list_templates
+from sigint_domains.air import baseline_demand, delivered_air, dryer_check, leak_cost, load_cycles, spare_capacity
+from sigint_domains.batch import (
+    align,
+    batch_features,
+    batch_mspc,
+    batches_from_tag,
+    feature_drift,
+    golden_envelope,
+    score_batches,
+)
 
 
 def test_instrument_air_analytics():

@@ -9,9 +9,9 @@ import pandas as pd
 from _util import header, merge_events, score
 
 from sigint import Pipeline
-from sigint.production import virtual_well_tests
 from sigint.scenarios import allocation
 from sigint.utils import to_events
+from sigint_domains.production import virtual_well_tests
 
 scn = allocation()
 print(scn.summary())

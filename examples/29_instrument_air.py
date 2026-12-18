@@ -10,10 +10,10 @@ import pandas as pd
 from _util import header, score
 
 from sigint import Pipeline
-from sigint.air import baseline_demand, delivered_air, dryer_check, leak_cost, load_cycles, loaded_amps, spare_capacity
 from sigint.equipment import remaining_life
 from sigint.scenarios import instrument_air
 from sigint.utils import to_events
+from sigint_domains.air import baseline_demand, delivered_air, dryer_check, leak_cost, load_cycles, loaded_amps, spare_capacity
 
 scn = instrument_air()
 print(scn.summary())

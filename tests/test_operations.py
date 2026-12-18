@@ -4,14 +4,14 @@ import numpy as np
 import pandas as pd
 
 from sigint.alarm_floods import consequential_alarms, find_floods, flood_roots
-from sigint.deferment import deferment_events, deferment_summary
-from sigint.emissions import CH4_KG_PER_MSCF, flare_events, methane_estimate, unlit_flare
-from sigint.energy import UnitCurves, energy_baseline, optimal_load_split
 from sigint.equipment import compressor_performance, heat_exchanger, remaining_life, resistance
-from sigint.flow_assurance import choke_coefficient, hydrate_margin, slugging, turner_critical_rate
-from sigint.leaks import locate_leak, network_balance
 from sigint.scenarios import alarm_journal
 from sigint.soft_sensors import SoftSensor
+from sigint_domains.deferment import deferment_events, deferment_summary
+from sigint_domains.emissions import CH4_KG_PER_MSCF, flare_events, methane_estimate, unlit_flare
+from sigint_domains.energy import UnitCurves, energy_baseline, optimal_load_split
+from sigint_domains.flow_assurance import choke_coefficient, hydrate_margin, slugging, turner_critical_rate
+from sigint_domains.leaks import locate_leak, network_balance
 
 IDX = pd.date_range("2026-01-01", periods=30 * 24, freq="1h")
 RNG = np.random.default_rng(0)

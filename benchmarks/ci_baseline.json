@@ -63,9 +63,9 @@
    "vus_pr": 0.3492
   },
   "nab/uni_ensemble": {
-   "auc_pr": 0.1597,
-   "false_alerts_per_day": 0.2023,
-   "vus_pr": 0.191
+   "auc_pr": 0.1918,
+   "false_alerts_per_day": 0.1904,
+   "vus_pr": 0.2326
   },
   "skab/correlation_break": {
    "auc_pr": 0.5732,
@@ -88,9 +88,9 @@
    "vus_pr": 0.8209
   },
   "skab/multi_ensemble": {
-   "auc_pr": 0.5751,
-   "false_alerts_per_day": 1077.6796,
-   "vus_pr": 0.6116
+   "auc_pr": 0.687,
+   "false_alerts_per_day": 2441.5391,
+   "vus_pr": 0.7134
   },
   "skab/pca_spe": {
    "auc_pr": 0.4893,
@@ -143,9 +143,9 @@
    "vus_pr": 0.9812
   },
   "tep/multi_ensemble": {
-   "auc_pr": 0.9782,
-   "false_alerts_per_day": 7.125,
-   "vus_pr": 0.984
+   "auc_pr": 0.9759,
+   "false_alerts_per_day": 0.375,
+   "vus_pr": 0.9826
   },
   "tep/pca_spe": {
    "auc_pr": 0.9713,

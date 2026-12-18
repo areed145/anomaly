@@ -40,7 +40,7 @@ STABILITY: dict[str, tuple[str, str]] = {
     "detectors.multivariate": (STABLE, "benchmarked on SKAB / TEP / TSB-AD-M"),
     "detectors.streaming": (STABLE, "benchmarked; state round-trip tested"),
     # tested, simulator-validated or API still moving
-    "detectors.subsequence": (BETA, "new; strong on NAB, full TSB-AD run pending"),
+    "detectors.subsequence": (BETA, "tuned Sub-PCA first of 32 on TSB-AD-U; weak on ECG, Yahoo, OPPORTUNITY"),
     "detectors.kalman": (BETA, "benchmarked on NAB; sensor fusion simulator-only"),
     "detectors.proxy": (BETA, "simulator-validated"),
     "changepoint": (BETA, "BOCPD benchmarked; PELT unit tested"),
@@ -62,6 +62,7 @@ STABILITY: dict[str, tuple[str, str]] = {
     "equipment": (BETA, "standard correlations; simulator-validated"),
     "fleet": (BETA, "new; scale-tested to 2,000 monitors"),
     "connectors.pi_webapi": (BETA, "tested against a fake PI Web API; needs field confirmation"),
+    "connectors.pi_replay": (BETA, "new: record a live PI Web API once, replay it in tests"),
     "connectors.kusto": (BETA, "tested against a fake Kusto client; needs field confirmation"),
     "connectors.files": (BETA, "thin wrappers"),
     "connectors.pi_sim": (EXPERIMENTAL, "PI Web API simulator (AF + data archive) for demos and tests"),
@@ -87,21 +88,23 @@ STABILITY: dict[str, tuple[str, str]] = {
     "benchmarks.run": (BETA, "benchmark tooling"),
     "synthetic": (BETA, "test data generator"),
     "scenarios": (BETA, "test data generator"),
-    # oil and gas calculations checked only against our own simulator
-    "production": (EXPERIMENTAL, "simulator-only; 57% coverage"),
-    "deferment": (EXPERIMENTAL, "simulator-only; 59% coverage"),
-    "leaks": (EXPERIMENTAL, "simulator-only; 54% coverage"),
-    "energy": (EXPERIMENTAL, "simulator-only; 68% coverage"),
-    "emissions": (EXPERIMENTAL, "simulator-only; 70% coverage; not for regulatory reporting"),
-    "flow_assurance": (EXPERIMENTAL, "simulator-only; correlations unconfirmed on field data"),
-    "air": (EXPERIMENTAL, "simulator-only"),
-    "batch": (EXPERIMENTAL, "simulator-only"),
+    # domain calculations, now in the separate sigint_domains package, checked only against our own simulator
+    "sigint_domains.production": (EXPERIMENTAL, "simulator-only; 57% coverage"),
+    "sigint_domains.deferment": (EXPERIMENTAL, "simulator-only; 59% coverage"),
+    "sigint_domains.leaks": (EXPERIMENTAL, "simulator-only; 54% coverage"),
+    "sigint_domains.energy": (EXPERIMENTAL, "simulator-only; 68% coverage"),
+    "sigint_domains.emissions": (EXPERIMENTAL, "simulator-only; 70% coverage; not for regulatory reporting"),
+    "sigint_domains.flow_assurance": (EXPERIMENTAL, "simulator-only; correlations unconfirmed on field data"),
+    "sigint_domains.air": (EXPERIMENTAL, "simulator-only"),
+    "sigint_domains.batch": (EXPERIMENTAL, "simulator-only"),
 }
 
 
 def tier(module: str) -> str:
     """Tier of ``module`` (``"leaks"``, ``"sigint.leaks"`` or a submodule such as ``"scenarios.wells"``)."""
     name = module.removeprefix("sigint.")
+    if f"sigint_domains.{name.split('.')[0]}" in STABILITY:  # old sigint.<module> paths of moved modules
+        name = f"sigint_domains.{name}"
     while name:
         if name in STABILITY:
             return STABILITY[name][0]
@@ -111,7 +114,8 @@ def tier(module: str) -> str:
 
 def stability_table() -> pd.DataFrame:
     order = {STABLE: 0, BETA: 1, EXPERIMENTAL: 2}
-    rows = [{"module": f"sigint.{m}", "tier": t, "why": why} for m, (t, why) in STABILITY.items()]
+    rows = [{"module": m if m.startswith("sigint_domains.") else f"sigint.{m}", "tier": t, "why": why}
+            for m, (t, why) in STABILITY.items()]
     df = pd.DataFrame(rows)
     return df.sort_values(["tier", "module"], key=lambda c: c.map(order) if c.name == "tier" else c) \
         .reset_index(drop=True)

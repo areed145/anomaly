@@ -390,8 +390,8 @@ def virtual_well_tests(data: dict, facility: str, wells: list[str], status: dict
     tubing pressure tag). ``drivers`` = ``{driver_name: {well: tag}}`` (e.g. lift-gas injection).
     ``tests`` = ``[{well, date, rate, condition?}]``.
     """
-    from ..production import infer_on_status
-    from ..production import virtual_well_tests as vwt
+    from sigint_domains.production import infer_on_status
+    from sigint_domains.production import virtual_well_tests as vwt
 
     df = parse_data(data)
     on = pd.DataFrame(index=df.index)
@@ -439,7 +439,7 @@ def deferment(data: dict, rate: str, causes: dict[str, str] | None = None, poten
               rate_per: str = "1D") -> dict[str, Any]:
     """Deferment events and Pareto for one rate tag. ``causes`` maps a cause name to a pandas ``eval`` rule over
     the data that is true while the cause is active (e.g. ``{"compressor down": "`GLC.speed` < 300"}``)."""
-    from ..deferment import deferment_events, deferment_summary, potential_rate
+    from sigint_domains.deferment import deferment_events, deferment_summary, potential_rate
 
     df = parse_data(data)
     pot = df[potential] if potential else potential_rate(df[rate], window=window, freq=freq)
@@ -455,7 +455,7 @@ def air_system(data: dict, loads: dict[str, str], capacity: dict[str, float], fl
                dew_limit: float = -40.0, freq: str = "1h") -> dict[str, Any]:
     """Instrument or utility air: load cycles per compressor, air made (or metered), demand floor, N+1 margin and
     dryer checks. ``loads`` maps a unit name to its load-state tag; ``capacity`` maps it to its rated capacity."""
-    from ..air import baseline_demand, delivered_air, dryer_check, load_cycles, spare_capacity
+    from sigint_domains.air import baseline_demand, delivered_air, dryer_check, load_cycles, spare_capacity
 
     df = parse_data(data)
     made = delivered_air({u: df[t] for u, t in loads.items()}, capacity)
@@ -490,7 +490,7 @@ def batch_compare(data: dict, batch_tag: str, phase_tag: str | None = None, tags
                   reference: list[str] | None = None, n_points: int = 50, k: float = 4.0) -> dict[str, Any]:
     """Batches and phases from a batch id (and phase) tag, a golden envelope from the ``reference`` batches
     (default: the first third), each batch scored against it, and batch-to-batch drift in phase features."""
-    from ..batch import align, batch_features, batches_from_tag, feature_drift, golden_envelope, score_batches
+    from sigint_domains.batch import align, batch_features, batches_from_tag, feature_drift, golden_envelope, score_batches
 
     df = parse_data(data)
     ids_raw = _raw_column(data, batch_tag).reindex(df.index).ffill().fillna("")  # keep string batch ids

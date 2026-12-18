@@ -20,12 +20,17 @@ Core API (`base`, `pipeline`, `registry`, `ensemble`), `preprocessing`, `state`,
 
 ## Beta
 
-Sub-sequence detectors (new; strong on NAB, full TSB-AD run pending), Kalman and proxy detectors, change points,
+Sub-sequence detectors (tuned Sub-PCA is first of 32 methods on TSB-AD-U, weak on the ECG, Yahoo and OPPORTUNITY sources), Kalman and proxy detectors, change points,
 drift, regimes, forecasts, spectral change, discovery, metadata QC, asset templates, alarm KPIs and floods, control
 loops, diagnosis, health scores, soft sensors, equipment performance, the fleet runner, the PI Web API and Kusto
 connectors (tested against fakes, not yet against a live server), the REST and MCP services, and the CLI.
 
 ## Experimental
+
+The domain calculations below live in a separate package, `sigint_domains`, installed alongside `sigint`
+(`from sigint_domains.production import virtual_well_tests`). Their outputs are estimates and leads for the people
+and systems that own the official figures, never figures of record. The old `sigint.production` style imports
+still work but warn, and will be removed in a later release.
 
 | Module | Why |
 |---|---|

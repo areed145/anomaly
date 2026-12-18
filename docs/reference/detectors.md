@@ -64,7 +64,7 @@ Parameters: `k=0.5`, `h=8.0`, `warmup=0.2`, `reset=True`
 
 Run several detectors and combine their scores.
 
-Parameters: `detectors=None`, `combine='max'`, `weights=None`, `thresholds=None`
+Parameters: `detectors=None`, `combine='max'`, `weights=None`, `thresholds=None`, `scale='calibrated'`, `scale_quantile=0.995`
 
 ### `ewma`
 

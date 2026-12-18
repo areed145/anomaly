@@ -34,7 +34,8 @@ It is a Python library first, with the same functions exposed as a REST service,
 * **Production.** Virtual well tests rank wells from facility totals and surface pressures when well tests are stale
   or taken at non-standard conditions, and plan the step tests needed to find lift-gas marginals. Automated
   deferment accounting attributes lost volume to causes read from tags.
-* **Operations problems beyond anomalies:**
+* **Operations problems beyond anomalies**, in the separate `sigint_domains` package (installed with `sigint`;
+  experimental, checked only on Sigint's own simulators, and estimates rather than figures of record):
   - **Equipment health:** efficiency, fouling, filter and flowline restriction, and remaining life.
   - **Flow assurance:** chokes, hydrates, slugging and liquid loading.
   - **Leak detection:** from whatever mix of flows and pressures exists.

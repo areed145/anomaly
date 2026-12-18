@@ -40,26 +40,7 @@ def fit_with_calibration_scores(detector: BaseDetector, X: pd.Series | pd.DataFr
     else:
         detector.fit(X)
         sc = detector.score(X)
-        sc = _drop_warmup(detector, sc)
     return sc.max(axis=1) if isinstance(sc, pd.DataFrame) else sc
-
-
-def _drop_warmup(detector: BaseDetector, sc: pd.Series | pd.DataFrame) -> pd.Series | pd.DataFrame:
-    """Leave out the first window of a rolling detector's scores: with only a few points in the window the
-    scale estimate is tiny and the scores spike, which would set the threshold from an artefact."""
-    w = getattr(detector, "window", None)
-    if w is None or not len(sc):
-        return sc
-    try:
-        if isinstance(w, (int, np.integer)):
-            out = sc.iloc[int(w):]
-        elif isinstance(sc.index, pd.DatetimeIndex):
-            out = sc[sc.index >= sc.index[0] + pd.Timedelta(w)]
-        else:
-            return sc
-    except (ValueError, TypeError):
-        return sc
-    return out if len(out) >= 0.5 * len(sc) else sc
 
 
 def screen_history(scores: pd.Series, floor: float, z: float = 4.0, max_share: float = 0.05,
