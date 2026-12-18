@@ -120,13 +120,7 @@ def ops_router(ops: Ops, auth: Any = None) -> APIRouter:
 
     @r.get("/events/{event_id}/explain", summary="Why an event fired: what moved, score breakdown, similar events")
     def explain(event_id: str):
-        from ..incidents import explain_event
-
-        rec = ops.event(event_id)
-        if rec is None:
-            raise HTTPException(404, f"no event {event_id!r}")
-        ex = guard(explain_event, rec, ops.registry, ops.store, ops.event_log, file=ops.file, source=ops.source)
-        return jsonable(ex.to_dict())
+        return guard(ops.explain, event_id)
 
     @r.get("/runs", summary="The run log, newest first")
     def runs(n: Annotated[int, Query(ge=1, le=1000)] = 50):

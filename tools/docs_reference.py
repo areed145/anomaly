@@ -79,7 +79,8 @@ def _ops_section() -> list[str]:
         spec = build(f"sqlite:///{tmp}/s.db").app.openapi()
     out = ["## Operations (`/ops`)", "",
            "`sigint serve` adds the operations API: the same calls the console makes, as JSON, for scripts and CI, and "
-           "for the console itself with `sigint --connect URL`. Each route is one method of `sigint.ops.Ops`, the "
+           "for the console itself with `sigint --connect URL`; `sigint ops <action>` runs the same calls from a shell. "
+           "Each route is one method of `sigint.ops.Ops`, the "
            "layer the console and the diagnostics UI draw from, so all three read the same state the same way. "
            "Onboarding runs as a background job: `POST /ops/onboard` returns `{\"job\": id}`; poll `GET /ops/jobs/{id}` "
            "until `state` is `done` (the result is in `result`) or `failed` (`error`). Errors are 404 for an unknown "

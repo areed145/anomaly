@@ -259,3 +259,86 @@ def test_console_drives_a_running_server(site, monkeypatch):
         server.should_exit = True
     assert EventLog.from_url(site["url"]).get(first).label == "false"
     assert AssetRegistry.from_url(site["url"]).get("ESP-01").status == "paused"
+
+
+# ---------------------------------------------------------------------------- sigint ops: one-shot JSON
+def _ops(capsys, *argv):
+    from sigint.cli import main
+
+    rc = main(list(argv))
+    out, err = capsys.readouterr()
+    return rc, out, err
+
+
+def test_sigint_ops_prints_json_and_meaningful_exit_codes(site, capsys, tmp_path):
+    url = ["--state", site["url"], "--file", site["file"]]
+    rc, out, _ = _ops(capsys, "ops", *url, "assets")
+    assert rc == 0 and [a["id"] for a in json.loads(out)] == ["ESP-01", "ESP-02", "ESP-03"]
+    rc, out, _ = _ops(capsys, "ops", *url, "events", "--limit", "2")
+    evs = json.loads(out)
+    assert rc == 0 and len(evs) == 2
+    rc, out, _ = _ops(capsys, "ops", *url, "label", evs[0]["id"][:7], "false", "--note", "wash")
+    assert rc == 0 and json.loads(out)["label"] == "false"
+    assert EventLog.from_url(site["url"]).get(evs[0]["id"]).label == "false"
+    rc, out, _ = _ops(capsys, "ops", *url, "explain", evs[0]["id"])
+    assert rc == 0 and json.loads(out)["event"]["id"] == evs[0]["id"]
+    rc, out, _ = _ops(capsys, "ops", *url, "status", "ESP-02", "paused")
+    assert rc == 0 and json.loads(out)["status"] == "paused"
+    rc, out, _ = _ops(capsys, "ops", *url, "tune", "ESP-01")
+    bt = json.loads(out)
+    assert rc == 0 and bt["monitor"] and "recommended" in bt
+    rc, out, _ = _ops(capsys, "ops", *url, "threshold", "ESP-01", bt["monitor"], "4.5")
+    assert rc == 0 and json.loads(out)["threshold"] == 4.5
+    rc, out, _ = _ops(capsys, "ops", *url, "health")
+    assert rc == 0 and json.loads(out)["assets"]
+    rc, out, _ = _ops(capsys, "ops", *url, "view", "health", "--width", "100")
+    assert rc == 0 and "Runner" in out
+    with pytest.raises(SystemExit) as e:  # options go before the action
+        _ops(capsys, "ops", *url, "sinks", "test", "--sink", f"jsonl:{tmp_path}/a.jsonl")
+    assert e.value.code == 2
+    capsys.readouterr()
+
+    # exit codes
+    rc, _, err = _ops(capsys, "ops", *url, "event", "zzzz")
+    assert rc == 3 and "no event" in json.loads(err)["error"]
+    rc, _, err = _ops(capsys, "ops", *url, "remove", "ESP-03")
+    assert rc == 2 and "--yes" in json.loads(err)["error"]
+    rc, out, _ = _ops(capsys, "ops", *url, "remove", "ESP-03", "--yes")
+    assert rc == 0 and "ESP-03" not in AssetRegistry.from_url(site["url"])
+    rc, _, _ = _ops(capsys, "ops", "--state", site["url"], "--sink", f"jsonl:{tmp_path}/a.jsonl", "sinks", "test")
+    assert rc == 0 and (tmp_path / "a.jsonl").exists()
+    rc, _, _ = _ops(capsys, "ops", "--state", site["url"], "--sink", "https://127.0.0.1:9/hook", "sinks", "test")
+    assert rc == 1  # not delivered
+    rc, _, err = _ops(capsys, "ops", "--connect", "http://127.0.0.1:9", "assets")
+    assert rc == 6 and "reach" in json.loads(err)["error"]
+
+
+def test_sigint_ops_against_a_server(site, capsys, monkeypatch):
+    from sigint.headless import build
+
+    monkeypatch.setenv("SIGINT_API_KEY", "k3y")
+    base, server = _serve(build(site["url"], file=site["file"]).app)
+    try:
+        rc, out, _ = _ops(capsys, "--connect", base, "ops", "assets")  # --connect before `ops` works too
+        assert rc == 0 and len(json.loads(out)) == 3
+        rc, out, _ = _ops(capsys, "ops", "--connect", base, "status", "ESP-01", "paused")
+        assert rc == 0 and AssetRegistry.from_url(site["url"]).get("ESP-01").status == "paused"
+        rc, _, _ = _ops(capsys, "ops", "--connect", base, "status", "nope", "paused")
+        assert rc == 3
+        rc, out, _ = _ops(capsys, "ops", "--connect", base, "health", "--check")
+        assert rc in (0, 1) and json.loads(out)["assets"]
+        rc, out, _ = _ops(capsys, "ops", "--connect", base, "view", "runs")
+        assert rc == 0 and "events" in out
+    finally:
+        server.should_exit = True
+
+
+def test_sigint_ops_onboards_locally(tmp_path, capsys):
+    _feed(tmp_path)
+    url = f"sqlite:///{tmp_path}/state.db"
+    rc, out, _ = _ops(capsys, "ops", "--state", url, "onboard", str(tmp_path / "feed"), "--since", "10D", "--dry-run")
+    assert rc == 0 and [p["asset"]["id"] for p in json.loads(out)["plan"]] == ["ESP-01", "ESP-02"]
+    assert not AssetRegistry.from_url(url).all()
+    rc, out, _ = _ops(capsys, "ops", "--state", url, "onboard", str(tmp_path / "feed"), "--since", "10D",
+                      "--only", "ESP-01")
+    assert rc == 0 and [a.id for a in AssetRegistry.from_url(url).all()] == ["ESP-01"]

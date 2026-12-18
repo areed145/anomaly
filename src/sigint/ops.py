@@ -98,6 +98,16 @@ class Ops:
     def event(self, event_id: str):
         return self.event_log.get(event_id)
 
+    def explain(self, event_id: str) -> dict:
+        """Why an event fired: what moved, the score breakdown and similar events, as a dict."""
+        from .incidents import explain_event
+
+        rec = self.event_log.get(event_id)
+        if rec is None:
+            raise KeyError(f"no event {event_id!r}")
+        return jsonable(explain_event(rec, self.registry, self.store, self.event_log, file=self.file,
+                                      source=self.source).to_dict())
+
     def label(self, event_id: str, label: str | None, note: str = ""):
         rec = self.event_log.set_label(event_id, None if label in (None, "clear") else label, note,
                                        monitor_store=self.store)
@@ -588,6 +598,9 @@ class RemoteOps:
         except KeyError:
             return None
 
+    def explain(self, event_id: str) -> dict:
+        return self._call("GET", f"/events/{event_id}/explain")
+
     def label(self, event_id: str, label: str | None, note: str = ""):
         from .events import EventRecord
 
@@ -659,6 +672,12 @@ class RemoteOps:
 
         return Asset.from_dict(self._call("POST", f"/onboard/{plan_id}/replan",
                                           body={"asset": asset_id, "template": template}))
+
+    def onboard(self, source: str, hierarchy: str | None = None, since: str = "30D", only: list[str] | None = None,
+                templates: dict[str, str] | None = None, dry_run: bool = False, progress: Any = None) -> dict:
+        jid = self._call("POST", "/onboard", body={"source": source, "hierarchy": hierarchy, "since": since,
+                                                   "only": only, "templates": templates, "dry_run": dry_run})["job"]
+        return self._wait(jid, progress)
 
     def onboard_fit(self, plan_id: str, only: list[str] | None = None, templates: dict[str, str] | None = None,
                     progress: Any = None) -> list[dict]:

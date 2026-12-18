@@ -3,7 +3,7 @@
 Sigint runs one of two ways: the [console](../getting-started/operate.md) (`sigint`) for people, or headless
 (`sigint serve`) as a service. A deployment is headless; engineers open the console on it with
 `sigint --connect https://host:8000` (or against the same state store) to onboard, label and tune, and scripts use
-its [`/ops` JSON API](../getting-started/cli.md#scripts-and-ci).
+[`sigint ops <action>`](../getting-started/cli.md#scripts-and-ci) or its `/ops` JSON API.
 
 ## Headless service
 

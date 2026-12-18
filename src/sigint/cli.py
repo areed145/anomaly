@@ -8,7 +8,8 @@ There are two ways to run Sigint:
   read-only diagnostics UI (:mod:`sigint.headless`); ``--once`` makes one pass for cron and CI. Scripts use the
   JSON operations API at ``/ops``. ``sigint mcp`` serves the same functions to agents.
 
-``sigint --connect URL`` opens the console against a running ``sigint serve``, through ``/ops``.
+``sigint --connect URL`` opens the console against a running ``sigint serve``, through ``/ops``. ``sigint ops ACTION``
+runs one console action and prints JSON, locally or with ``--connect`` (:mod:`sigint.cli_ops`).
 """
 
 from __future__ import annotations
@@ -62,7 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
                      help="drive a running `sigint serve` at URL instead of a local state store (env SIGINT_CONNECT)")
     con.add_argument("--api-key", help="API key for --connect (default env SIGINT_API_KEY)")
 
-    sub = ap.add_subparsers(dest="cmd", metavar="<command>", title="headless")
+    sub = ap.add_subparsers(dest="cmd", metavar="<command>", title="commands")
     s = sub.add_parser("serve", formatter_class=fmt,
                        help="run headless: the REST API, the scheduler with --source, the diagnostics UI with --ui",
                        description="Run Sigint as a service. Always serves the REST API; with --source it also "
@@ -88,6 +89,10 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--include-review", action="store_true", help="also run assets waiting for review")
     sc.add_argument("--once", action="store_true",
                     help="make one pass, print the run report as JSON and exit (2 if an asset failed); for cron and CI")
+
+    from .cli_ops import add_parser as add_ops
+
+    add_ops(sub, fmt, STATE_HELP, SRC_HELP, SINK_HELP)
 
     m = sub.add_parser("mcp", formatter_class=fmt, help="run headless for agents: the MCP server",
                        description="Serve Sigint's functions to LLM agents over MCP (stdio by default).")
@@ -124,6 +129,11 @@ def main(argv: list[str] | None = None) -> int:
             return once(url=a.state, source=a.source, sinks=a.sink, **kw)
         return serve(host=a.host, port=a.port, url=a.state, source=a.source, every=a.every, ui=a.ui, sinks=a.sink,
                      **kw)
+
+    if a.cmd == "ops":
+        from .cli_ops import main as ops_main
+
+        return ops_main(a)
 
     if a.cmd == "mcp":
         from .service.mcp_server import main as mcp_main
