@@ -47,7 +47,8 @@ pip install -e ".[service,mcp]"
 2. Run one of the examples: `cd examples && python 10_three_stage_compressor.py`. It simulates a compressor with
    injected faults, builds monitors from the asset template, and prints a scorecard.
 3. Read the walkthrough for that example: [Three-stage compressor](../use-cases/10-three-stage-compressor.md).
-4. Try it on your own export with the [command line](cli.md): `sigint profile mydata.csv`, then
+4. Try it on your own export with the [command line](cli.md): `sigint profile mydata.csv`, `sigint view mydata.csv`
+   to see the trends with anomalies marked, then
    `sigint detect mydata.csv --detector pca --train-fraction 0.5 --out scores.csv`.
 5. When it looks useful, follow [Your first monitor](../use-cases/01-quickstart.md) to keep state between runs, and
    [Deployment](../how-it-works/deployment.md) to schedule it.
