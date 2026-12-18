@@ -102,6 +102,14 @@ _fallback_lock = threading.Lock()
 _fallback_leases: dict[tuple[int, str], tuple[str, float]] = {}
 
 
+def _like(t: pd.Timestamp, idx: pd.DatetimeIndex) -> pd.Timestamp:
+    """``t`` in the time zone (or naivety) of ``idx``."""
+    tz = getattr(idx, "tz", None)
+    if tz is not None:
+        return t.tz_localize(tz) if t.tzinfo is None else t.tz_convert(tz)
+    return t.tz_convert("UTC").tz_localize(None) if t.tzinfo is not None else t
+
+
 def lease_owner() -> str:
     """This process and thread, as a lease owner name."""
     return f"{socket.gethostname()}:{os.getpid()}:{threading.get_ident()}"
@@ -467,7 +475,16 @@ class Monitor:
         mark to the end of ``X`` (streaming state has already consumed it)."""
         raw = X.to_frame(X.name or "value") if isinstance(X, pd.Series) else X
         raw = raw.sort_index()
-        self.pipeline.fit(raw)
+        train = raw
+        real = [lab for lab in self.state.get("labels", []) if lab.get("label") == "true"]
+        if real and isinstance(raw.index, pd.DatetimeIndex):  # never learn a confirmed fault as normal
+            drop = np.zeros(len(raw), dtype=bool)
+            for lab in real:
+                a, b = _like(pd.Timestamp(lab["start"]), raw.index), _like(pd.Timestamp(lab["end"]), raw.index)
+                drop |= np.asarray((raw.index >= a) & (raw.index <= b))
+            if drop.any() and (~drop).sum() >= 0.5 * len(raw):
+                train = raw[~drop]
+        self.pipeline.fit(train)
         df = self.pipeline.preprocess(raw)
         if len(df):
             if self.pipeline.resample:

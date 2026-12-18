@@ -40,7 +40,76 @@ def fit_with_calibration_scores(detector: BaseDetector, X: pd.Series | pd.DataFr
     else:
         detector.fit(X)
         sc = detector.score(X)
+        sc = _drop_warmup(detector, sc)
     return sc.max(axis=1) if isinstance(sc, pd.DataFrame) else sc
+
+
+def _drop_warmup(detector: BaseDetector, sc: pd.Series | pd.DataFrame) -> pd.Series | pd.DataFrame:
+    """Leave out the first window of a rolling detector's scores: with only a few points in the window the
+    scale estimate is tiny and the scores spike, which would set the threshold from an artefact."""
+    w = getattr(detector, "window", None)
+    if w is None or not len(sc):
+        return sc
+    try:
+        if isinstance(w, (int, np.integer)):
+            out = sc.iloc[int(w):]
+        elif isinstance(sc.index, pd.DatetimeIndex):
+            out = sc[sc.index >= sc.index[0] + pd.Timedelta(w)]
+        else:
+            return sc
+    except (ValueError, TypeError):
+        return sc
+    return out if len(out) >= 0.5 * len(sc) else sc
+
+
+def screen_history(scores: pd.Series, floor: float, z: float = 4.0, max_share: float = 0.05,
+                   merge_gap: Any = None, base_quantile: float = 0.95, pad: float = 0.25) -> tuple[pd.Series, dict]:
+    """Find the excursions in training scores that look like faults rather than normal behaviour.
+
+    Excursions are runs above the ``base_quantile`` of the scores (as in alert-rate calibration). One is a
+    fault when its peak is above ``floor`` (the detector's own default threshold) and its size (the area
+    above the base level, so height and duration both count) is an outlier among all excursions: more than
+    ``z`` robust standard deviations above the median on a log scale. The largest are marked for exclusion,
+    each padded by ``pad`` of its length either side, until ``max_share`` of the history is excluded.
+    Returns ``(keep, info)``: a boolean mask over ``scores.index`` and what was excluded.
+    """
+    from .utils import robust_location_scale, to_events
+
+    s = pd.Series(np.asarray(scores, dtype=float), index=scores.index)
+    keep = pd.Series(True, index=s.index)
+    fin = s[np.isfinite(s.to_numpy())]
+    info: dict[str, Any] = {"excluded": [], "excluded_share": 0.0}
+    if len(fin) < 50:
+        return keep, info
+    u0 = float(np.quantile(fin, base_quantile))
+    over = (s - u0).clip(lower=0).fillna(0.0)
+    ev = to_events(s > u0, s.fillna(-np.inf), merge_gap=merge_gap)
+    if len(ev) < 5:
+        return keep, info
+    pos = pd.Series(np.arange(len(s)), index=s.index)
+    spans = [(int(pos.loc[a]), int(pos.loc[b])) for a, b in zip(ev["start"], ev["end"])]
+    area = np.array([float(over.iloc[a:b + 1].sum()) for a, b in spans]) + 1e-12
+    la = np.log(area)
+    med, sc = robust_location_scale(la)
+    zs = (la - med) / sc
+    info.update(base_level=u0, excursions=int(len(ev)))
+    budget = int(max_share * len(s))
+    used = 0
+    for i in np.argsort(-zs):
+        if zs[i] < z or float(ev["peak_score"].iloc[i]) <= floor:
+            continue
+        a, b = spans[i]
+        p = max(1, int((b - a + 1) * pad))
+        a, b = max(0, a - p), min(len(s) - 1, b + p)
+        n = int(keep.iloc[a:b + 1].sum())
+        if used + n > budget:
+            continue
+        keep.iloc[a:b + 1] = False
+        used += n
+        info["excluded"].append({"start": str(s.index[a]), "end": str(s.index[b]),
+                                 "peak": float(ev["peak_score"].iloc[i]), "z": float(zs[i])})
+    info["excluded_share"] = used / len(s)
+    return keep, info
 
 
 class Pipeline:
@@ -66,7 +135,7 @@ class Pipeline:
     def __init__(self, detector: Any, resample: dict | None = None, columns: list[str] | None = None,
                  operating: str | None = None, threshold: Any = None, events: dict | None = None,
                  clean: bool = True, suppress: list[dict] | None = None, detrend: Any = None,
-                 alerts_per_day: float | None = DEFAULT_ALERTS_PER_DAY):
+                 alerts_per_day: float | None = DEFAULT_ALERTS_PER_DAY, screen: bool = True):
         self.detector: BaseDetector = create_detector(detector)
         self.alerts_per_day = alerts_per_day
         self.calibrated_threshold: AlertRateThreshold | None = None
@@ -78,9 +147,12 @@ class Pipeline:
         self.clean = clean
         self.suppress = suppress or []
         self.detrend = detrend
+        self.screen = screen
+        self.screen_info: dict | None = None
         self._config = {"detector": detector if isinstance(detector, (str, dict)) else None, "resample": resample,
                         "columns": columns, "operating": operating, "threshold": threshold, "events": events,
-                        "clean": clean, "suppress": suppress, "detrend": detrend, "alerts_per_day": alerts_per_day}
+                        "clean": clean, "suppress": suppress, "detrend": detrend, "alerts_per_day": alerts_per_day,
+                        "screen": screen}
 
     # ------------------------------------------------------------------ config
     @classmethod
@@ -114,7 +186,11 @@ class Pipeline:
         """Fit the detector on known-good history and, unless a threshold was given, set the
         threshold from the alert budget (``alerts_per_day``, default one a week) on that history.
 
-        The detector's ``default_threshold`` is the floor, so calibration only raises thresholds."""
+        The detector's ``default_threshold`` is the floor, so calibration only raises thresholds.
+
+        With ``screen`` (the default) excursions in the history that look like faults (far above the rest of
+        the scores, at most 5% of the time) are left out: the detector is refitted without them and they don't
+        set the threshold. ``screen_info`` lists what was left out."""
         df = self.preprocess(X)
         mask = operating_mask(df, self.operating)
         inputs = self._inputs(df[mask])
@@ -123,6 +199,22 @@ class Pipeline:
             self.detector.fit(inputs)
             return self
         sc = fit_with_calibration_scores(self.detector, inputs)
+        self.screen_info = None
+        if getattr(self, "screen", True) and len(sc):
+            # don't learn faults in the history as normal, or let them set the alert threshold
+            screen_sc = sc
+            if self.detector.requires_fit and len(sc) < len(inputs):  # holdout scores miss most of the history
+                full = self.detector.score(inputs)
+                screen_sc = full.max(axis=1) if isinstance(full, pd.DataFrame) else full
+            keep, info = screen_history(screen_sc, floor=float(self.detector.default_threshold),
+                                        merge_gap=self.events.get("merge_gap"))
+            self.screen_info = info
+            if not keep.all():
+                if self.detector.requires_fit or isinstance(self.detector, StreamingDetector):
+                    clean = inputs.loc[keep.reindex(inputs.index, fill_value=True).to_numpy()]
+                    sc = fit_with_calibration_scores(self.detector, clean)
+                else:
+                    sc = sc[keep.reindex(sc.index, fill_value=True).to_numpy()]
         thr = self.threshold if isinstance(self.threshold, AlertRateThreshold) else AlertRateThreshold(
             per_day=float(self.alerts_per_day), merge_gap=self.events.get("merge_gap"),
             min_duration=self.events.get("min_duration"), floor=float(self.detector.default_threshold))

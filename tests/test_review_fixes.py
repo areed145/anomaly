@@ -120,3 +120,57 @@ def test_label_from_a_stale_monitor_object_keeps_the_runs_progress():
     again = sg.Monitor("x", store=store)
     assert again.state["watermark"] == df.index[2499]
     assert len(again.state["labels"]) == 1
+
+
+# ---------------------------------------------------------------- screening the training history
+
+
+def _history_with_fault(n=4 * 1440, fault=True, seed=3):
+    idx = pd.date_range("2026-01-01", periods=n, freq="1min", tz="UTC")
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=n)
+    df = pd.DataFrame({"x": x, "y": 0.9 * x + 0.3 * rng.normal(size=n)}, index=idx)
+    if fault:
+        df.iloc[2000:2090, 1] += 6.0  # a 90-minute fault inside the training history
+    return df
+
+
+@pytest.mark.parametrize("spec", [{"name": "robust_z", "params": {"window": "2h"}}, {"name": "mahalanobis"},
+                                  {"name": "pca"}])
+def test_a_fault_in_the_history_does_not_blunt_the_monitor(spec):
+    new = _history_with_fault(n=1440, fault=False, seed=9)
+    new.iloc[600:690, 1] += 6.0  # the same fault again, after fitting
+
+    def caught(fault=True, **kw):
+        p = sg.Pipeline(spec, **kw).fit(_history_with_fault(fault=fault))
+        return int(p.detect(new).any_flag.iloc[600:690].sum()), p
+
+    clean, _ = caught(fault=False)
+    screened, p = caught()
+    unscreened, _ = caught(screen=False)
+    assert p.screen_info["excluded"], p.screen_info
+    assert screened == clean
+    assert unscreened < clean
+
+
+def test_rolling_warm_up_does_not_set_the_threshold():
+    p = sg.Pipeline({"name": "robust_z", "params": {"window": "2h"}}).fit(_history_with_fault(fault=False))
+    assert p.current_threshold < 6.0  # the first minutes of a 2h window spike to ~13 on this data
+
+
+def test_screening_keeps_frequent_excursions_as_normal():
+    df = _history_with_fault(fault=False)
+    df.iloc[::200, 1] += 8.0  # a spike every 200 minutes is how this tag behaves
+    p = sg.Pipeline({"name": "robust_z", "params": {"window": "2h"}}).fit(df)
+    assert p.screen_info["excluded_share"] <= 0.05
+
+
+def test_refit_leaves_out_windows_labelled_as_real_faults():
+    df = _history_with_fault()
+    m = sg.Monitor("lab", sg.Pipeline({"name": "mahalanobis"}, screen=False), store=sg.MemoryStore())
+    m.label(df.index[1990], df.index[2100], "true")
+    m.fit(df)
+    blunt = sg.Pipeline({"name": "mahalanobis"}, screen=False).fit(df)
+    new = _history_with_fault(n=1440, fault=False, seed=9)
+    new.iloc[600:690, 1] += 6.0
+    assert m.pipeline.detect(new).any_flag.sum() > blunt.detect(new).any_flag.sum()
