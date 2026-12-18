@@ -7,7 +7,7 @@ step-test plan for lift-gas optimisation.
 """
 
 import pandas as pd
-from _util import header, merge_events, score
+from _util import connect, header, merge_events, score
 
 from sigint import Pipeline, resample
 from sigint.detectors.univariate import Flatline
@@ -16,7 +16,7 @@ from sigint.production import facility_step_noise, infer_on_status, plan_step_te
 from sigint.scenarios import gas_lift_field
 from sigint.spectral import SpectralChange
 
-scn = gas_lift_field()
+scn = connect(gas_lift_field())
 print(scn.summary())
 d, wells, t_end = scn.data, scn.meta["wells"], scn.meta["train_end"]
 W = resample(d, "15min", method="time_weighted", max_gap="2h")  # irregular polls -> a common grid

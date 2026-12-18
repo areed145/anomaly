@@ -141,6 +141,7 @@ def source_from_url(url: str) -> Source:
       hierarchy to onboard from)
     * ``adx://cluster.region.kusto.windows.net/database?auth=managed_identity&interval=1m`` (also
       ``table``, ``time``, ``tag``, ``value`` columns of the time-series table)
+    * ``adxsim://127.0.0.1:8440/Demo``: the ADX simulator served over HTTP (demos)
     * ``file:///path/to/export.csv`` or a plain path to a file or directory
     """
     import os
@@ -163,6 +164,13 @@ def source_from_url(url: str) -> Source:
         return KustoTimeSeries(cluster=f"https://{u.netloc}", database=u.path.strip("/"),
                                interval=q.get("interval"), auth=q.get("auth", "az_cli"),
                                schema=KustoSchema(**schema_kw) if schema_kw else None)
+    if u.scheme == "adxsim":  # the ADX simulator served over HTTP (sigint.connectors.kusto_sim)
+        from .connectors.kusto import KustoSource
+        from .connectors.kusto_sim import KustoSimClient
+
+        client = KustoSimClient(f"http://{u.netloc}/kusto")
+        src = KustoSource(f"adxsim://{u.netloc}", u.path.strip("/"), client=client)
+        return KustoTimeSeries(source=src, interval=q.get("interval"))
     if u.scheme == "file":
         return FileSource(u.path)
     if u.scheme in ("", None) or len(u.scheme) == 1:  # a path (or a Windows drive letter)

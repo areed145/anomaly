@@ -6,13 +6,13 @@ unit counts, and forecasting when delivery pressure will reach its contractual m
 """
 
 import pandas as pd
-from _util import header, merge_events, score
+from _util import connect, header, merge_events, score
 
 from sigint import Pipeline, SetpointForecaster, resample
 from sigint.scenarios import pipeline_linepack
 from sigint.utils import to_events
 
-scn = pipeline_linepack()
+scn = connect(pipeline_linepack())
 print(scn.summary())
 d, t_end = scn.data, scn.meta["train_end"]
 h = resample(d, "1h", method="mean")

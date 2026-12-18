@@ -5,10 +5,16 @@
     sigint tui --state sqlite:///live/state.db               # n: source pi+http://127.0.0.1:8440/piwebapi,
                                                              #    AF \\\\SIGINT-AF\\Demo; then p to schedule
 
-``serve`` is a PI Web API simulator (:mod:`sigint.connectors.pi_sim`) with an AF asset server (database ``Demo``:
-North Field > Pad A > ESP-01..08, element template ``ESP Well``, attributes referencing PI points) and a PI data
-server (``SIGINT-DA``) whose archive releases each value once the wall clock passes its timestamp. Onboarding reads
-the AF tree and the history from it, and the scheduler reads new values from it, exactly as from a real server.
+``serve`` runs two simulated historians on one port, holding the same values:
+
+* a PI Web API (:mod:`sigint.connectors.pi_sim`) with an AF asset server (database ``Demo``: North Field > Pad A >
+  ESP-01..08, element template ``ESP Well``, attributes referencing PI points) and a PI data server (``SIGINT-DA``):
+  source ``pi+http://127.0.0.1:8440/piwebapi``, AF ``\\\\SIGINT-AF\\Demo``
+* an ADX / Fabric Eventhouse (:mod:`sigint.connectors.kusto_sim`) with a ``TimeSeries`` and an ``AssetHierarchy``
+  table: source ``adxsim://127.0.0.1:8440/Demo``, the hierarchy read from the AF table
+
+Each releases a value once the wall clock passes its timestamp. Onboarding reads the hierarchy and the history from
+either, and the scheduler reads new values from it, exactly as from a real server.
 
 ``setup --naming`` chooses what AF looks like:
 
@@ -95,10 +101,11 @@ def setup(out: Path, history: str, live: str, freq: str, seed: int, naming: str)
         print(f"  {e['start'].tz_convert(tz):%H:%M}  {e['kind']:<12} {e['description']}")
     url = f"sqlite:///{out}/state.db"
     print(f"""
-next, PI Web API:
+next, PI Web API or ADX (serve runs both):
   python {sys.argv[0]} serve {out}
   sigint tui --state {url}
       n  ->  source  pi+http://127.0.0.1:8440/piwebapi   AF  \\\\{AF_SERVER}\\{AF_DB}   history  {history}
+         or  source  adxsim://127.0.0.1:8440/{AF_DB}     AF  (empty: read from the AF table)
       p  ->  every 1min
 
 or a drop folder:
@@ -122,14 +129,26 @@ def simulator(out: Path):
                        data_server=DATA_SERVER, parents=meta["parents"])
 
 
+def adx_simulator(out: Path):
+    """The ADX simulator for a session: the same values in a time-series table, the AF elements (by name, so the
+    asset ids match the PI route) in an AF table."""
+    from sigint.connectors.kusto_sim import KustoSimulator
+
+    return KustoSimulator(_all_rows(out), pd.read_csv(out / "af.csv"), database=AF_DB)
+
+
 def serve(out: Path, host: str, port: int) -> None:
     import uvicorn
 
-    sim = simulator(out)
+    sim, adx = simulator(out), adx_simulator(out)
+    app = sim.app()
+    app.mount("/kusto", adx.app(prefix=""))
     print(f"PI Web API simulator on http://{host}:{port}/piwebapi  ·  AF \\\\{AF_SERVER}\\{AF_DB}  ·  data server "
-          f"{DATA_SERVER}  ·  {len(sim.points)} points  ·  Ctrl-C stops", flush=True)
+          f"{DATA_SERVER}  ·  {len(sim.points)} points", flush=True)
+    print(f"ADX simulator on adxsim://{host}:{port}/{AF_DB}  ·  tables TimeSeries and AssetHierarchy  ·  "
+          "Ctrl-C stops both", flush=True)
     _announce(out)
-    uvicorn.run(sim.app(), host=host, port=port, log_level="warning")
+    uvicorn.run(app, host=host, port=port, log_level="warning")
 
 
 def _announce(out: Path) -> None:

@@ -5,13 +5,13 @@ Shows: physics proxy models (pump curve: head and power from speed & flow) that 
 speed moves, vibration-band monitors, a maintenance window, and time-to-alarm forecasts.
 """
 
-from _util import header, merge_events, score
+from _util import connect, header, merge_events, score
 
 from sigint import Pipeline, SetpointForecaster, resample
 from sigint.scenarios import pump_train
 from sigint.utils import to_events
 
-scn = pump_train()
+scn = connect(pump_train())
 print(scn.summary())
 d = resample(scn.data, "5min", method="time_weighted")
 t_end = scn.meta["train_end"]

@@ -8,14 +8,14 @@ and let a workover re-baseline the model rather than alarm.
 
 import numpy as np
 import pandas as pd
-from _util import header, merge_events, score
+from _util import connect, header, merge_events, score
 
 from sigint import Pipeline
 from sigint.changepoint import pelt
 from sigint.scenarios import well_decline
 from sigint.utils import to_events
 
-scn = well_decline()
+scn = connect(well_decline())
 print(scn.summary())
 d = scn.data
 on = d["hours_on"] >= 20  # only full days carry rate information

@@ -6,14 +6,14 @@ critical rate, and flow-normalised flowline dP - each with far fewer false alarm
 """
 
 import pandas as pd
-from _util import header, score
+from _util import connect, header, score
 
 from sigint import Pipeline
 from sigint.flow_assurance import choke_coefficient, hydrate_margin, hydrate_signature, liquid_loading, resistance, slugging
 from sigint.scenarios import gathering_network
 from sigint.utils import to_events
 
-scn = gathering_network()
+scn = connect(gathering_network())
 print(scn.summary())
 d, t_end, wells = scn.data, scn.meta["train_end"], scn.meta["wells"]
 h = d.resample("15min").mean()

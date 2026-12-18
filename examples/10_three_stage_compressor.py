@@ -7,7 +7,7 @@ time-to-trip forecast for a developing bearing problem.
 """
 
 import pandas as pd
-from _util import header, merge_events, score
+from _util import connect, header, merge_events, score
 
 from sigint import Monitor, SetpointForecaster
 from sigint.discovery import discover
@@ -15,7 +15,7 @@ from sigint.scenarios import three_stage_compressor
 from sigint.state import MemoryStore
 from sigint.templates import AssetMonitor
 
-scn = three_stage_compressor()
+scn = connect(three_stage_compressor())
 print(scn.summary())
 train = scn.data.loc[: scn.meta["train_end"]]
 live = scn.data.loc[scn.meta["train_end"]:]

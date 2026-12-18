@@ -9,12 +9,12 @@ junction and the plant - typical: no meters inside the trunk lines. Shows how fa
 """
 
 import pandas as pd
-from _util import header, score
+from _util import connect, header, score
 
 from sigint.leaks import classify_imbalance, locate_leak, network_balance, pressure_residuals
 from sigint.scenarios import gathering_network
 
-scn = gathering_network()
+scn = connect(gathering_network())
 d, t_end, wells = scn.data, scn.meta["train_end"], scn.meta["wells"]
 m1, m2 = scn.meta["manifolds"]["M1"], scn.meta["manifolds"]["M2"]
 print(scn.summary())

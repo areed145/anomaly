@@ -7,14 +7,14 @@ inputs, so a planned rate change is "expected" and only unexplained behaviour sc
 """
 
 import pandas as pd
-from _util import header, merge_events, score
+from _util import connect, header, merge_events, score
 
 from sigint import Pipeline
 from sigint.discovery import discover
 from sigint.loops import assess_loop
 from sigint.scenarios import column_unit
 
-scn = column_unit()
+scn = connect(column_unit())
 print(scn.summary())
 d, t_end = scn.data, scn.meta["train_end"]
 
