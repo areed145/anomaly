@@ -603,13 +603,17 @@ def run_asset(a: Asset, data: pd.DataFrame, monitor_store: StateStore,
             n_al = len(res.details.get("alerts", []))
             per[m.name] = {"points": int(len(res.scores)), "events": n_ev,
                            "late": int(res.details.get("late_points", 0) or 0)}
+            if res.details.get("provisional"):
+                per[m.name]["provisional"] = True
+            if res.details.get("shadow"):
+                per[m.name]["shadow"] = res.details["shadow"]
             if res.details.get("waiting_on"):
                 per[m.name]["waiting_on"] = list(res.details["waiting_on"])
             ran, n_events, alerts = ran + 1, n_events + n_ev, alerts + n_al
             if events is not None and len(res.scores):
                 cols = m.columns or list(a.tags.values())
                 events.record(a.id, m, ev, res.threshold, tags=[c for c in cols if c in raw.columns] or present,
-                              through=res.scores.index.max())
+                              through=res.scores.index.max(), notify=not res.details.get("provisional"))
         except Exception as e:  # one failing monitor must not stop the asset
             errors += 1
             per[m.name] = {"error": f"{type(e).__name__}: {e}"[:300]}

@@ -229,3 +229,113 @@ def test_ensemble_scales_members_by_their_own_normal_scores():
     old = sg.create_detector({"name": "ensemble", "scale": "default", "detectors": [
         {"name": "pca", "params": {"statistic": "spe"}}, {"name": "mahalanobis"}]}).fit(df)
     assert old.scales_ == [d.default_threshold for d in old.detectors]
+
+
+# ---------------------------------------------------------------- provisional monitors
+
+
+def test_short_history_gives_a_provisional_monitor_that_recalibrates_itself():
+    df = _history_with_fault(n=10 * 1440, fault=False)
+    got = []
+    m = sg.Monitor("p", sg.Pipeline({"name": "robust_z", "params": {"window": "2h"}}), store=sg.MemoryStore(),
+                   alerts={"clear_after": "10min"}, sinks=[sg.alerts.CallbackSink(got.append)])
+    m.fit(df.iloc[:1440])  # one day
+    assert m.pipeline.provisional
+    spikes = df.copy()
+    spikes.iloc[3000:3010, 0] += 15
+    r = m.process(spikes.iloc[1440:4000])
+    assert r.details["provisional"] and len(r.details["events"]) and not got  # an event, but no alert
+    for a in range(4000, 10 * 1440, 1440):
+        m.process(df.iloc[a:a + 1440])
+    assert not m.pipeline.provisional
+    assert m.pipeline.calibrated_threshold.info_["from_live_scores"]
+    assert sg.Monitor("p", store=m.store).pipeline.provisional is False
+
+
+def test_long_history_is_not_provisional_and_opt_out_works():
+    assert not sg.Pipeline({"name": "robust_z", "params": {"window": "2h"}}).fit(
+        _history_with_fault(n=8 * 1440, fault=False)).provisional
+    assert not sg.Pipeline({"name": "robust_z", "params": {"window": "2h"}}, min_history_days=0).fit(
+        _history_with_fault(n=1440, fault=False)).provisional
+
+
+# ---------------------------------------------------------------- shadow mode
+
+
+def test_shadow_model_runs_beside_the_live_one_and_can_be_promoted():
+    day = 1440
+    df = _history_with_fault(n=11 * day, fault=False)
+    shifted = df.copy()
+    shifted.iloc[3 * day:, 1] = 0.5 * shifted.iloc[3 * day:, 0] + 0.3 * np.random.default_rng(5).normal(
+        size=8 * day)  # a new, legitimate operating envelope from day 3
+    got = []
+    m = sg.Monitor("s", sg.Pipeline({"name": "mahalanobis"}, min_history_days=0), store=sg.MemoryStore(),
+                   alerts={"clear_after": "10min"}, sinks=[sg.alerts.CallbackSink(got.append)])
+    m.fit(df.iloc[:2 * day])
+    m.process(shifted.iloc[2 * day:7 * day])
+    m.start_shadow(shifted.iloc[3 * day:7 * day], note="refit after the envelope change")
+    n_alerts = len(got)
+    for a in range(7 * day, 11 * day, day // 2):
+        m.process(shifted.iloc[a:a + day // 2])
+    rep = m.shadow_report()
+    assert rep["days"] >= 3.9 and rep["points"] > 5000
+    assert rep["shadow"]["alarm_share"] < rep["live"]["alarm_share"]
+    assert rep["recommendation"] == "promote", rep
+    assert all(a.source == "s" for a in got[n_alerts:])  # the shadow raised nothing of its own
+    old = m.pipeline
+    m.promote_shadow()
+    m2 = sg.Monitor("s", store=m.store)
+    assert m2.pipeline is not old and m2.state["shadow"] is None and m2.state["history"]
+
+
+def test_a_broken_shadow_never_stops_the_live_monitor():
+    df = _history_with_fault(n=3 * 1440, fault=False)
+    m = sg.Monitor("b", sg.Pipeline({"name": "robust_z", "params": {"window": "2h"}}), store=sg.MemoryStore())
+    m.fit(df.iloc[:1440])
+    m.start_shadow(df.iloc[:1440], pipeline={"detector": "robust_z", "columns": ["x"]})
+    m.state["shadow"]["pipeline"].columns = ["missing"]
+    r = m.process(df.iloc[1440:])
+    assert len(r.scores) and "error" in r.details["shadow"]
+    assert m.shadow_report()["recommendation"] == "reject"
+
+
+def test_runner_starts_a_shadow_when_a_monitor_drifts(monkeypatch):
+    from sigint.assets import AssetRegistry, onboard
+    from sigint.runner import FrameSource, Runner
+    from sigint.scenarios import esp_wells
+    from sigint.state import Monitor
+
+    data = esp_wells(n_wells=1, days_=30).data
+    reg, store = AssetRegistry(sg.MemoryStore()), sg.MemoryStore()
+    onboard(data.loc[:"2026-01-20"], reg, store)
+    monkeypatch.setattr(Monitor, "drift_report", lambda self: {"status": "drift"})
+    r = Runner(reg, store, FrameSource(data), workers=1, auto_shadow=True, shadow_history="5D")
+    rep = r.run_once(now="2026-01-21")
+    row = rep.rows[0]
+    assert row.get("shadow_started"), row
+    a = reg.get(row["asset"])
+    fitted = [m for m in a.monitors if m.status == "fitted" and m.name in row["shadow_started"]]
+    assert Monitor(fitted[0].monitor_id, store=store).shadow_report()["status"] == "running"
+    rep = r.run_once(now="2026-01-21 06:00")
+    assert not rep.rows[0].get("shadow_started")  # one shadow at a time
+
+
+def test_shadow_over_rest():
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from sigint.service import core
+    from sigint.service.app import create_app
+
+    c = TestClient(create_app(core.MonitorService("memory://")))
+    df = _history_with_fault(n=2 * 1440, fault=False)
+    payload = lambda d: {"columns": {k: d[k].tolist() for k in d}, "timestamps": [t.isoformat() for t in d.index]}  # noqa: E731
+    assert c.post("/monitors", json={"series_id": "r", "pipeline": {"detector": "mahalanobis"},
+                                     "fit_data": payload(df.iloc[:1440])}).status_code == 201
+    assert c.post("/monitors/r/shadow", json={"data": payload(df.iloc[:1440]), "note": "t"}).json()["status"] \
+        == "running"
+    c.post("/monitors/r/process", json={"data": payload(df.iloc[1440:])})
+    rep = c.get("/monitors/r/shadow").json()
+    assert rep["points"] > 0 and rep["recommendation"] in ("watch", "promote", "reject")
+    assert c.post("/monitors/r/shadow/promote").status_code == 200
+    assert c.get("/monitors/r/shadow").json()["status"] == "none"

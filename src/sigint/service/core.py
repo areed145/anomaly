@@ -249,6 +249,22 @@ class MonitorService:
             m.add_maintenance(start, end, note)
             return {"suppress": m.pipeline.suppress}
 
+    def shadow_start(self, series_id: str, data: dict, pipeline: dict | None = None, note: str = "") -> dict[str, Any]:
+        with self._lock(series_id):
+            return _clean(Monitor(series_id, store=self.store).start_shadow(parse_data(data), pipeline, note))
+
+    def shadow_report(self, series_id: str) -> dict[str, Any]:
+        with self._lock(series_id):
+            return _clean(Monitor(series_id, store=self.store).shadow_report())
+
+    def shadow_promote(self, series_id: str) -> dict[str, Any]:
+        with self._lock(series_id):
+            return _clean(Monitor(series_id, store=self.store).promote_shadow())
+
+    def shadow_drop(self, series_id: str) -> None:
+        with self._lock(series_id):
+            Monitor(series_id, store=self.store).drop_shadow()
+
     def info(self, series_id: str) -> dict[str, Any]:
         with self._lock(series_id):
             return _clean(Monitor(series_id, store=self.store).info())

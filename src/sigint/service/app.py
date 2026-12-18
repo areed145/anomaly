@@ -175,6 +175,12 @@ class ProcessRequest(BaseModel):
     include_scores: bool = True
 
 
+class ShadowRequest(BaseModel):
+    data: dict[str, Any] = Field(..., description="history to fit the candidate on (recent known-good data)")
+    pipeline: dict[str, Any] | None = Field(None, description="candidate pipeline config (default: the live one)")
+    note: str = ""
+
+
 _STATIC = resources.files(__package__) / "static"
 _STATIC_TYPES = {"swagger.css": "text/css", "logo.svg": "image/svg+xml", "favicon.svg": "image/svg+xml"}
 _FONTS = ("https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700"
@@ -341,6 +347,24 @@ def create_app(service: core.MonitorService | None = None) -> FastAPI:
     @app.post("/monitors/{series_id:path}/maintenance", dependencies=deps, **route("POST /monitors/{series_id}/maintenance"))
     def monitor_maintenance(series_id: str, req: WindowRequest):
         return guard(svc.maintenance, series_id, req.start, req.end, req.note)
+
+    @app.post("/monitors/{series_id:path}/shadow/promote", dependencies=deps,
+              **route("POST /monitors/{series_id}/shadow/promote"))
+    def monitor_shadow_promote(series_id: str):
+        return guard(svc.shadow_promote, series_id)
+
+    @app.post("/monitors/{series_id:path}/shadow", dependencies=deps, **route("POST /monitors/{series_id}/shadow"))
+    def monitor_shadow_start(series_id: str, req: ShadowRequest):
+        return guard(svc.shadow_start, series_id, req.data, req.pipeline, req.note)
+
+    @app.get("/monitors/{series_id:path}/shadow", dependencies=deps, **route("GET /monitors/{series_id}/shadow"))
+    def monitor_shadow_report(series_id: str):
+        return guard(svc.shadow_report, series_id)
+
+    @app.delete("/monitors/{series_id:path}/shadow", dependencies=deps, status_code=204,
+                **route("DELETE /monitors/{series_id}/shadow"))
+    def monitor_shadow_drop(series_id: str):
+        guard(svc.shadow_drop, series_id)
 
     @app.delete("/monitors/{series_id:path}", dependencies=deps, status_code=204, **route("DELETE /monitors/{series_id}"))
     def monitor_delete(series_id: str):

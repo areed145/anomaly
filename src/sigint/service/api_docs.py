@@ -209,6 +209,25 @@ With `apply=false` it only reports the threshold it would set.
 Suppresses scoring between `start` and `end` (planned work, known outages): no alerts and no learning from that
 data. Returns the monitor's suppress windows.
 """),
+    "POST /monitors/{series_id}/shadow": _d("Monitors", "Start a shadow model", "sigint.state.Monitor.start_shadow", """
+Fits a candidate model on `data` (default: the live pipeline refitted, for example on recent known-good data after
+a drift report, or pass `pipeline`) and runs it beside the live model from the next `/process`. The shadow raises
+no alerts and writes nothing downstream; it only counts what it would have flagged.
+"""),
+    "GET /monitors/{series_id}/shadow": _d("Monitors", "Compare the shadow with the live model",
+                                           "sigint.state.Monitor.shadow_report", """
+Events per day and time in alarm for the shadow and the live model over the same points, how many events they
+share, and a `recommendation`: `promote`, `watch` or `reject`.
+"""),
+    "POST /monitors/{series_id}/shadow/promote": _d("Monitors", "Promote the shadow model",
+                                                    "sigint.state.Monitor.promote_shadow", """
+Makes the shadow candidate the live model. Labels, alerts and the watermark are kept; the comparison is saved in the
+monitor's history.
+"""),
+    "DELETE /monitors/{series_id}/shadow": _d("Monitors", "Drop the shadow model", "sigint.state.Monitor.drop_shadow",
+                                              """
+Stops and discards the shadow candidate.
+"""),
     "DELETE /monitors/{series_id}": _d("Monitors", "Delete a monitor", "sigint.state.StateStore.delete", """
 Deletes the monitor and its saved state.
 """),

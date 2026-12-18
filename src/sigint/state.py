@@ -43,6 +43,7 @@ import pandas as pd
 from . import serialization
 from .base import DetectionResult, StreamingDetector
 from .pipeline import Pipeline
+from .thresholds import AlertRateThreshold
 
 
 class StateStore:
@@ -108,6 +109,29 @@ def _like(t: pd.Timestamp, idx: pd.DatetimeIndex) -> pd.Timestamp:
     if tz is not None:
         return t.tz_localize(tz) if t.tzinfo is None else t.tz_convert(tz)
     return t.tz_convert("UTC").tz_localize(None) if t.tzinfo is not None else t
+
+
+def _drift_reference(pipeline: Pipeline, df: pd.DataFrame) -> Any:
+    """Drift reference: the inputs (and, for batch detectors, scores) a model was fitted on. Best-effort."""
+    try:
+        from .drift import DriftMonitor
+        from .preprocessing import operating_mask
+
+        df = df[operating_mask(df, pipeline.operating)]
+        inputs = df[p_cols] if (p_cols := pipeline.columns) else df
+        ref_scores = None
+        if not isinstance(pipeline.detector, StreamingDetector):
+            sc = pipeline.score_preprocessed(df)
+            ref_scores = sc.max(axis=1) if isinstance(sc, pd.DataFrame) else sc
+        thr = pipeline.current_threshold if isinstance(pipeline.current_threshold, (int, float)) \
+            else pipeline.detector.default_threshold
+        return DriftMonitor().fit(inputs, ref_scores, thr)
+    except Exception:
+        return None
+
+
+def _num(x: Any) -> float | None:
+    return float(x) if isinstance(x, (int, float, np.floating)) else None
 
 
 def lease_owner() -> str:
@@ -421,6 +445,8 @@ class Monitor:
         self.state.setdefault("labels", [])
         self.state.setdefault("recent", None)
         self.state.setdefault("drift", None)
+        self.state.setdefault("shadow", None)
+        self.state.setdefault("calib", None)
         if settle is not None:
             self.state["settle"] = settle
         self.state.setdefault("settle", None)
@@ -492,22 +518,7 @@ class Monitor:
                 df = df[df.index + pd.Timedelta(self.pipeline.resample["freq"]) <= last_raw]
             self.state["watermark"] = df.index[-1] if len(df) else None
         self.state["tail"] = self._trim(raw, self.state["watermark"])
-        # drift reference: the inputs (and, for batch detectors, scores) the model was fitted on
-        try:
-            from .drift import DriftMonitor
-            from .preprocessing import operating_mask
-
-            df = df[operating_mask(df, self.pipeline.operating)]
-            inputs = df[p_cols] if (p_cols := self.pipeline.columns) else df
-            ref_scores = None
-            if not isinstance(self.pipeline.detector, StreamingDetector):
-                sc = self.pipeline.score_preprocessed(df)
-                ref_scores = sc.max(axis=1) if isinstance(sc, pd.DataFrame) else sc
-            thr = self.pipeline.current_threshold if isinstance(self.pipeline.current_threshold, (int, float)) \
-                else self.pipeline.detector.default_threshold
-            self.state["drift"] = DriftMonitor().fit(inputs, ref_scores, thr)
-        except Exception:  # drift tracking is best-effort
-            self.state["drift"] = None
+        self.state["drift"] = _drift_reference(self.pipeline, df)
         self.state["recent"] = None
         self.save()
         return self
@@ -696,7 +707,10 @@ class Monitor:
             chunk = inputs.assign(__score__=sc.to_numpy())[operating_mask(df.loc[emit_idx], p.operating).to_numpy()]
             prev = st.get("recent")
             st["recent"] = (chunk if prev is None else pd.concat([prev, chunk])).iloc[-self.keep_recent:]
-            if st.get("alert_cfg") is not None:
+            if p.provisional:  # too little history to trust the threshold: keep events, raise no alerts
+                res.details["provisional"] = True
+                self._learn_threshold(sc, df.loc[emit_idx])
+            elif st.get("alert_cfg") is not None:
                 from .alerts import AlertManager
 
                 am = AlertManager(sinks=self.sinks, **st["alert_cfg"])
@@ -707,9 +721,172 @@ class Monitor:
                 st["alert_state"] = am.get_state()
         res.details["late_points"] = n_late
         res.details["waiting_on"] = waiting
+        if st.get("shadow") is not None and len(emit_idx):
+            res.details["shadow"] = self._shadow_step(raw, emit_idx, res)
         st["tail"] = self._trim(raw, st["watermark"])
         self.save()
         return res
+
+    # ------------------------------------------------------------------ provisional thresholds
+    def _learn_threshold(self, scores: pd.Series, df: pd.DataFrame, max_points: int = 20000) -> None:
+        """Keep live scores while the threshold is provisional, and recalibrate once there are enough days."""
+        from .preprocessing import operating_mask
+
+        p = self.pipeline
+        cal = p.calibrated_threshold
+        sc = scores.where(operating_mask(df, p.operating).to_numpy(), 0.0)
+        buf = self.state.get("calib")
+        buf = sc if buf is None else pd.concat([buf, sc])
+        buf = buf[~buf.index.duplicated(keep="last")]
+        if len(buf) > max_points and isinstance(buf.index, pd.DatetimeIndex):
+            span = buf.index[-1] - buf.index[0]
+            width = max(span / max_points, pd.Timedelta("1s"))
+            buf = buf.resample(width).max().dropna()  # keep the peaks, which are what calibration reads
+        self.state["calib"] = buf
+        days = cal._days(buf) if isinstance(buf.index, pd.DatetimeIndex) and len(buf) > 1 else 0.0
+        if days >= cal.min_days:
+            new = AlertRateThreshold(per_day=cal.per_day, merge_gap=cal.merge_gap, min_duration=cal.min_duration,
+                                     base_quantile=cal.base_quantile, min_events=cal.min_events, floor=cal.floor,
+                                     samples_per_day=cal.samples_per_day, min_days=cal.min_days)
+            try:
+                new.calibrate(buf)
+            except ValueError:
+                return
+            new.info_["from_live_scores"] = True
+            p.calibrated_threshold = new
+            self.state["calib"] = None
+
+    # ------------------------------------------------------------------ shadow mode
+    def start_shadow(self, history: pd.Series | pd.DataFrame, pipeline: Any = None, note: str = "") -> dict[str, Any]:
+        """Fit a candidate model and run it beside the live one without raising anything.
+
+        ``pipeline`` is a :class:`Pipeline` or config (default: the live pipeline's config, refitted on
+        ``history``, for example recent known-good data after a drift report). From the next :meth:`process`
+        the candidate scores the same points as the live model; its events are only counted. Compare with
+        :meth:`shadow_report`, then :meth:`promote_shadow` or :meth:`drop_shadow`."""
+        with self._hold():
+            self._reload()
+            cfg = pipeline if pipeline is not None else self.pipeline.to_config()
+            cand = cfg if isinstance(cfg, Pipeline) else Pipeline.from_config(cfg) if isinstance(cfg, dict) \
+                and "detector" in cfg else Pipeline(detector=cfg)
+            raw = history.to_frame(history.name or "value") if isinstance(history, pd.Series) else history
+            raw = raw.sort_index()
+            cand.fit(raw)
+            self.state["shadow"] = {"pipeline": cand, "drift": _drift_reference(cand, cand.preprocess(raw)),
+                                    "started": time.time(), "note": note,
+                                    "fitted_through": str(raw.index.max()), "first": None, "last": None,
+                                    "points": 0, "flagged": 0, "live_flagged": 0, "events": [], "live_events": []}
+            self.save()
+            return self.shadow_report()
+
+    def _shadow_step(self, raw: pd.DataFrame, emit_idx: pd.Index, live: DetectionResult) -> dict[str, Any]:
+        from .utils import to_events
+
+        sh = self.state["shadow"]
+        cand: Pipeline = sh["pipeline"]
+        try:
+            cdf = cand.preprocess(raw)
+            lo, hi = emit_idx[0], emit_idx[-1]
+            if isinstance(cand.detector, StreamingDetector):
+                r = cand.detect_preprocessed(cdf.loc[lo:hi])
+            else:
+                r = cand.detect_preprocessed(cdf)
+            flags = r.any_flag.loc[lo:hi]
+            scores = r.max_score.loc[lo:hi]
+        except Exception as e:  # a broken candidate must never stop the live monitor
+            sh["error"] = f"{type(e).__name__}: {e}"[:300]
+            return {"error": sh["error"]}
+        ev = to_events(flags, scores, **(cand.events or {}))
+        lev = live.details.get("events")
+        sh["first"] = sh["first"] or str(lo)
+        sh["last"] = str(hi)
+        sh["points"] += int(len(flags))
+        sh["flagged"] += int(flags.sum())
+        sh["live_flagged"] += int(live.any_flag.sum())
+        for dest, frame in (("events", ev), ("live_events", lev)):
+            if frame is not None and len(frame):
+                sh[dest] = (sh[dest] + [[str(a), str(b), float(pk)] for a, b, pk in
+                                        zip(frame["start"], frame["end"], frame["peak_score"])])[-500:]
+        return {"events": int(len(ev)), "points": int(len(flags))}
+
+    def shadow_report(self, min_days: float = 3.0, tolerance: float = 1.5) -> dict[str, Any]:
+        """How the shadow candidate compares with the live model over the same points.
+
+        ``recommendation`` is ``promote`` once the shadow has run ``min_days``, raises no more events than
+        ``tolerance`` times the alert budget (or than the live model, if that is over budget) and spends no
+        more time in alarm than the live model; ``reject`` when it fails both; otherwise ``watch``."""
+        sh = self.state.get("shadow")
+        if sh is None:
+            return {"status": "none"}
+        p = self.pipeline
+        days = 0.0
+        if sh["first"] and sh["last"]:
+            days = (pd.Timestamp(sh["last"]) - pd.Timestamp(sh["first"])) / pd.Timedelta("1D")
+        budget = float(p.alerts_per_day or (1 / 7))
+        n_sh, n_live = len(sh["events"]), len(sh["live_events"])
+
+        def per_day(n: int) -> float | None:
+            return n / days if days > 0 else None
+
+        def overlap(a, b):
+            if not a:
+                return None
+            hits = sum(any(pd.Timestamp(x0) <= pd.Timestamp(y1) and pd.Timestamp(y0) <= pd.Timestamp(x1)
+                           for y0, y1, _ in b) for x0, x1, _ in a)
+            return hits / len(a)
+
+        rate_sh, rate_live = per_day(n_sh), per_day(n_live)
+        share_sh = sh["flagged"] / sh["points"] if sh["points"] else None
+        share_live = sh["live_flagged"] / sh["points"] if sh["points"] else None
+        # a model stuck in one long alarm raises few events but is useless: count time in alarm too
+        within = rate_sh is not None and rate_sh <= max(budget * tolerance, rate_live or 0.0)
+        quieter = share_sh is not None and share_live is not None and share_sh <= share_live
+        if "error" in sh:
+            rec = "reject"
+        elif days < min_days:
+            rec = "watch"
+        elif within and quieter:
+            rec = "promote"
+        elif not within and not quieter:
+            rec = "reject"
+        else:
+            rec = "watch"
+        cand = sh["pipeline"]
+        return {"status": "running", "days": round(days, 3), "note": sh.get("note", ""),
+                "fitted_through": sh.get("fitted_through"), "points": sh["points"],
+                "shadow": {"events": n_sh, "per_day": rate_sh, "alarm_share": share_sh,
+                           "threshold": _num(cand.current_threshold),
+                           "provisional": cand.provisional, "screened": (cand.screen_info or {}).get("excluded", [])},
+                "live": {"events": n_live, "per_day": rate_live, "alarm_share": share_live,
+                         "threshold": _num(p.current_threshold)},
+                "budget_per_day": budget,
+                "live_events_also_in_shadow": overlap(sh["live_events"], sh["events"]),
+                "shadow_events_also_live": overlap(sh["events"], sh["live_events"]),
+                "error": sh.get("error"), "recommendation": rec}
+
+    def promote_shadow(self) -> dict[str, Any]:
+        """Make the shadow candidate the live model. Monitor state (tail, watermark, alerts, labels) is kept."""
+        with self._hold():
+            self._reload()
+            sh = self.state.get("shadow")
+            if sh is None:
+                raise RuntimeError("no shadow model to promote")
+            report = self.shadow_report()
+            self.state["pipeline"] = sh["pipeline"]
+            self.state["lookback"] = sh["pipeline"].lookback
+            self.state["drift"] = sh.get("drift")
+            self.state["shadow"] = None
+            self.state["calib"] = None
+            self.state["recent"] = None  # recent scores came from the old model
+            self.state.setdefault("history", []).append({"promoted": time.time(), "report": report})
+            self.save()
+            return report
+
+    def drop_shadow(self) -> None:
+        with self._hold():
+            self._reload()
+            self.state["shadow"] = None
+            self.save()
 
     def _watched_columns(self, raw: pd.DataFrame) -> list[str]:
         p = self.pipeline

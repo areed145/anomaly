@@ -102,6 +102,7 @@ class AlertRateThreshold:
     min_events: int = 5
     floor: float | None = None
     samples_per_day: float | None = None
+    min_days: float = 7.0
     value_: float | None = None
     info_: dict = field(default_factory=dict)
 
@@ -151,8 +152,13 @@ class AlertRateThreshold:
             thr = max(thr, float(self.floor))
         self.value_ = float(thr)
         self.info_ = {"method": method, "days": float(days), "base_level": u0, "excursions": int(len(peaks)),
-                      "budget_alerts": float(allowed), "threshold": self.value_}
+                      "budget_alerts": float(allowed), "threshold": self.value_,
+                      "provisional": bool(days < self.min_days)}
         return self.value_
+
+    @property
+    def provisional(self) -> bool:
+        return bool((self.info_ or {}).get("provisional"))
 
     def compute(self, scores: np.ndarray) -> float:
         if self.value_ is None:

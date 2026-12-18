@@ -135,7 +135,8 @@ class Pipeline:
     def __init__(self, detector: Any, resample: dict | None = None, columns: list[str] | None = None,
                  operating: str | None = None, threshold: Any = None, events: dict | None = None,
                  clean: bool = True, suppress: list[dict] | None = None, detrend: Any = None,
-                 alerts_per_day: float | None = DEFAULT_ALERTS_PER_DAY, screen: bool = True):
+                 alerts_per_day: float | None = DEFAULT_ALERTS_PER_DAY, screen: bool = True,
+                 min_history_days: float = 7.0):
         self.detector: BaseDetector = create_detector(detector)
         self.alerts_per_day = alerts_per_day
         self.calibrated_threshold: AlertRateThreshold | None = None
@@ -148,11 +149,12 @@ class Pipeline:
         self.suppress = suppress or []
         self.detrend = detrend
         self.screen = screen
+        self.min_history_days = min_history_days
         self.screen_info: dict | None = None
         self._config = {"detector": detector if isinstance(detector, (str, dict)) else None, "resample": resample,
                         "columns": columns, "operating": operating, "threshold": threshold, "events": events,
                         "clean": clean, "suppress": suppress, "detrend": detrend, "alerts_per_day": alerts_per_day,
-                        "screen": screen}
+                        "screen": screen, "min_history_days": min_history_days}
 
     # ------------------------------------------------------------------ config
     @classmethod
@@ -188,6 +190,10 @@ class Pipeline:
 
         The detector's ``default_threshold`` is the floor, so calibration only raises thresholds.
 
+        With less than ``min_history_days`` (default 7) of history the calibrated threshold is provisional: a
+        monitor records events but raises no alerts until it has seen that much live data, then recalibrates on
+        it. Pass ``min_history_days=0`` to alert straight away on a short history.
+
         With ``screen`` (the default) excursions in the history that look like faults (far above the rest of
         the scores, at most 5% of the time) are left out: the detector is refitted without them and they don't
         set the threshold. ``screen_info`` lists what was left out."""
@@ -217,7 +223,8 @@ class Pipeline:
                     sc = sc[keep.reindex(sc.index, fill_value=True).to_numpy()]
         thr = self.threshold if isinstance(self.threshold, AlertRateThreshold) else AlertRateThreshold(
             per_day=float(self.alerts_per_day), merge_gap=self.events.get("merge_gap"),
-            min_duration=self.events.get("min_duration"), floor=float(self.detector.default_threshold))
+            min_duration=self.events.get("min_duration"), floor=float(self.detector.default_threshold),
+            min_days=float(getattr(self, "min_history_days", 7.0)))
         if self.suppress:
             sc = self._apply_suppress(sc)
         try:
@@ -226,6 +233,14 @@ class Pipeline:
         except ValueError:  # too little or no time-indexed history: keep the detector default
             self.calibrated_threshold = None
         return self
+
+    @property
+    def provisional(self) -> bool:
+        """True while the threshold was calibrated on too little history to trust (see ``AlertRateThreshold``)."""
+        cal = getattr(self, "calibrated_threshold", None)
+        if self.threshold is not None and self.threshold is not cal:
+            return False
+        return bool(cal is not None and cal.provisional)
 
     @property
     def current_threshold(self) -> Any:
