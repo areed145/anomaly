@@ -27,10 +27,13 @@ Stores: :class:`MemoryStore`, :class:`FileStore` (directory of files),
 
 from __future__ import annotations
 
+import os
 import re
+import socket
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +57,54 @@ class StateStore:
 
     def keys(self) -> list[str]:  # pragma: no cover - interface
         raise NotImplementedError
+
+    # ------------------------------------------------------------------ leases
+    # A lease is a short-lived claim on a name (for example one asset) so that two processes sharing a store
+    # (the console's scheduler and ``sigint serve``, or several fleet workers) never run the same work at once
+    # and overwrite each other's monitor state. Leases live apart from ``keys()``. Every store shared between
+    # processes overrides these with an atomic version; the in-process fallback below only guards threads.
+
+    def acquire(self, name: str, owner: str, ttl: float) -> bool:
+        """Claim ``name`` for ``owner`` for ``ttl`` seconds. True if claimed (or already ours)."""
+        with _fallback_lock:
+            held = _fallback_leases.get((id(self), name))
+            now = time.time()
+            if held and held[0] != owner and held[1] > now:
+                return False
+            _fallback_leases[(id(self), name)] = (owner, now + ttl)
+            return True
+
+    def release(self, name: str, owner: str) -> None:
+        with _fallback_lock:
+            held = _fallback_leases.get((id(self), name))
+            if held and held[0] == owner:
+                _fallback_leases.pop((id(self), name), None)
+
+    def holder(self, name: str) -> str | None:
+        """Who holds ``name`` now, if anyone."""
+        with _fallback_lock:
+            held = _fallback_leases.get((id(self), name))
+            return held[0] if held and held[1] > time.time() else None
+
+    @contextmanager
+    def lease(self, name: str, ttl: float = 900.0, owner: str | None = None):
+        """``with store.lease("asset/COMP-101") as ok:`` - ``ok`` is False when another owner holds it."""
+        owner = owner or lease_owner()
+        ok = self.acquire(name, owner, ttl)
+        try:
+            yield ok
+        finally:
+            if ok:
+                self.release(name, owner)
+
+
+_fallback_lock = threading.Lock()
+_fallback_leases: dict[tuple[int, str], tuple[str, float]] = {}
+
+
+def lease_owner() -> str:
+    """This process and thread, as a lease owner name."""
+    return f"{socket.gethostname()}:{os.getpid()}:{threading.get_ident()}"
 
 
 class MemoryStore(StateStore):
@@ -104,6 +155,47 @@ class FileStore(StateStore):
 
         return sorted(urllib.parse.unquote(p.stem) for p in self.dir.glob("*.state"))
 
+    def _lease_path(self, name: str) -> Path:
+        d = self.dir / "_leases"
+        d.mkdir(exist_ok=True)
+        return d / (self._p(name).stem + ".lock")
+
+    def _read_lease(self, p: Path) -> tuple[str, float] | None:
+        try:
+            owner, _, exp = p.read_text().rpartition("|")
+            return owner, float(exp)
+        except (OSError, ValueError):
+            return None
+
+    def acquire(self, name, owner, ttl):
+        p = self._lease_path(name)
+        for _ in range(3):
+            held = self._read_lease(p) if p.exists() else None
+            if held is not None:
+                if held[0] == owner or held[1] <= time.time():
+                    p.unlink(missing_ok=True)  # ours (renew) or expired: take it over below
+                else:
+                    return False
+            try:
+                fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                continue  # someone else got there first: look again
+            with os.fdopen(fd, "w") as f:
+                f.write(f"{owner}|{time.time() + ttl}")
+            return True
+        return False
+
+    def release(self, name, owner):
+        p = self._lease_path(name)
+        held = self._read_lease(p) if p.exists() else None
+        if held and held[0] == owner:
+            p.unlink(missing_ok=True)
+
+    def holder(self, name):
+        p = self._lease_path(name)
+        held = self._read_lease(p) if p.exists() else None
+        return held[0] if held and held[1] > time.time() else None
+
 
 class SQLiteStore(StateStore):
     def __init__(self, path: str | Path = "sigint_state.db", table: str = "state"):
@@ -136,6 +228,41 @@ class SQLiteStore(StateStore):
         with self._conn() as c:
             return [r[0] for r in c.execute(f"SELECT key FROM {self.table} ORDER BY key")]
 
+    def _lease_conn(self):
+        c = sqlite3.connect(self.path, timeout=30, isolation_level=None)
+        c.execute("CREATE TABLE IF NOT EXISTS _leases (name TEXT PRIMARY KEY, owner TEXT, expires REAL)")
+        return c
+
+    def acquire(self, name, owner, ttl):
+        c = self._lease_conn()
+        try:
+            c.execute("BEGIN IMMEDIATE")  # one writer at a time across processes
+            now = time.time()
+            row = c.execute("SELECT owner, expires FROM _leases WHERE name=?", (name,)).fetchone()
+            if row and row[0] != owner and row[1] > now:
+                c.execute("COMMIT")
+                return False
+            c.execute("INSERT OR REPLACE INTO _leases VALUES (?,?,?)", (name, owner, now + ttl))
+            c.execute("COMMIT")
+            return True
+        finally:
+            c.close()
+
+    def release(self, name, owner):
+        c = self._lease_conn()
+        try:
+            c.execute("DELETE FROM _leases WHERE name=? AND owner=?", (name, owner))
+        finally:
+            c.close()
+
+    def holder(self, name):
+        c = self._lease_conn()
+        try:
+            row = c.execute("SELECT owner, expires FROM _leases WHERE name=?", (name,)).fetchone()
+        finally:
+            c.close()
+        return row[0] if row and row[1] > time.time() else None
+
 
 class RedisStore(StateStore):  # pragma: no cover - needs a server
     def __init__(self, url: str = "redis://localhost:6379/0", prefix: str = "sigint:"):
@@ -155,6 +282,24 @@ class RedisStore(StateStore):  # pragma: no cover - needs a server
 
     def keys(self):
         return [k.decode()[len(self.prefix):] for k in self.r.scan_iter(self.prefix + "*")]
+
+    def acquire(self, name, owner, ttl):
+        k = "sigint-lease:" + name
+        if self.r.set(k, owner, nx=True, px=int(ttl * 1000)):
+            return True
+        if (self.r.get(k) or b"").decode() == owner:  # ours: renew
+            self.r.pexpire(k, int(ttl * 1000))
+            return True
+        return False
+
+    def release(self, name, owner):
+        # delete only if still ours, atomically
+        self.r.eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0",
+                    1, "sigint-lease:" + name, owner)
+
+    def holder(self, name):
+        v = self.r.get("sigint-lease:" + name)
+        return v.decode() if v else None
 
 
 def make_store(url: str | None, namespace: str | None = None) -> StateStore:
@@ -285,7 +430,39 @@ class Monitor:
         self.state["updated"] = time.time()
         self.store.put(self.series_id, serialization.dumps(self.state))
 
+    @contextmanager
+    def _hold(self, wait: float = 30.0):
+        """Hold this monitor's lease while changing its state, so a label or tune made in the console and a
+        scheduled run in another process can't overwrite each other. Waits up to ``wait`` seconds."""
+        name, owner, t0 = f"monitor/{self.series_id}", lease_owner(), time.time()
+        while not self.store.acquire(name, owner, ttl=max(120.0, wait * 4)):
+            if time.time() - t0 > wait:
+                raise RuntimeError(f"monitor {self.series_id!r} is busy in another process "
+                                   f"({self.store.holder(name)}); try again")
+            time.sleep(0.2)
+        try:
+            yield
+        finally:
+            self.store.release(name, owner)
+
+    def _reload(self) -> None:
+        """Pick up changes another process saved since this monitor was loaded (call under ``_hold``)."""
+        raw = self.store.get(self.series_id)
+        if raw is not None:
+            fresh = serialization.loads(raw)
+            if (fresh.get("updated") or 0) > (self.state.get("updated") or 0):
+                for k in ("settle", "max_wait", "alert_cfg"):
+                    if k in self.state:
+                        fresh[k] = self.state[k]
+                fresh.setdefault("labels", [])
+                fresh.setdefault("recent", None)
+                self.state = fresh
+
     def fit(self, X: pd.Series | pd.DataFrame) -> Monitor:
+        with self._hold():
+            return self._fit(X)
+
+    def _fit(self, X: pd.Series | pd.DataFrame) -> Monitor:
         """Fit on known-good history. Also primes the context tail and sets the high-water
         mark to the end of ``X`` (streaming state has already consumed it)."""
         raw = X.to_frame(X.name or "value") if isinstance(X, pd.Series) else X
@@ -320,12 +497,22 @@ class Monitor:
 
     # ------------------------------------------------------------------ feedback, maintenance, drift
     def add_maintenance(self, start: Any, end: Any, note: str = "") -> None:
+        with self._hold():
+            self._reload()
+            return self._add_maintenance(start, end, note)
+
+    def _add_maintenance(self, start: Any, end: Any, note: str = "") -> None:
         """Suppress scoring (scores = 0) between start and end - planned work, known outages."""
         self.pipeline.suppress = [*(self.pipeline.suppress or []), {"start": str(start), "end": str(end),
                                                                      "note": note}]
         self.save()
 
     def label(self, start: Any, end: Any, label: str, note: str = "") -> None:
+        with self._hold():
+            self._reload()
+            return self._label(start, end, label, note)
+
+    def _label(self, start: Any, end: Any, label: str, note: str = "") -> None:
         """Record feedback on an event: ``true`` (real), ``false`` (false alarm) or ``known`` (expected)."""
         if label not in ("true", "false", "known"):
             raise ValueError("label must be 'true', 'false' or 'known'")
@@ -334,6 +521,11 @@ class Monitor:
         self.save()
 
     def tune_threshold(self, apply: bool = True, margin: float = 1.05) -> dict[str, Any]:
+        with self._hold():
+            self._reload()
+            return self._tune_threshold(apply, margin)
+
+    def _tune_threshold(self, apply: bool = True, margin: float = 1.05) -> dict[str, Any]:
         """Move the threshold just above false-alarm peaks while staying below true-event peaks."""
         rec = self.state.get("recent")
         if rec is None or "__score__" not in rec:
@@ -385,6 +577,10 @@ class Monitor:
         return info
 
     def process(self, X: pd.Series | pd.DataFrame) -> DetectionResult:
+        with self._hold():
+            return self._process(X)
+
+    def _process(self, X: pd.Series | pd.DataFrame) -> DetectionResult:
         """Score only the points newer than anything seen before, then persist state."""
         st = self.state
         p = self.pipeline
@@ -549,3 +745,7 @@ class Monitor:
 
     def delete(self) -> None:
         self.store.delete(self.series_id)
+
+
+for _name in ("fit", "process", "label", "tune_threshold", "add_maintenance"):
+    getattr(Monitor, _name).__doc__ = getattr(Monitor, f"_{_name}").__doc__

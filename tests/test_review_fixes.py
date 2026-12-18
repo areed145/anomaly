@@ -63,3 +63,60 @@ def test_max_wait_bounds_the_hold_back():
     new.loc[df.index[2900]:, "b"] = np.nan  # b dead for 100 minutes
     r = m.process(new)
     assert r.scores.index.max() == df.index[-1] - pd.Timedelta("30min")
+
+
+# ---------------------------------------------------------------- leases
+
+
+@pytest.mark.parametrize("kind", ["memory", "file", "sqlite"])
+def test_store_lease_is_exclusive_and_lapses(tmp_path, kind):
+    store = {"memory": sg.MemoryStore, "file": lambda: sg.FileStore(tmp_path / "s"),
+             "sqlite": lambda: sg.SQLiteStore(tmp_path / "s.db")}[kind]()
+    assert store.acquire("asset/A", "p1", ttl=60)
+    assert store.acquire("asset/A", "p1", ttl=60)  # renew our own
+    assert not store.acquire("asset/A", "p2", ttl=60)
+    assert store.holder("asset/A") == "p1"
+    store.release("asset/A", "p2")  # not ours: no effect
+    assert not store.acquire("asset/A", "p2", ttl=60)
+    store.release("asset/A", "p1")
+    assert store.acquire("asset/A", "p2", ttl=0.01)
+    import time
+    time.sleep(0.05)
+    assert store.acquire("asset/A", "p3", ttl=60)  # lapsed
+    assert "asset/A" not in store.keys()
+
+
+def test_sqlite_lease_is_shared_between_store_objects(tmp_path):
+    a, b = sg.SQLiteStore(tmp_path / "s.db"), sg.SQLiteStore(tmp_path / "s.db", table="other")
+    assert a.acquire("asset/A", "host:1", ttl=60)
+    assert not b.acquire("asset/A", "host:2", ttl=60)
+
+
+def test_runner_skips_an_asset_another_process_is_running(tmp_path):
+    from sigint.assets import Asset, AssetRegistry
+    from sigint.runner import FrameSource, Runner
+
+    store = sg.SQLiteStore(tmp_path / "s.db")
+    reg = AssetRegistry(sg.SQLiteStore(tmp_path / "s.db", table="assets"))
+    reg.put(Asset(id="A", tags={"x": "x"}, status="active"))
+    idx = pd.date_range("2026-01-01", periods=10, freq="1min", tz="UTC")
+    r = Runner(reg, store, FrameSource(pd.DataFrame({"x": np.arange(10.0)}, index=idx)), workers=1)
+    assert store.acquire("asset/A", "otherhost:99:1", ttl=60)
+    rep = r.run_once(now=idx[-1])
+    assert rep.busy == ["A"] and rep.failed == []
+    assert "otherhost" in rep.rows[0]["note"]
+    store.release("asset/A", "otherhost:99:1")
+    assert r.run_once(now=idx[-1]).busy == []
+
+
+def test_label_from_a_stale_monitor_object_keeps_the_runs_progress():
+    store = sg.MemoryStore()
+    df = _two_tags(fault=None)
+    m = sg.Monitor("x", sg.Pipeline({"name": "robust_z", "params": {"window": "2h"}}), store=store)
+    m.fit(df.iloc[:2000])
+    console = sg.Monitor("x", store=store)  # loaded by the console before the scheduled run
+    sg.Monitor("x", store=store).process(df.iloc[2000:2500])  # the scheduled run
+    console.label(df.index[2100], df.index[2110], "false")
+    again = sg.Monitor("x", store=store)
+    assert again.state["watermark"] == df.index[2499]
+    assert len(again.state["labels"]) == 1
